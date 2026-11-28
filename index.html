@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CouchLink</title>
+<meta name="description" content="Party and board games on your TV, with your phone as the controller.">
+<meta name="theme-color" content="#141414">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+<link rel="stylesheet" href="css/couchlink.css">
+</head>
+<body class="landing">
+<main class="land">
+  <div class="brand huge">Couch<b>Link</b></div>
+  <p class="tagline">The TV is the table. Your phone is your hand.</p>
+  <div class="land-choices">
+    <a class="choice" href="host.html" id="host">
+      <span class="ico">📺</span>
+      <b>Host on this screen</b>
+      <span>Open this on the TV or laptop everyone can see.</span>
+    </a>
+    <form class="choice" action="play.html" id="join">
+      <span class="ico">📱</span>
+      <b>Join with a phone</b>
+      <input name="room" maxlength="4" placeholder="Room code" autocapitalize="characters" autocomplete="off" required>
+      <button class="btn primary">Join</button>
+    </form>
+  </div>
+  <p class="muted small">No install, no accounts. Phones link straight to the TV.</p>
+</main>
+<script>
+  // Keep the local test transport when it's on.
+  if (new URLSearchParams(location.search).has('local')) {
+    document.getElementById('host').href += '?local=1';
+    const f = document.getElementById('join');
+    f.insertAdjacentHTML('beforeend', '<input type="hidden" name="local" value="1">');
+  }
+  // Phones land on the join box first.
+  if (matchMedia('(max-width: 700px)').matches) document.querySelector('#join input').focus();
+</script>
+</body>
+</html>
