@@ -14,6 +14,8 @@ const GAME_GRACE_MS = 45000; // …or hands its seat to a bot mid-game
 const BOT_DELAY_MS = 1100;
 const SILENT_MS = 15000; // phones ping every few seconds; silence this long means gone // pause between bot moves so people can follow
 const BOT_NAMES = ['Robo', 'Beep', 'Bolt', 'Pixel', 'Chip', 'Gizmo', 'Sparky', 'Widget'];
+const DEMO_IDLE_MS = 7000; // a demo game with no bot move this long is over (or stuck)
+const DEMO_MAX_MS = 180000; // and no demo game runs longer than this
 
 const app = document.getElementById('app');
 
@@ -35,6 +37,8 @@ function save() {
 }
 
 const humans = () => S.players.filter((p) => !p.bot);
+// Demo mode: only bots play, the TV hops from game to game. demo = { id, at, last }
+const demoBots = () => S.players.filter((p) => p.demo);
 const connected = () => humans().filter((p) => links.has(p.pid));
 const seated = () => S.players.filter((p) => p.bot || links.has(p.pid));
 const lead = () => connected()[0];
@@ -126,8 +130,9 @@ function sweep() {
       changed = true;
     }
   }
-  // Everyone gone for good: forget the table.
-  if (S.players.length && !connected().length && humans().every((p) => p.offSince && now - p.offSince > GAME_GRACE_MS)) {
+  if (demoTick()) changed = true;
+  // Everyone gone for good: forget the table (a running demo keeps going).
+  if (!S.demo && S.players.length && !connected().length && humans().every((p) => p.offSince && now - p.offSince > GAME_GRACE_MS)) {
     S.players = [];
     toLobby();
     changed = true;
@@ -148,6 +153,7 @@ function onConnection(conn) {
     conn.lastSeen = Date.now();
     if (m.t === 'ping') { conn.send({ t: 'pong' }); return; }
     if (m.t === 'join') {
+      if (S.demo) toLobby(); // someone wants to play: the demo makes way
       let p = S.players.find((x) => x.token && x.token === m.token);
       if (!p) {
         if (S.players.length >= MAX_SEATS) {
@@ -246,13 +252,49 @@ function toLobby() {
   S.screen = 'lobby';
   S.gameId = null;
   S.game = null;
+  S.demo = null;
+  S.players = S.players.filter((p) => !p.demo);
   // Seats that bots took over mid-game are freed again.
   S.players = S.players.filter((p) => !(p.bot && (p.took || p.pid.startsWith('p'))));
+}
+
+// ------------------------------------------------------------------- demo
+
+/** Starts a bots-only game, picking a different game than the last one. */
+function startDemo(only = null) {
+  const pool = GAMES.filter((g) => botsOk(g.id) && g.id !== S.demo?.id);
+  const g = (only && GAMES.find((x) => x.id === only && botsOk(x.id)))
+    || pool[Math.floor(Math.random() * pool.length)] || GAMES.find((x) => botsOk(x.id));
+  if (!g) return;
+  S.players = S.players.filter((p) => !p.demo);
+  const n = Math.max(g.players[0], Math.min(g.players[1], 2 + Math.floor(Math.random() * 3)));
+  const used = new Set(S.players.map((p) => p.color));
+  const colors = PLAYER_COLORS.filter((c) => !used.has(c.id)).concat(PLAYER_COLORS);
+  const seats = Array.from({ length: n }, (_, i) => ({
+    pid: 'd' + S.nextPid++, name: BOT_NAMES[i % BOT_NAMES.length], color: colors[i % colors.length].id, bot: true, demo: true,
+  }));
+  S.players.push(...seats);
+  S.screen = 'game';
+  S.gameId = g.id;
+  S.game = logicFor(g.id).setup(seats.map(({ pid, name, color }) => ({ pid, name, color, bot: true })));
+  S.demo = { id: g.id, at: Date.now(), last: Date.now() };
+  S.notice = null;
+}
+
+function demoTick() {
+  if (!S.demo || S.screen !== 'game') return false;
+  const now = Date.now();
+  if (now - S.demo.last > DEMO_IDLE_MS || now - S.demo.at > DEMO_MAX_MS) {
+    startDemo();
+    return true;
+  }
+  return false;
 }
 
 // ------------------------------------------------------------------- bots
 
 let botTimer = null;
+let botCursor = 0;
 
 function scheduleBots() {
   clearTimeout(botTimer);
@@ -261,11 +303,15 @@ function scheduleBots() {
   const bots = S.players.filter((p) => p.bot && inGame(p.pid));
   if (!L?.hasBots || !bots.length) return;
   botTimer = setTimeout(() => {
-    for (const b of bots) {
+    // Ask the bots in turn, starting one further each tick, so no bot seat
+    // is starved by another that always has something to do.
+    botCursor = (botCursor + 1) % bots.length;
+    for (const b of [...bots.slice(botCursor), ...bots.slice(0, botCursor)]) {
       let next = null;
       try { next = L.botStep(S.game, b.pid); } catch (e) { console.warn('[couchlink] bot failed', b.pid, e); }
       if (next) {
         S.game = next;
+        if (S.demo) S.demo.last = Date.now();
         update();
         return;
       }
@@ -382,6 +428,7 @@ function renderTV() {
     <header class="tv-head">
       <div class="brand">Couch<b>Link</b></div>
       <div class="muted">${n ? `${n} phone${n === 1 ? '' : 's'} linked` : 'Waiting for phones'}</div>
+      <button class="btn ghost" data-demo title="Bots play game after game">▶ Watch a demo</button>
       <button class="theme-btn" data-theme-toggle aria-label="Switch day or night mode"></button>
     </header>
     <aside class="lb-left">
@@ -412,12 +459,14 @@ function renderGameTV() {
   const g = gameById(S.gameId);
   app.innerHTML = `<div class="tv-game">
     <header class="tv-head slim">
-      <div class="brand">Couch<b>Link</b> <span class="muted">· ${esc(g.name)}</span></div>
+      <div class="brand">Couch<b>Link</b> <span class="muted">· ${esc(g.name)}</span>${S.demo ? ' <span class="demo-tag">Demo · bots playing</span>' : ''}</div>
       <div class="muted">Room ${esc(S.room)}</div>
       <button class="theme-btn" data-theme-toggle aria-label="Switch day or night mode"></button>
-      <button class="btn ghost" data-lobby>End game</button>
+      ${S.demo ? '<button class="btn ghost" data-demo>Next game</button>' : ''}
+      <button class="btn ghost" data-lobby>${S.demo ? 'Stop demo' : 'End game'}</button>
     </header>
     <div id="table"></div>
+    ${S.demo ? `<div class="demo-join">Join with a phone: room <b>${esc(S.room)}</b></div>` : ''}
   </div>`;
   g.renderTV(document.getElementById('table'), logicFor(S.gameId).publicView(S.game), { players: playerMap() });
   const away = humans().filter((p) => !links.has(p.pid) && inGame(p.pid));
@@ -436,6 +485,9 @@ function renderGameTV() {
 onTap(app, '[data-start]', (b) => { startGame(b.dataset.start); update(); });
 onTap(app, '[data-lobby]', () => { toLobby(); update(); });
 onTap(app, '[data-addbot]', () => { addBot(); update(); });
+onTap(app, '[data-demo]', () => { startDemo(); update(); });
+// For tests: start a demo of one game.
+window.couchlinkDemo = (id) => { startDemo(id); update(); };
 onTap(app, '[data-botnow]', () => {
   for (const p of humans()) if (!links.has(p.pid) && inGame(p.pid)) Object.assign(p, { bot: true, took: true });
   update();

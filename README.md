@@ -18,6 +18,8 @@ Every screen has a Day and a Night mode.
 
 Phones that drop out (screen lock, refresh) rejoin as the same player automatically.
 
+No one around? Add bots from the lobby to play alone, or press **Watch a demo** on the TV: bots play game after game until a phone joins.
+
 ## Games
 
 <!-- games -->
