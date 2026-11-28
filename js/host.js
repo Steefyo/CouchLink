@@ -11,7 +11,8 @@ const SAVE_KEY = 'couchlink-host';
 const MAX_SEATS = 8;
 const LOBBY_GRACE_MS = 20000; // a phone gone this long leaves the lobby
 const GAME_GRACE_MS = 45000; // …or hands its seat to a bot mid-game
-const BOT_DELAY_MS = 1100; // pause between bot moves so people can follow
+const BOT_DELAY_MS = 1100;
+const SILENT_MS = 15000; // phones ping every few seconds; silence this long means gone // pause between bot moves so people can follow
 const BOT_NAMES = ['Robo', 'Beep', 'Bolt', 'Pixel', 'Chip', 'Gizmo', 'Sparky', 'Widget'];
 
 const app = document.getElementById('app');
@@ -101,6 +102,16 @@ function leave(pid, why) {
 function sweep() {
   const now = Date.now();
   let changed = false;
+  // A link that went quiet (locked phone, lost Wi-Fi) is as good as closed.
+  for (const [pid, conn] of [...links]) {
+    if (now - (conn.lastSeen || now) > SILENT_MS) {
+      links.delete(pid);
+      conn.close?.();
+      const p = S.players.find((x) => x.pid === pid);
+      if (p) p.offSince = conn.lastSeen;
+      changed = true;
+    }
+  }
   for (const p of [...S.players]) {
     if (p.bot || links.has(p.pid) || !p.offSince) continue;
     const gone = now - p.offSince;
@@ -131,8 +142,11 @@ setInterval(sweep, 1000);
 
 function onConnection(conn) {
   let pid = null;
+  conn.lastSeen = Date.now();
   conn.onMessage((m) => {
     if (!m || typeof m !== 'object') return;
+    conn.lastSeen = Date.now();
+    if (m.t === 'ping') { conn.send({ t: 'pong' }); return; }
     if (m.t === 'join') {
       let p = S.players.find((x) => x.token && x.token === m.token);
       if (!p) {

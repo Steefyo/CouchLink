@@ -19,6 +19,23 @@ if (!token) {
 
 let link = null;       // { send, close }
 let connecting = false; // one link attempt at a time
+let lastHeard = 0;      // when the TV last said anything (it answers our pings)
+const QUIET_MS = 12000;
+
+// Heartbeat: a link can look open while nothing gets through (a locked phone,
+// a Wi-Fi switch). If the TV stops answering, drop the link and link again.
+setInterval(() => {
+  if (!link) return;
+  if (Date.now() - lastHeard > QUIET_MS) { dropLink(); return; }
+  link.send({ t: 'ping' });
+}, 4000);
+
+function dropLink() {
+  const l = link;
+  link = null;
+  try { l?.close(); } catch { /* already gone */ }
+  if (wantOnline) { showBanner('Reconnecting…'); connect(); }
+}
 let last = null;       // latest state from the TV
 let retry = 0;
 let wantOnline = false;
@@ -77,12 +94,13 @@ async function connect() {
   try {
     const mine = {};
     mine.link = await joinRoom(room, {
-      onMessage: (m) => { if (link === mine.link) onMessage(m); },
+      onMessage: (m) => { if (link === mine.link) { lastHeard = Date.now(); onMessage(m); } },
       onClose: () => onClose(mine.link),
     });
     connecting = false;
     if (!wantOnline) { mine.link.close(); return; }
     link = mine.link;
+    lastHeard = Date.now();
     retry = 0;
     link.send({ t: 'join', token, name });
     keepAwake();
@@ -133,6 +151,7 @@ function send(m) { link?.send(m); }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
     if (wantOnline && !link && !connecting) connect();
+    else if (link && Date.now() - lastHeard > 6000) dropLink(); // woke up on a stale link
     keepAwake();
   }
 });

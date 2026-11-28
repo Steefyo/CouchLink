@@ -81,4 +81,19 @@ const seatsOnTV = (s) => s.tv.eval(`[...document.querySelectorAll('.lb-seat:not(
     assert.deepEqual(errors, [], 'no page errors');
   }
 }
+// 4. A locked phone (frozen tab): the TV notices the silence, and the phone
+//    takes its seat back when it wakes up.
+{
+  const s = await startSession({ players: 2 });
+  try {
+    const [, ben] = s.phones;
+    await ben.send('Page.setWebLifecycleState', { state: 'frozen' });
+    await s.tv.until(`document.querySelectorAll('.lb-seat.off').length === 1`, 25000);
+    await ben.send('Page.setWebLifecycleState', { state: 'active' });
+    await s.tv.until(`document.querySelectorAll('.lb-seat.off').length === 0 && document.querySelectorAll('.lb-seat:not(.empty)').length === 2`, 20000);
+    console.log('frozen phone drops and comes back: ok');
+  } finally {
+    await s.close();
+  }
+}
 console.log('rooms e2e: ok');
