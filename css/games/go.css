@@ -1,0 +1,167 @@
+/* Go — TV board + phone controller. Loaded by js/games/go.js. */
+
+:root, [data-theme=day] {
+  --go-room: #EFE8DC;
+  --go-wood: #E2B866;
+  --go-wood-edge: #C99A45;
+  --go-grid: #3F2C12;
+  --go-label: #5E4520;
+  --go-b-hi: #6B6B6B;
+  --go-b-lo: #0B0B0B;
+  --go-w-hi: #FFFFFF;
+  --go-w-lo: #D3CCBF;
+  --go-w-rim: #9C917F;
+  --go-shadow: rgba(40, 24, 0, .28);
+  --go-mark-b: #111111;
+  --go-mark-w: #FFFFFF;
+  --go-sel: #C2410C;
+  --go-ok: #1B6B3C;
+  --go-ok-soft: #E1F3E8;
+}
+
+[data-theme=night] {
+  --go-room: #121110;
+  --go-wood: #B88D48;
+  --go-wood-edge: #8F6A30;
+  --go-grid: #24180A;
+  --go-label: #2E1F0B;
+  --go-b-hi: #5E5E5E;
+  --go-b-lo: #050505;
+  --go-w-hi: #F4F1EA;
+  --go-w-lo: #BDB5A6;
+  --go-w-rim: #7D7365;
+  --go-shadow: rgba(0, 0, 0, .45);
+  --go-mark-b: #0C0C0C;
+  --go-mark-w: #F4F1EA;
+  --go-sel: #FF8A3D;
+  --go-ok: #7FD8A0;
+  --go-ok-soft: rgba(46, 158, 91, .22);
+}
+
+/* ------------------------------------------------------------- the board */
+
+.go-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.go-wood { fill: var(--go-wood); stroke: var(--go-wood-edge); stroke-width: .05; }
+.go-line { stroke: var(--go-grid); stroke-width: 1.1px; fill: none; }
+.go-edge { stroke: var(--go-grid); stroke-width: 2px; fill: none; }
+.go-svg.tv .go-line { stroke-width: 1.4px; }
+.go-svg.tv .go-edge { stroke-width: 2.6px; }
+.go-star { fill: var(--go-grid); }
+.go-lab { fill: var(--go-label); font-family: var(--body); font-weight: 600; text-anchor: middle; }
+.go-shadow { fill: var(--go-shadow); }
+.go-sw { stroke: var(--go-w-rim); stroke-width: .02; }
+.go-st { transform-box: fill-box; transform-origin: center; }
+.go-st.dead { opacity: .36; }
+.go-last { fill: none; stroke-width: .07; }
+.go-last.on-b { stroke: var(--go-w-hi); }
+.go-last.on-w { stroke: var(--go-b-lo); }
+.go-ko { fill: none; stroke: var(--go-grid); stroke-width: .06; }
+.go-terr.tb { fill: var(--go-mark-b); stroke: var(--go-mark-w); stroke-width: .025; }
+.go-terr.tw { fill: var(--go-mark-w); stroke: var(--go-mark-b); stroke-width: .025; }
+.go-terr { transform-box: fill-box; transform-origin: center; }
+.go-terr.pop { animation: go-pop .35s ease-out both; }
+.go-cross { stroke: var(--go-sel); stroke-width: 1.5px; stroke-dasharray: 4 3; opacity: .85; }
+.go-ring { fill: none; stroke: var(--go-sel); stroke-width: 2.5px; }
+.go-ghost { opacity: .72; }
+
+.go-st.drop { animation: go-drop .45s cubic-bezier(.2, 1.4, .4, 1) both; }
+.go-st.gone { animation: go-gone .9s ease-in both; pointer-events: none; }
+@keyframes go-drop { from { transform: scale(1.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes go-gone { 0% { opacity: 1; transform: scale(1); } 30% { opacity: 1; transform: scale(1.15); } 100% { opacity: 0; transform: scale(.2); } }
+@keyframes go-pop { from { transform: scale(0); opacity: 0; } 70% { transform: scale(1.5); opacity: 1; } to { transform: scale(1); } }
+
+.go-ic { width: 1.4em; height: 1.4em; flex: none; display: inline-block; vertical-align: middle; }
+
+/* -------------------------------------------------------------------- TV */
+
+.go-tv { height: 100%; display: flex; align-items: center; justify-content: center; gap: 3.2vw; padding: 2.5vh 3vw; background: var(--go-room); }
+.go-board-wrap { position: relative; width: min(calc(100vh - 7.5rem), 56vw); flex: none; filter: drop-shadow(0 .6rem 1.4rem var(--go-shadow)); }
+.go-side { width: min(30em, 34vw); display: flex; flex-direction: column; gap: 1em; }
+.go-head h2 { font-size: 2.1em; line-height: 1.15; }
+.go-head p { margin: .35em 0 0; font-size: 1.15em; color: var(--muted); }
+.go-head.fresh h2 { animation: go-in .4s ease-out both; }
+.go-head.over h2 { font-size: 2.9em; }
+.go-win b { color: var(--pc); }
+@keyframes go-in { from { opacity: 0; transform: translateY(.4em); } to { opacity: 1; transform: none; } }
+
+.go-card { display: flex; align-items: center; gap: .9em; background: var(--surface); border-radius: 16px; padding: .85em 1.1em; box-shadow: var(--shadow); border: 2px solid transparent; border-left: 6px solid var(--pc); position: relative; }
+.go-card.turn { border-color: var(--pc); border-left-width: 6px; }
+.go-card .go-ic.big { width: 2.8em; height: 2.8em; }
+.go-who { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.go-who b { font-size: 1.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.go-who small { color: var(--muted); font-size: .95em; }
+.go-caps { display: flex; flex-direction: column; align-items: center; }
+.go-caps b { font-family: var(--display); font-size: 1.9em; line-height: 1; }
+.go-caps small { color: var(--muted); font-size: .8em; }
+.go-tag { position: absolute; top: -.75em; right: 1em; font-size: .8em; font-weight: 700; padding: .2em .7em; border-radius: 999px; background: var(--surface-2); color: var(--muted); letter-spacing: .02em; }
+.go-tag.on { background: var(--pc); color: #fff; }
+.go-tag.ok { background: var(--go-ok-soft); color: var(--go-ok); }
+.go-note { color: var(--muted); font-size: 1em; line-height: 1.45; background: var(--surface); border-radius: 14px; padding: .9em 1.1em; }
+.go-foot { color: var(--muted); font-size: .95em; }
+.go-side .go-foot { margin-top: .3em; }
+
+.go-score { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); font-size: 1.05em; }
+.go-score th, .go-score td { padding: .45em .9em; text-align: right; font-variant-numeric: tabular-nums; }
+.go-score th { text-align: left; color: var(--muted); font-weight: 600; }
+.go-score thead td { font-weight: 700; }
+.go-score thead td span { margin-left: .35em; vertical-align: middle; }
+.go-score tbody tr + tr td, .go-score tbody tr + tr th { border-top: 1px solid var(--line); }
+.go-score tfoot td, .go-score tfoot th { border-top: 2px solid var(--line); font-family: var(--display); font-size: 1.25em; color: var(--text); }
+
+.go-burst { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: .2em;
+  background: var(--surface); color: var(--text); border-radius: 22px; padding: .7em 1.6em; box-shadow: var(--shadow); border: 3px solid var(--pc);
+  animation: go-burst 2.8s ease-out .5s both; pointer-events: none; white-space: nowrap; }
+.go-burst b { font-family: var(--display); font-size: 4.2em; line-height: 1; color: var(--pc); }
+.go-burst span { font-size: 1.2em; font-weight: 600; }
+.go-burst.final { animation: go-burst-stay 1s ease-out 2s both; }
+.go-burst.final b { font-size: 3.4em; }
+.go-burst.final span { color: var(--muted); }
+@keyframes go-burst { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); } 20% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes go-burst-stay { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.5); } 60% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1); } }
+
+/* ----------------------------------------------------------------- phone */
+
+.go-phone { display: flex; flex-direction: column; gap: .55rem; text-align: center; }
+.go-phone h2 { font-size: 1.35rem; }
+.go-me { display: flex; align-items: center; justify-content: center; gap: .45rem; font-size: .9rem; color: var(--muted); }
+.go-me b { color: var(--text); }
+.go-me .go-ic { width: 1.25rem; height: 1.25rem; }
+.go-pb { position: relative; margin: 0 -.25rem; touch-action: manipulation; }
+.go-pb.aim, .go-pb.mark { cursor: pointer; }
+.go-hint { margin: 0; color: var(--muted); font-size: .9rem; min-height: 1.2em; }
+.go-stats { display: flex; justify-content: center; gap: 1rem; font-size: .85rem; color: var(--muted); }
+.go-stats b { color: var(--text); }
+.go-foot { display: flex; flex-direction: column; gap: .5rem; margin-top: .2rem; }
+.go-row { display: flex; gap: .6rem; }
+.go-row .btn { flex: 1; min-height: 52px; font-size: 1.05rem; }
+.go-row .go-place { flex: 2; }
+.go-foot > .btn { width: 100%; min-height: 52px; font-size: 1.05rem; }
+.go-nudge { display: flex; gap: .5rem; justify-content: center; }
+.go-nudge .btn { flex: 1; font-size: 1.25rem; padding: .4em; min-height: 46px; }
+.go-resign { align-self: center; color: var(--muted); font-size: .9rem; }
+.go-resign.sure { color: var(--danger); }
+
+.go-loupe { position: absolute; width: 46%; aspect-ratio: 1; border-radius: 50%; overflow: hidden; pointer-events: none;
+  box-shadow: 0 0 0 3px var(--go-sel), 0 6px 18px var(--go-shadow); background: var(--go-wood); animation: go-in .15s ease-out both; }
+.go-loupe.tl { top: 3%; left: 3%; } .go-loupe.tr { top: 3%; right: 3%; }
+.go-loupe.bl { bottom: 3%; left: 3%; } .go-loupe.br { bottom: 3%; right: 3%; }
+.go-loupe .go-svg { width: 100%; height: 100%; }
+.go-loupe span { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); background: var(--go-sel); color: #fff; font-weight: 700; font-size: .85rem; padding: .1em .55em; border-radius: 999px; }
+
+.go-label { text-align: left; font-weight: 600; font-size: .9rem; color: var(--muted); margin-top: .4rem; }
+.go-sizes { display: flex; gap: .5rem; }
+.go-size { flex: 1; display: flex; flex-direction: column; align-items: center; gap: .15rem; padding: .8rem .3rem; border-radius: 14px; border: 2px solid var(--line); background: var(--surface-2); cursor: pointer; min-height: 64px; }
+.go-size b { font-family: var(--display); font-size: 1.2rem; }
+.go-size small { color: var(--muted); font-size: .8rem; }
+.go-size.on { border-color: var(--me); background: var(--pill-bg); }
+.go-colours { display: flex; flex-direction: column; gap: .5rem; background: var(--surface-2); border-radius: 14px; padding: .8rem; text-align: left; }
+.go-colours > div { display: flex; align-items: center; gap: .7rem; }
+.go-colours .go-ic { width: 2rem; height: 2rem; }
+.go-colours > div > span { display: flex; flex-direction: column; }
+.go-colours small { color: var(--muted); font-size: .8rem; }
+.go-lead { font-size: 1rem; }
+.go-lead b { font-family: var(--display); font-size: 1.2rem; }
+.go-phone .go-score { font-size: .95rem; box-shadow: none; background: var(--surface-2); }
+.go-phone .go-score .go-ic { width: 1.1rem; height: 1.1rem; }
+.go-phone .go-score th, .go-phone .go-score td { padding: .3em .8em; }
+.go-phone .go-score tfoot td, .go-phone .go-score tfoot th { font-size: 1.1em; }
