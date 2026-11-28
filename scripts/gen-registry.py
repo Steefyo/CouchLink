@@ -41,3 +41,29 @@ const NAME_TO_ID = {{ {names} }};
 """
 open(p, 'w', encoding='utf-8', newline='\n').write(out)
 print('games:', [i for i, _ in have], 'soon:', soon)
+
+# README games table, between the <!-- games --> markers.
+def players_of(i):
+    m = re.search(r'players:\s*\[\s*(\d+)\s*,\s*(\d+)\s*\]', open(f'js/games/{i}.js', encoding='utf-8').read())
+    if not m: return '?'
+    a, b = m.groups()
+    return a if a == b else f'{a}–{b}'
+
+rows = ['| | Game | Players | On the TV |', '| --- | --- | --- | --- |']
+for i, n in have:
+    doc = f'docs/games/{i}'
+    thumb = f'<img src="{doc}/tv-night.png" width="220" alt="{n} on the TV">' if os.path.exists(f'{doc}/tv-night.png') else ''
+    link = f'[{n}]({doc}/README.md)' if os.path.exists(f'{doc}/README.md') else n
+    rows.append(f'| {ICONS[i]} | **{link}** | {players_of(i)} | {thumb} |')
+if soon:
+    rows.append(f"| | {', '.join(soon)} | | Coming soon |")
+table = '\n'.join(rows)
+r = open('README.md', encoding='utf-8').read()
+if '<!-- games -->' not in r:
+    a = r.index('## Games')
+    b = r.index('\n## ', a + 1)
+    r = r[:a] + '## Games\n\n<!-- games -->\n<!-- /games -->\n' + r[b:]
+a = r.index('<!-- games -->') + len('<!-- games -->')
+b = r.index('<!-- /games -->')
+r = r[:a] + '\n' + table + '\n' + r[b:]
+open('README.md', 'w', encoding='utf-8', newline='\n').write(r)
