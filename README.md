@@ -47,10 +47,11 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | 🏠 | **[Ludo](docs/games/ludo/README.md)** | 2–4 | <img src="docs/games/ludo/tv-night.png" width="220" alt="Ludo on the TV"> |
 | ⚖️ | **[Backgammon](docs/games/backgammon/README.md)** | 2 | <img src="docs/games/backgammon/tv-night.png" width="220" alt="Backgammon on the TV"> |
 | 🤥 | **[Liar's Dice](docs/games/liars-dice/README.md)** | 2–8 | <img src="docs/games/liars-dice/tv-night.png" width="220" alt="Liar's Dice on the TV"> |
+| ✂️ | **[Rock Paper Scissors](docs/games/rps/README.md)** | 2–8 | <img src="docs/games/rps/tv-night.png" width="220" alt="Rock Paper Scissors on the TV"> |
 | ❓ | **[Trivia](docs/games/trivia/README.md)** | 1–8 | <img src="docs/games/trivia/tv-night.png" width="220" alt="Trivia on the TV"> |
 | 🎤 | **[Game Show](docs/games/game-show/README.md)** | 1–8 | <img src="docs/games/game-show/tv-night.png" width="220" alt="Game Show on the TV"> |
 | 🕵️ | **[Word Spies](docs/games/word-spies/README.md)** | 4–8 | <img src="docs/games/word-spies/tv-night.png" width="220" alt="Word Spies on the TV"> |
-| | Roulette, Rock Paper Scissors, Werewolf, Scrabble, Rummikub, Card Draft, Spell Duel, The Game of Life, Ganzenbord, Connect 4, Guess Who, Hangman, Mastermind, Clue, Checkers, Hitster, Horse Race, Labyrinth, Bridge, Rummy, Crazy Eights, Old Maid | | Coming soon |
+| | Roulette, Werewolf, Scrabble, Rummikub, Card Draft, Spell Duel, The Game of Life, Ganzenbord, Connect 4, Guess Who, Hangman, Mastermind, Clue, Checkers, Hitster, Horse Race, Labyrinth, Bridge, Rummy, Crazy Eights, Old Maid | | Coming soon |
 <!-- /games -->
 
 ## Hosting on GitHub Pages
