@@ -22,12 +22,13 @@ Phones that drop out (screen lock, refresh) rejoin as the same player automatica
 | 🃏 | **[Picture Poker](docs/games/picture-poker/README.md)** | 1–6 | <img src="docs/games/picture-poker/tv-night.png" width="220" alt="Picture Poker on the TV"> |
 | 🌾 | **[Catan](docs/games/catan/README.md)** | 3–4 | <img src="docs/games/catan/tv-night.png" width="220" alt="Catan on the TV"> |
 | 🔺 | **[Triominos](docs/games/triominos/README.md)** | 2–4 | <img src="docs/games/triominos/tv-night.png" width="220" alt="Triominos on the TV"> |
+| 🁣 | **[Dominoes](docs/games/dominoes/README.md)** | 2–4 | <img src="docs/games/dominoes/tv-night.png" width="220" alt="Dominoes on the TV"> |
 | 🔴 | **[Rolit](docs/games/rolit/README.md)** | 2–4 | <img src="docs/games/rolit/tv-night.png" width="220" alt="Rolit on the TV"> |
 | ♞ | **[Chess](docs/games/chess/README.md)** | 2 | <img src="docs/games/chess/tv-night.png" width="220" alt="Chess on the TV"> |
 | 帥 | **[Xiangqi](docs/games/xiangqi/README.md)** | 2 | <img src="docs/games/xiangqi/tv-night.png" width="220" alt="Xiangqi on the TV"> |
 | ⚫ | **[Go](docs/games/go/README.md)** | 2 | <img src="docs/games/go/tv-night.png" width="220" alt="Go on the TV"> |
 | 🐍 | **[Snakes & Ladders](docs/games/snakes-ladders/README.md)** | 2–6 | <img src="docs/games/snakes-ladders/tv-night.png" width="220" alt="Snakes & Ladders on the TV"> |
-| | Monopoly, Risk, Dominoes | | Coming soon |
+| | Monopoly, Risk | | Coming soon |
 <!-- /games -->
 
 ## Hosting on GitHub Pages
