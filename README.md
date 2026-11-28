@@ -42,6 +42,7 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | ♠️ | **[Texas Hold'em](docs/games/texas-holdem/README.md)** | 2–8 | <img src="docs/games/texas-holdem/tv-night.png" width="220" alt="Texas Hold'em on the TV"> |
 | 🂡 | **[Blackjack](docs/games/blackjack/README.md)** | 1–7 | <img src="docs/games/blackjack/tv-night.png" width="220" alt="Blackjack on the TV"> |
 | 💎 | **[Baccarat](docs/games/baccarat/README.md)** | 1–8 | <img src="docs/games/baccarat/tv-night.png" width="220" alt="Baccarat on the TV"> |
+| 🎡 | **[Roulette](docs/games/roulette/README.md)** | 1–8 | <img src="docs/games/roulette/tv-night.png" width="220" alt="Roulette on the TV"> |
 | 🔢 | **[Bingo](docs/games/bingo/README.md)** | 1–8 | <img src="docs/games/bingo/tv-night.png" width="220" alt="Bingo on the TV"> |
 | 🎲 | **[Yahtzee](docs/games/yahtzee/README.md)** | 1–8 | <img src="docs/games/yahtzee/tv-night.png" width="220" alt="Yahtzee on the TV"> |
 | 🏠 | **[Ludo](docs/games/ludo/README.md)** | 2–4 | <img src="docs/games/ludo/tv-night.png" width="220" alt="Ludo on the TV"> |
@@ -51,7 +52,7 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | ❓ | **[Trivia](docs/games/trivia/README.md)** | 1–8 | <img src="docs/games/trivia/tv-night.png" width="220" alt="Trivia on the TV"> |
 | 🎤 | **[Game Show](docs/games/game-show/README.md)** | 1–8 | <img src="docs/games/game-show/tv-night.png" width="220" alt="Game Show on the TV"> |
 | 🕵️ | **[Word Spies](docs/games/word-spies/README.md)** | 4–8 | <img src="docs/games/word-spies/tv-night.png" width="220" alt="Word Spies on the TV"> |
-| | Roulette, Werewolf, Scrabble, Rummikub, Card Draft, Spell Duel, The Game of Life, Ganzenbord, Connect 4, Guess Who, Hangman, Mastermind, Clue, Checkers, Hitster, Horse Race, Labyrinth, Bridge, Rummy, Crazy Eights, Old Maid | | Coming soon |
+| | Werewolf, Scrabble, Rummikub, Card Draft, Spell Duel, The Game of Life, Ganzenbord, Connect 4, Guess Who, Hangman, Mastermind, Clue, Checkers, Hitster, Horse Race, Labyrinth, Bridge, Rummy, Crazy Eights, Old Maid | | Coming soon |
 <!-- /games -->
 
 ## Hosting on GitHub Pages
