@@ -14,10 +14,21 @@ Phones that drop out (screen lock, refresh) rejoin as the same player automatica
 
 ## Games
 
-| Game | Players | Status |
-| --- | --- | --- |
-| Battleship | 2 | Playable |
-| Stratego, Picture Poker, Monopoly, Catan, Risk, Triominos, Dominoes, Rolit, Chess, Xiangqi, Go, Snakes & Ladders | – | Coming soon |
+<!-- games -->
+| | Game | Players | On the TV |
+| --- | --- | --- | --- |
+| 🚢 | **[Battleship](docs/games/battleship/README.md)** | 2 | <img src="docs/games/battleship/tv-night.png" width="220" alt="Battleship on the TV"> |
+| 🎖️ | **[Stratego](docs/games/stratego/README.md)** | 2 | <img src="docs/games/stratego/tv-night.png" width="220" alt="Stratego on the TV"> |
+| 🃏 | **[Picture Poker](docs/games/picture-poker/README.md)** | 1–6 | <img src="docs/games/picture-poker/tv-night.png" width="220" alt="Picture Poker on the TV"> |
+| 🌾 | **[Catan](docs/games/catan/README.md)** | 3–4 | <img src="docs/games/catan/tv-night.png" width="220" alt="Catan on the TV"> |
+| 🔺 | **[Triominos](docs/games/triominos/README.md)** | 2–4 | <img src="docs/games/triominos/tv-night.png" width="220" alt="Triominos on the TV"> |
+| 🔴 | **[Rolit](docs/games/rolit/README.md)** | 2–4 | <img src="docs/games/rolit/tv-night.png" width="220" alt="Rolit on the TV"> |
+| ♞ | **[Chess](docs/games/chess/README.md)** | 2 | <img src="docs/games/chess/tv-night.png" width="220" alt="Chess on the TV"> |
+| 帥 | **[Xiangqi](docs/games/xiangqi/README.md)** | 2 | <img src="docs/games/xiangqi/tv-night.png" width="220" alt="Xiangqi on the TV"> |
+| ⚫ | **[Go](docs/games/go/README.md)** | 2 | <img src="docs/games/go/tv-night.png" width="220" alt="Go on the TV"> |
+| 🐍 | **[Snakes & Ladders](docs/games/snakes-ladders/README.md)** | 2–6 | <img src="docs/games/snakes-ladders/tv-night.png" width="220" alt="Snakes & Ladders on the TV"> |
+| | Monopoly, Risk, Dominoes | | Coming soon |
+<!-- /games -->
 
 ## Hosting on GitHub Pages
 
