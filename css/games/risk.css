@@ -227,3 +227,9 @@
 .rk-card.k3 { border-color: var(--rk-hl); }
 .rk-card.on { border-color: var(--me); background: var(--pill-bg); transform: translateY(-3px); }
 .rk-hand p { margin: 0; }
+
+/* The battle plays out in the side panel, so nothing ever covers the map:
+   while it is fresh the panel lights up and its dice grow. */
+.rk-clash { display: none; }
+.rk-battle.fresh, .rk-battle.pending { box-shadow: var(--shadow), 0 0 0 3px var(--rk-hl); }
+.rk-battle.fresh .rk-die, .rk-battle.pending .rk-die { --s: 2.9rem; }
