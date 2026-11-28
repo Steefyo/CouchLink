@@ -186,7 +186,7 @@ function renderTV(el, v, { players }) {
       ? (p.setup_left ? `${p.setup_left} to deploy` : 'Ready ✓')
       : `${plural(p.terr, 'land')} · ${p.armies} armies`;
     return `<div class="rk-player ${p.pid === me && v.phase !== 'setup' && v.phase !== 'over' ? 'cur' : ''} ${p.alive ? '' : 'dead'}" style="--pc:${col(p.pid)}">
-      <i class="rk-dot"></i><div class="rk-pmain"><b>${name(p.pid)}</b><span>${extra}</span>${conts ? `<span class="rk-chips">${conts}</span>` : ''}</div>
+      <i class="rk-dot"></i><div class="rk-pmain"><b>${name(p.pid)}${players[p.pid]?.bot ? ' <span title="Bot">🤖</span>' : ''}</b><span>${extra}</span>${conts ? `<span class="rk-chips">${conts}</span>` : ''}</div>
       <div class="rk-pcards" title="${p.cards} cards">${cards}${p.cards > 6 ? '+' : ''}<small>${p.cards}</small></div></div>`;
   }).join('');
 

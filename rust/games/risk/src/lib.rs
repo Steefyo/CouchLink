@@ -585,6 +585,12 @@ impl Game for Risk {
     type Public = Public;
     type Private = Private;
 
+    const BOTS: bool = true;
+
+    fn bot(state: &mut State, pid: &str) -> Option<Action> {
+        bot::step(state, pid)
+    }
+
     fn setup(players: &[Player], seed: u64) -> State {
         let order: Vec<String> = players.iter().map(|p| p.pid.clone()).collect();
         let names = players.iter().map(|p| if p.name.is_empty() { p.pid.clone() } else { p.name.clone() }).collect();
@@ -959,6 +965,8 @@ pub struct Private {
 }
 
 export_game!(Risk);
+
+mod bot;
 
 #[cfg(test)]
 mod tests;

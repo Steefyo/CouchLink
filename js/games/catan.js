@@ -238,7 +238,7 @@ function renderTV(el, v, { players }) {
     const robbed = v.robbery?.victim === p.pid && robT < 2500;
     return `<div class="ct-player ${p.pid === v.turn ? 'now' : ''} ${robbed ? 'robbed' : ''}" style="--pc:${pc(players, p.pid)};${robbed ? delay(robT, 900) : ''}">
       <i class="sw"></i>
-      <div class="who"><b>${pname(players, p.pid)}</b>
+      <div class="who"><b>${pname(players, p.pid)}${players[p.pid]?.bot ? ' <span title="Bot">🤖</span>' : ''}</b>
         <span class="stats"><span class="cards" title="resource cards">${p.cards}</span>${gain}
           <span class="sep">·</span>${p.devs} dev<span class="sep">·</span>${p.knights} knight${p.knights === 1 ? '' : 's'}<span class="sep">·</span>road ${p.road}</span>
         ${badges ? `<span class="badges">${badges}</span>` : ''}</div>

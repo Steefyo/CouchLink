@@ -802,6 +802,12 @@ impl Game for Catan {
     type Public = Public;
     type Private = Private;
 
+    const BOTS: bool = true;
+
+    fn bot(state: &mut State, pid: &str) -> Option<Action> {
+        bot::step(state, pid)
+    }
+
     fn setup(players: &[Player], seed: u64) -> State {
         let order = players.iter().map(|p| p.pid.clone()).collect();
         new_round(order, Rng::new(seed), 1)
@@ -1467,6 +1473,8 @@ pub fn private_view(s: &State, pid: &str) -> Private {
 }
 
 export_game!(Catan);
+
+mod bot;
 
 #[cfg(test)]
 mod tests;

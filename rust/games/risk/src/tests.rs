@@ -720,3 +720,96 @@ fn json_bridge_round_trip() {
     assert_eq!(back.names, vec!["Ann", "Ben", "c"]);
     assert_eq!(serde_json::to_string(&back).unwrap(), st);
 }
+
+// ------------------------------------------------------------------- bots
+
+/// Bots-only games for 2 to 6 players end in world domination.
+#[test]
+fn bots_play_whole_games() {
+    for seed in 0..10u64 {
+        let n = 2 + seed as usize % 5;
+        let mut s = Risk::setup(&players(n), 300 + seed);
+        let ps = s.order.clone();
+        let steps = couchlink_core::bot_playout::<Risk>(&mut s, &ps, 60000);
+        let top = (0..n).map(|p| s.owner.iter().filter(|&&o| o == p).count()).max().unwrap();
+        eprintln!("seed {seed}: {n} players, {steps} steps, {} turns, top holds {top}", s.turn_no);
+        assert_eq!(s.phase, Phase::Over, "seed {seed}: no winner after {steps} steps ({:?})", s.phase);
+        assert!(s.owner.iter().all(|&o| o == s.owner[0]));
+        for p in &ps {
+            assert!(Risk::bot(&mut s, p).is_none(), "bots rest at game over");
+        }
+    }
+}
+
+#[test]
+fn bot_steps_always_change_the_state() {
+    for seed in 0..4u64 {
+        let mut s = Risk::setup(&players(2 + seed as usize), 60 + seed);
+        let ps = s.order.clone();
+        for _ in 0..3000 {
+            if s.phase == Phase::Over {
+                break;
+            }
+            let mut acted = false;
+            for pid in &ps {
+                let mut t = s.clone();
+                if let Some(a) = Risk::bot(&mut t, pid) {
+                    let before = serde_json::to_string(&t).unwrap();
+                    Risk::action(&mut t, pid, a.clone());
+                    assert_ne!(before, serde_json::to_string(&t).unwrap(), "{pid}: {a:?} did nothing in {:?}", s.phase);
+                    s = t;
+                    acted = true;
+                    break;
+                }
+            }
+            assert!(acted, "nobody acts in {:?}", s.phase);
+        }
+    }
+}
+
+#[test]
+fn bot_waits_when_it_has_nothing_to_do() {
+    let mut s = started(3);
+    assert!(Risk::bot(&mut s, "b").is_none());
+    assert!(Risk::bot(&mut s, "zz").is_none());
+    assert!(Risk::bot(&mut s, "a").is_some());
+    // Setup: everyone places at once, until their armies are out.
+    let mut s = fresh(3);
+    assert!(matches!(Risk::bot(&mut s, "c"), Some(Action::Place { .. })));
+    s.setup_left[2] = 0;
+    assert!(Risk::bot(&mut s, "c").is_none());
+}
+
+#[test]
+fn bot_attacks_a_weak_neighbour_and_defends_with_all_dice() {
+    let mut s = started(2);
+    for t in 0..N {
+        set(&mut s, t, 1, 3);
+    }
+    set(&mut s, 0, 0, 6); // Alaska
+    set(&mut s, 1, 1, 1); // Northwest Territory, weak
+    set(&mut s, 3, 1, 9); // Alberta, strong
+    set(&mut s, 29, 1, 9); // Kamchatka, strong
+    s.phase = Phase::Attack;
+    s.to_place = 0;
+    let Some(Action::Attack { from, to, dice }) = Risk::bot(&mut s, "a") else { panic!("no attack") };
+    assert_eq!((from, to, dice), (0, 1, 3));
+    Risk::action(&mut s, "a", Action::Attack { from, to, dice });
+    // Now b is attacked and defends with the most dice it may (1 here).
+    assert!(Risk::bot(&mut s, "a").is_none(), "the attacker waits");
+    assert!(matches!(Risk::bot(&mut s, "b"), Some(Action::Defend { dice: 1 })));
+}
+
+#[test]
+fn bot_trades_a_forced_set_and_holds_back_against_bad_odds() {
+    let mut s = started(2);
+    s.hands[0] = full_deck()[0..5].to_vec();
+    assert!(matches!(Risk::bot(&mut s, "a"), Some(Action::Trade { .. })));
+    for t in 0..N {
+        set(&mut s, t, 1, 8);
+    }
+    set(&mut s, 0, 0, 3);
+    s.hands[0].clear();
+    s.phase = Phase::Attack;
+    assert!(matches!(Risk::bot(&mut s, "a"), Some(Action::Next)));
+}

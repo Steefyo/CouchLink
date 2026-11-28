@@ -829,3 +829,94 @@ fn full_game_through_the_json_bridge() {
     let s = play_full_game(3, 11, true);
     assert!(s.winner.is_some());
 }
+
+// ---------------------------------------------------------------- bots
+
+/// Bots-only games for 3 and 4 players reach 10 points.
+#[test]
+fn bots_play_whole_games() {
+    for seed in 0..10u64 {
+        let n = 3 + seed as usize % 2;
+        let mut s = Catan::setup(&players(n), 700 + seed);
+        let ps = s.order.clone();
+        let steps = couchlink_core::bot_playout::<Catan>(&mut s, &ps, 20000);
+        assert_eq!(total_cards(&s), 95, "cards are conserved");
+        assert_eq!(s.phase, Phase::Over, "seed {seed}: no winner after {steps} steps, stuck in {:?}", s.phase);
+        let w = s.winner.unwrap();
+        assert!(s.total_vp(w) >= WIN_VP);
+        eprintln!("seed {seed}: {n} players, {steps} steps, {} turns", s.turns);
+        for p in &ps {
+            assert!(Catan::bot(&mut s, p).is_none(), "bots rest at game over");
+        }
+    }
+}
+
+#[test]
+fn bot_steps_always_change_the_state() {
+    for seed in 0..4u64 {
+        let mut s = Catan::setup(&players(3 + seed as usize % 2), 40 + seed);
+        let ps = s.order.clone();
+        for _ in 0..4000 {
+            if s.phase == Phase::Over {
+                break;
+            }
+            let mut acted = false;
+            for pid in &ps {
+                let mut t = s.clone();
+                if let Some(a) = Catan::bot(&mut t, pid) {
+                    let before = serde_json::to_string(&t).unwrap();
+                    Catan::action(&mut t, pid, a.clone());
+                    assert_ne!(before, serde_json::to_string(&t).unwrap(), "{pid}: {a:?} did nothing in {:?}", s.phase);
+                    s = t;
+                    acted = true;
+                    break;
+                }
+            }
+            assert!(acted, "nobody acts in {:?}", s.phase);
+        }
+    }
+}
+
+#[test]
+fn bot_waits_when_it_has_nothing_to_do() {
+    let mut s = fresh(3);
+    assert!(Catan::bot(&mut s, "b").is_none());
+    assert!(matches!(Catan::bot(&mut s, "a"), Some(Action::Settlement { .. })));
+    assert!(Catan::bot(&mut s, "zz").is_none());
+    let mut s = main_phase(3, [0; 5]);
+    assert!(Catan::bot(&mut s, "b").is_none());
+    assert!(matches!(Catan::bot(&mut s, "a"), Some(Action::EndTurn)));
+}
+
+#[test]
+fn bot_builds_a_city_when_it_can() {
+    let mut s = main_phase(3, [1, 1, 1, 2, 3]);
+    let Some(Action::City { vertex }) = Catan::bot(&mut s, "a") else { panic!("no city") };
+    assert!(s.legal_cities(0).contains(&vertex));
+}
+
+#[test]
+fn bot_discards_moves_the_robber_off_itself_and_answers_offers() {
+    let mut s = main_phase(3, [0; 5]);
+    give(&mut s, 1, [4, 4, 0, 1, 1]);
+    s.seats[1].owe = 5;
+    s.phase = Phase::Discard;
+    let Some(Action::Discard { res }) = Catan::bot(&mut s, "b") else { panic!("no discard") };
+    assert_eq!(res.iter().map(|&x| x as u32).sum::<u32>(), 5);
+    assert!(Catan::bot(&mut s, "c").is_none());
+
+    s.seats[1].owe = 0;
+    s.phase = Phase::Robber;
+    let Some(Action::Robber { hex }) = Catan::bot(&mut s, "a") else { panic!("no robber") };
+    assert_ne!(hex, s.robber);
+    assert!(!geo().hex_verts[hex].iter().any(|&v| matches!(s.buildings[v], Some(b) if b.owner == 0)));
+
+    s.phase = Phase::Main;
+    // A one-for-one swap is not clearly good: declined.
+    give(&mut s, 0, [0, 0, 2, 0, 0]);
+    act(&mut s, "a", json!({"type": "offer", "give": [0, 0, 1, 0, 0], "get": [1, 0, 0, 0, 0]}));
+    assert!(matches!(Catan::bot(&mut s, "b"), Some(Action::Decline)));
+    // Two cards for one it can spare: accepted.
+    act(&mut s, "a", json!({"type": "offer", "give": [0, 0, 2, 0, 0], "get": [1, 0, 0, 0, 0]}));
+    assert!(matches!(Catan::bot(&mut s, "b"), Some(Action::Accept)));
+}

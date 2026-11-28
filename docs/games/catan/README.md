@@ -35,6 +35,10 @@ The island with its harbours, number tokens, roads, settlements, cities and the 
 - Longest Road (at least 5 in a row; opponents' buildings break a road) and Largest Army (at least 3 knights) are worth 2 points each and change hands only to someone who beats the holder.
 - The first player to reach 10 points on their turn wins. A new game starts with the next player.
 
+## Bots
+
+Add bots in the lobby to fill seats, and a bot takes over the seat of anyone who leaves mid-game. A bot (🤖 on the TV) opens on the corners with the most pips and the widest mix of resources, builds cities first, then settlements, roads towards free corners when it has none, and development cards; it trades with the bank and its harbours only when that completes the build it is saving for. On a 7 it discards what that build needs least and puts the robber on the leader's best hex, never on its own. It plays a Knight when the robber blocks it or to take the Largest Army. It declines trade offers unless it gets more cards than it gives without hurting its next build.
+
 ## Code
 
 | Part | Where |
@@ -42,5 +46,6 @@ The island with its harbours, number tokens, roads, settlements, cities and the 
 | Rules (Rust → wasm) | [rust/games/catan](../../../rust/games/catan/src/lib.rs) |
 | TV and phone renderers | [js/games/catan.js](../../../js/games/catan.js) |
 | Play-through | [tests/e2e/catan.mjs](../../../tests/e2e/catan.mjs) |
+| Bots | [bot.rs](../../../rust/games/catan/src/bot.rs), [tests/e2e/bots-catan.mjs](../../../tests/e2e/bots-catan.mjs) |
 
 Refresh the screenshots with `node tests/e2e/catan.mjs --screenshots`.

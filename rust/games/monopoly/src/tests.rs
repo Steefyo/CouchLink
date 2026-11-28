@@ -796,3 +796,128 @@ fn simulated_games_play_to_the_end() {
     eprintln!("{finished} of 12 simulated games finished in {steps_total} actions");
     assert!(finished >= 10, "only {finished} of 12 games finished");
 }
+
+// ---------------------------------------------------------------- bots
+
+fn pids(s: &State) -> Vec<String> {
+    s.order.clone()
+}
+
+/// Bots-only games for 2 to 6 players. Bots buy, auction, trade for sets
+/// and build, so games end in bankruptcies (typically within 300 to 900 steps).
+#[test]
+fn bots_play_whole_games() {
+    for seed in 0..12u64 {
+        let n = 2 + (seed as usize % 5);
+        let mut s = Monopoly::setup(&players(n), 500 + seed);
+        let ps = pids(&s);
+        let steps = couchlink_core::bot_playout::<Monopoly>(&mut s, &ps, 30000);
+        invariants(&s);
+        assert!(s.over(), "seed {seed}: no winner after {steps} steps, stuck in {:?}", s.phase);
+        let Phase::Over { winner } = s.phase else { unreachable!() };
+        assert_eq!(s.alive(), vec![winner]);
+        // At game over a bot has nothing to do.
+        assert!(Monopoly::bot(&mut s, &ps[0]).is_none());
+    }
+}
+
+#[test]
+fn bot_waits_when_it_has_nothing_to_do() {
+    let mut s = game(3);
+    // Not b's turn.
+    assert!(Monopoly::bot(&mut s, "b").is_none());
+    assert!(matches!(Monopoly::bot(&mut s, "a"), Some(Action::Roll)));
+    // Unseated.
+    assert!(Monopoly::bot(&mut s, "zz").is_none());
+    // Game over.
+    s.phase = Phase::Over { winner: 0 };
+    assert!(Monopoly::bot(&mut s, "a").is_none());
+}
+
+#[test]
+fn bot_steps_always_change_the_state() {
+    for seed in 0..6u64 {
+        let mut s = Monopoly::setup(&players(2 + seed as usize % 4), 900 + seed);
+        let ps = pids(&s);
+        for _ in 0..3000 {
+            if s.over() {
+                break;
+            }
+            let mut acted = false;
+            for pid in &ps {
+                let mut t = s.clone();
+                if let Some(a) = Monopoly::bot(&mut t, pid) {
+                    let before = serde_json::to_string(&t).unwrap();
+                    Monopoly::action(&mut t, pid, a.clone());
+                    assert_ne!(before, serde_json::to_string(&t).unwrap(), "{pid}: {a:?} did nothing in {:?}", s.phase);
+                    s = t;
+                    acted = true;
+                    break;
+                }
+            }
+            assert!(acted, "nobody acts in {:?}", s.phase);
+        }
+    }
+}
+
+#[test]
+fn bot_buys_a_deed_that_completes_a_set() {
+    let mut s = game(2);
+    own(&mut s, 0, &[1]);
+    s.players[0].cash = 200; // tight, but the set is worth it
+    s.players[0].pos = 3;
+    s.phase = Phase::Buy { sq: 3 };
+    assert!(matches!(Monopoly::bot(&mut s, "a"), Some(Action::Buy)));
+    // A loose deed it can't keep a reserve for goes to auction.
+    let mut s = game(2);
+    for i in 0..40 {
+        if ownable(i) {
+            s.owner[i] = Some(1);
+        }
+    }
+    s.owner[21] = None;
+    s.owner[23] = Some(0);
+    s.players[0].cash = 260;
+    s.phase = Phase::Buy { sq: 21 };
+    assert!(matches!(Monopoly::bot(&mut s, "a"), Some(Action::Decline)));
+}
+
+#[test]
+fn bot_bids_in_auctions_and_builds_on_sets() {
+    let mut s = game(3);
+    s.phase = Phase::Auction { sq: 39, bids: vec![None, None, None] };
+    let Some(Action::Bid { amount }) = Monopoly::bot(&mut s, "b") else { panic!("no bid") };
+    assert!(amount > 0 && amount <= s.players[1].cash);
+    // Owner of the light blues with cash builds.
+    let mut s = with_light_blues();
+    s.phase = Phase::After;
+    s.players[0].cash = 1500;
+    assert!(matches!(Monopoly::bot(&mut s, "a"), Some(Action::Build { .. })));
+}
+
+#[test]
+fn bot_pays_debts_by_mortgaging_and_only_then_goes_bankrupt() {
+    let mut s = game(2);
+    own(&mut s, 0, &[1, 5]);
+    s.players[0].cash = 10;
+    s.debts.push(Debt { from: 0, to: Some(1), amount: 100, why: "rent".into() });
+    s.phase = Phase::Debt;
+    assert!(matches!(Monopoly::bot(&mut s, "a"), Some(Action::Mortgage { sq: 1 })));
+    s.debts[0].amount = 10_000;
+    assert!(matches!(Monopoly::bot(&mut s, "a"), Some(Action::Bankrupt)));
+    // b has nothing to do meanwhile.
+    assert!(Monopoly::bot(&mut s, "b").is_none());
+}
+
+#[test]
+fn bot_rejects_bad_offers_and_takes_good_ones() {
+    let mut s = game(2);
+    own(&mut s, 1, &[39]);
+    own(&mut s, 0, &[1]);
+    // b is offered Mediterranean for Boardwalk: no.
+    s.phase = Phase::Offer { trade: Trade { from: 0, to: 1, give: vec![1], get: vec![39], give_cash: 0, get_cash: 0 }, after: false };
+    assert!(matches!(Monopoly::bot(&mut s, "b"), Some(Action::Reject)));
+    assert!(Monopoly::bot(&mut s, "a").is_none());
+    s.phase = Phase::Offer { trade: Trade { from: 0, to: 1, give: vec![1], get: vec![], give_cash: 300, get_cash: 0 }, after: false };
+    assert!(matches!(Monopoly::bot(&mut s, "b"), Some(Action::Accept)));
+}
