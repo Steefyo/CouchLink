@@ -179,6 +179,7 @@ function renderTV() {
     <header class="tv-head">
       <div class="brand">Couch<b>Link</b></div>
       <div class="muted">${n ? `${n} phone${n === 1 ? '' : 's'} linked` : 'Waiting for phones'}</div>
+      <button class="theme-btn" data-theme-toggle aria-label="Switch day or night mode"></button>
     </header>
     <section class="join">
       <div class="qr">${qrSvg(url)}</div>
@@ -222,6 +223,7 @@ function renderGameTV() {
     <header class="tv-head slim">
       <div class="brand">Couch<b>Link</b> <span class="muted">· ${esc(g.name)}</span></div>
       <div class="muted">Room ${esc(S.room)}</div>
+      <button class="theme-btn" data-theme-toggle aria-label="Switch day or night mode"></button>
       <button class="btn ghost" data-lobby>End game</button>
     </header>
     <div id="table"></div>

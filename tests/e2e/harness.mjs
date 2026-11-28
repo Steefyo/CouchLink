@@ -7,6 +7,7 @@
 //   await s.phones[0].click('[data-a="ready"]');
 //   await s.tv.shot('out/tv.png');
 //   console.log(await s.phones[1].eval('document.body.innerText'));
+//   await s.theme('night');   // or 'day': switches every tab
 //   await s.close();
 //
 // Also a CLI that starts a game and screenshots every screen:
@@ -183,7 +184,12 @@ export async function startSession({ players = 2, game = null, names } = {}) {
       await phones[0].click(`[data-start="${game}"]:not([disabled])`);
       await tv.until(`document.getElementById('table')`);
     }
-    return { base, room, tv, phones, tabs, close, sleep, logs: () => tabs.map((t) => `--- ${t.label}\n${t.logs.join('\n')}`).join('\n') };
+    const theme = async (t) => {
+      for (const tab of tabs) await tab.eval(`window.couchlinkTheme.set(${JSON.stringify(t)})`);
+      await sleep(250);
+    };
+    await theme('day');
+    return { base, room, tv, phones, tabs, close, sleep, theme, logs: () => tabs.map((t) => `--- ${t.label}\n${t.logs.join('\n')}`).join('\n') };
   } catch (e) {
     await close();
     throw e;
@@ -197,8 +203,11 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const s = await startSession({ players: +n, game });
   try {
     await sleep(500);
-    console.log('tv:', await s.tv.shot(join(out, `${game}-tv.png`)));
-    for (const [i, p] of s.phones.entries()) console.log(`phone ${i + 1}:`, await p.shot(join(out, `${game}-phone${i + 1}.png`)));
+    for (const mode of ['night', 'day']) {
+      await s.theme(mode);
+      console.log('tv:', await s.tv.shot(join(out, `${game}-tv-${mode}.png`)));
+      for (const [i, p] of s.phones.entries()) console.log(`phone ${i + 1}:`, await p.shot(join(out, `${game}-phone${i + 1}-${mode}.png`)));
+    }
     const errs = s.logs().split('\n').filter((l) => /exception|error/i.test(l));
     if (errs.length) console.log(errs.join('\n'));
   } finally {

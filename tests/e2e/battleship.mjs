@@ -30,7 +30,12 @@ try {
 
   if (DOCS) {
     await ann.click('.bs-grid.aim .bs-c[data-r="5"][data-c="5"]');
-    await s.tv.shot(`${DOCS}/tv.png`);
+    // TV in both modes; phones in day mode, plus one at night.
+    await s.theme('night');
+    await s.tv.shot(`${DOCS}/tv-night.png`);
+    await ben.shot(`${DOCS}/phone-fleet-night.png`);
+    await s.theme('day');
+    await s.tv.shot(`${DOCS}/tv-day.png`);
     await ann.shot(`${DOCS}/phone-aim.png`);
     await ben.shot(`${DOCS}/phone-fleet.png`);
   }

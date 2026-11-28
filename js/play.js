@@ -163,6 +163,7 @@ function openMenu() {
   sheet.className = 'sheet';
   sheet.innerHTML = `<div class="sheet-card">
     <button class="btn" data-m="rename">Change name</button>
+    <button class="btn" data-m="theme">${window.couchlinkTheme?.get() === 'night' ? 'Day mode' : 'Night mode'}</button>
     ${L.me.lead && L.screen === 'game' ? '<button class="btn" data-m="lobby">Back to lobby</button>' : ''}
     <button class="btn" data-m="leave">Leave room</button>
     <button class="btn ghost" data-m="close">Close</button></div>`;
@@ -174,6 +175,7 @@ function openMenu() {
       const n = prompt('Your name', name);
       if (n && n.trim()) { name = n.trim().slice(0, 16); idStore.setItem('couchlink-name', name); send({ t: 'rename', name }); }
     }
+    if (m === 'theme') window.couchlinkTheme?.toggle();
     if (m === 'lobby') send({ t: 'lobby' });
     if (m === 'leave') { wantOnline = false; last = null; link?.close(); link = null; showJoin(); }
   });

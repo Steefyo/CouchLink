@@ -71,4 +71,6 @@ reference/            the original games and the TV + phone design sketches (not
 2. **Renderers**: `js/games/<id>.js` exporting `{ id, name, blurb, players: [min, max], renderTV, renderPhone }`, registered in `js/games/index.js`.
 3. **Tests**: cargo tests for the rules, including that `public_view` leaks nothing.
 
+Day / Night: every device has a toggle (TV header, landing page, phone menu) and follows the system setting until it is used. All colours come from the tokens at the top of `css/couchlink.css`, so a game's stylesheet uses those tokens, or defines its own under both `[data-theme=day]` and `[data-theme=night]`.
+
 Design rules: the TV is the public table and the phone is your hand. Where a game has dice, the phone is the dice (tap to roll). Big moments play out on the TV, and the affected player's phone vibrates.

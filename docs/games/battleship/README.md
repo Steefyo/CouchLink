@@ -2,10 +2,14 @@
 
 **2 players.** Hide your fleet on your phone, then take turns firing. Shots land on the TV.
 
+| Night | Day |
+| --- | --- |
+| <img src="tv-night.png" alt="The TV at night: both oceans with every shot so far" width="420"> | <img src="tv-day.png" alt="The TV by day: both oceans with every shot so far" width="420"> |
+
 <p>
-  <img src="tv.png" alt="The TV: both oceans with every shot so far" width="640">
   <img src="phone-aim.png" alt="A phone aiming at the opponent's waters" width="200">
   <img src="phone-fleet.png" alt="A phone showing its own fleet" width="200">
+  <img src="phone-fleet-night.png" alt="The same phone in night mode" width="200">
 </p>
 
 ## On the TV
