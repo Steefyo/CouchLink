@@ -12,6 +12,10 @@ ORDER = [
     ('backgammon', 'Backgammon'), ('liars-dice', "Liar's Dice"), ('rps', 'Rock Paper Scissors'),
     ('trivia', 'Trivia'), ('game-show', 'Game Show'), ('word-spies', 'Word Spies'), ('werewolf', 'Werewolf'),
     ('scrabble', 'Scrabble'), ('rummikub', 'Rummikub'), ('card-draft', 'Card Draft'), ('spell-duel', 'Spell Duel'),
+    ('game-of-life', 'The Game of Life'), ('ganzenbord', 'Ganzenbord'), ('connect-four', 'Connect 4'),
+    ('guess-who', 'Guess Who'), ('hangman', 'Hangman'), ('mastermind', 'Mastermind'), ('clue', 'Clue'),
+    ('checkers', 'Checkers'), ('hitster', 'Hitster'), ('horse-race', 'Horse Race'), ('labyrinth', 'Labyrinth'),
+    ('bridge', 'Bridge'), ('rummy', 'Rummy'), ('crazy-eights', 'Crazy Eights'), ('old-maid', 'Old Maid'),
 ]
 
 # Lobby icon per game id (shown on the TV and phones).
@@ -23,6 +27,9 @@ ICONS = {
     'yahtzee': '🎲', 'ludo': '🏠', 'backgammon': '⚖️', 'liars-dice': '🤥', 'rps': '✂️', 'trivia': '❓',
     'game-show': '🎤', 'word-spies': '🕵️', 'werewolf': '🐺', 'scrabble': '🔤', 'rummikub': '🀄',
     'card-draft': '🍣', 'spell-duel': '🪄',
+    'game-of-life': '🚗', 'ganzenbord': '🪿', 'connect-four': '🟡', 'guess-who': '🧑', 'hangman': '🪢',
+    'mastermind': '🧠', 'clue': '🔎', 'checkers': '⛀', 'hitster': '🎵', 'horse-race': '🏇', 'labyrinth': '🧭',
+    'bridge': '🌉', 'rummy': '🃑', 'crazy-eights': '8️⃣', 'old-maid': '👵', 'codenames': '🕵️',
 }
 
 p = 'js/games/index.js'
