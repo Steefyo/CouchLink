@@ -148,17 +148,17 @@ body.tv { font-size: clamp(14px, 1.1vw, 30px); min-height: 100vh; overflow: hidd
   background: var(--pc); color: #fff; font-family: var(--display); font-weight: 700; font-size: 1em; line-height: 1; }
 .av.big { font-size: 1.35em; }
 
-.lb { height: 100vh; display: grid; grid-template-columns: minmax(0, 30rem) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 2.5rem; padding: 0 2.5rem 2rem; }
+.lb { height: 100vh; display: grid; grid-template-columns: minmax(0, 26rem) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 2.5rem; padding: 0 2.5rem 2rem; }
 .lb .tv-head { grid-column: 1 / -1; padding: 1.4rem 0; }
 .lb h3 { font-family: var(--body); font-size: 1rem; font-weight: 600; color: var(--muted); margin: 0 0 .8rem; display: flex; justify-content: space-between; align-items: baseline; }
 .lb h3 b { color: var(--text); }
 .lb-left { display: flex; flex-direction: column; gap: 1.8rem; min-height: 0; }
 .lb-join { display: flex; gap: 1.6rem; align-items: center; background: var(--surface); border-radius: 22px; padding: 1.4rem; box-shadow: var(--shadow); }
-.lb-join .qr { width: 11rem; height: 11rem; background: #fff; border-radius: 12px; padding: .4rem; flex: none; }
+.lb-join .qr { width: 9.5rem; height: 9.5rem; background: #fff; border-radius: 12px; padding: .4rem; flex: none; }
 .lb-join .qr svg { width: 100%; height: 100%; display: block; }
 .lb-kicker { color: var(--muted); font-size: .9rem; }
-.lb-join .url { font-size: 1.05rem; font-weight: 600; margin: .15rem 0 .5rem; word-break: break-all; }
-.lb-join .code { font-family: var(--display); font-weight: 700; font-size: 4.2rem; letter-spacing: .12em; line-height: 1; margin-top: .3rem; color: var(--accent); }
+.lb-join .url { font-size: .92rem; font-weight: 600; margin: .15rem 0 .5rem; word-break: break-all; }
+.lb-join .code { font-family: var(--display); font-weight: 700; font-size: 3.5rem; letter-spacing: .1em; line-height: 1; margin-top: .3rem; color: var(--accent); }
 
 .lb-table { min-height: 0; display: flex; flex-direction: column; }
 .lb-seats { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
@@ -333,3 +333,21 @@ body.phone { background: var(--phone-bg); min-height: 100vh; min-height: 100dvh;
 .demo-join { position: fixed; right: 1.2rem; bottom: 1rem; background: var(--surface); color: var(--muted); border-radius: 12px; padding: .5rem .9rem; box-shadow: var(--shadow); font-size: .9rem; }
 .demo-join b { color: var(--accent); letter-spacing: .1em; }
 .lb-grid.compact .lb-tile.why .lb-note { display: inline; color: var(--text); }
+
+/* Lobby catalogue: categories flow through three columns of compact rows. */
+.lb-cats { flex: 1; min-height: 0; columns: 4; column-gap: .8rem; column-fill: auto; overflow: hidden; }
+.lb-cat { break-inside: avoid; margin-bottom: .55rem; }
+.lb-cat h4 { margin: 0 0 .3rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 700; }
+.lb-row { width: 100%; display: flex; align-items: center; gap: .4rem; padding: .12rem .45rem; margin-bottom: .18rem; border-radius: 8px;
+  background: var(--surface); color: var(--text); border: 1.5px solid transparent; font: inherit; font-size: .8rem; line-height: 1.5; text-align: left; cursor: pointer; }
+.lb-row .lb-i { width: 1.4rem; text-align: center; font-size: 1rem; flex: none; }
+.lb-row .lb-n { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.lb-row small { color: var(--muted); font-size: .72rem; white-space: nowrap; }
+.lb-row.ok { border-color: var(--accent); }
+.lb-row.wait { opacity: .6; cursor: default; }
+.lb-row.wait small { color: var(--text); }
+.lb-row.soon { opacity: .38; background: transparent; border: 1.5px dashed var(--line); cursor: default; }
+
+.pl-search { width: 100%; font: inherit; font-size: 1rem; padding: .65em .8em; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); margin-bottom: .6rem; }
+.pl-cat { margin: .8rem 0 .4rem; font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 700; }
+.pl-cat:first-child { margin-top: 0; }

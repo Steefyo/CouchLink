@@ -3,7 +3,7 @@
 // bots: seats filled from the lobby, and seats of players who left.
 
 import { hostRoom, randomRoomCode, useLocalTransport } from './net.js';
-import { GAMES, COMING_SOON, gameById, iconFor } from './games/index.js';
+import { GAMES, COMING_SOON, CATEGORIES, gameById, iconFor, categoryOf } from './games/index.js';
 import { loadAll, logicFor } from './logic.js';
 import { esc, onTap, PLAYER_COLORS, colorById, avatar } from './ui.js';
 
@@ -373,8 +373,9 @@ function update() {
     } else {
       conn.send({
         t: 'state', screen: 'lobby', room: S.room, me, players, notice: S.notice?.text, canAddBot: S.players.length < MAX_SEATS,
+        cats: CATEGORIES.map(({ id, name }) => ({ id, name })),
         games: GAMES.map((x) => ({
-          id: x.id, icon: iconFor(x.id), name: x.name, blurb: x.blurb, min: x.players[0], max: x.players[1],
+          id: x.id, icon: iconFor(x.id), name: x.name, blurb: x.blurb, min: x.players[0], max: x.players[1], cat: categoryOf(x.id),
           bots: botsOk(x.id), ok: !blockedReason(x), why: blockedReason(x),
         })),
       });
@@ -425,20 +426,21 @@ function renderTV() {
       : '<div class="lb-seat empty"><span class="av"></span><div class="lb-seat-text"><small>Open seat</small></div></div>');
   }
 
-  // Many games: smaller tiles in four columns so they all fit on one screen.
-  const compact = GAMES.length + COMING_SOON.length > 15;
-  const cols = compact ? 4 : 3;
-  const tiles = GAMES.map((g) => {
+  // The catalogue: every game by category, built games first, the ones still
+  // coming dimmed. The phone of the lead player does the picking.
+  const row = (g) => {
     const why = blockedReason(g);
-    const ok = !why;
-    let note = why || (seatsFor(g) > g.players[1] ? `${g.players[1]} play, extra bots sit out` : 'Ready to play');
-    if (compact && why) note = why.replace(/^Too many players \(max (\d+)\)$/, 'Max $1 players');
-    return `<button class="lb-tile ${ok ? 'ok' : 'wait'} ${why ? 'why' : ''}" data-start="${g.id}" ${ok ? '' : 'disabled'} title="${esc(why)}">
-      <span class="lb-icon">${iconFor(g.id)}</span>
-      <b>${esc(g.name)}</b>
-      <span class="lb-blurb">${esc(g.blurb)}</span>
-      <span class="lb-meta"><span class="lb-chip">${range(g)}</span>${botsOk(g.id) ? '<span class="lb-bot" title="Bots can fill seats">🤖</span>' : ''}<span class="lb-note">${note}</span></span>
-    </button>`;
+    const short = why.replace(/^Too many players \(max (\d+)\)$/, 'max $1').replace(/^Needs (\d+) more$/, '+$1');
+    return `<button class="lb-row ${why ? 'wait' : 'ok'}" data-start="${g.id}" ${why ? 'disabled' : ''} title="${esc(why)}">
+      <span class="lb-i">${iconFor(g.id)}</span><span class="lb-n">${esc(g.name)}</span>
+      <small>${why ? esc(short) : g.players[0] === g.players[1] ? g.players[0] : `${g.players[0]}–${g.players[1]}`}</small></button>`;
+  };
+  const soonRow = (name) => `<div class="lb-row soon"><span class="lb-i">${iconFor(name)}</span><span class="lb-n">${esc(name)}</span><small>soon</small></div>`;
+  const sections = CATEGORIES.map((c) => {
+    const built = GAMES.filter((g) => categoryOf(g.id) === c.id);
+    const soon = COMING_SOON.filter((n) => categoryOf(n) === c.id);
+    if (!built.length && !soon.length) return '';
+    return `<section class="lb-cat"><h4>${esc(c.name)}</h4>${built.map(row).join('')}${soon.map(soonRow).join('')}</section>`;
   }).join('');
 
   app.innerHTML = `<div class="lb">
@@ -465,8 +467,7 @@ function renderTV() {
     </aside>
     <section class="lb-games">
       <h3>${leader ? `<b>${esc(leader.name)}</b> picks a game on their phone` : 'Games'}</h3>
-      <div class="lb-grid ${compact ? 'compact' : ''}" style="--rows:${Math.max(4, Math.ceil(GAMES.length / cols))}">${tiles}</div>
-      ${COMING_SOON.length ? `<div class="lb-soon"><span>Coming soon</span>${COMING_SOON.map((name) => `<i>${iconFor(name)} ${esc(name)}</i>`).join('')}</div>` : ''}
+      <div class="lb-cats">${sections}</div>
     </section>
   </div>
   ${S.notice ? `<div class="toast">${esc(S.notice.text)}</div>` : ''}`;

@@ -191,9 +191,11 @@ function render() {
 }
 
 let renaming = false;
+const ui = { search: '' };
 
 function renderLobby() {
   const L = last;
+  const searching = document.activeElement?.classList.contains('pl-search') ? document.activeElement.selectionStart : null;
   const others = L.players.filter((p) => p.pid !== L.me.pid);
   const owner = new Map(L.players.map((p) => [p.color, p]));
   const leader = L.players.find((p) => p.lead);
@@ -221,18 +223,27 @@ function renderLobby() {
   const people = (others.length ? others.map(chip).join('') : '<span class="muted small">Nobody else yet. Scan the TV, or play against bots.</span>')
     + (L.me.lead && L.canAddBot ? '<button class="pl-chip pl-add" data-addbot>+ Add a bot</button>' : '');
 
-  const games = L.games.map((g) => `<button class="pl-game ${g.ok ? '' : 'wait'}" data-start="${g.id}" ${g.ok ? '' : 'disabled'}>
+  // Games by category, playable ones first, with a search box on top.
+  const q = (ui.search || '').trim().toLowerCase();
+  const gameBtn = (g) => `<button class="pl-game ${g.ok ? '' : 'wait'}" data-start="${g.id}" ${g.ok ? '' : 'disabled'}>
       <span class="pl-icon">${g.icon || '🎲'}</span>
       <span class="pl-game-text"><b>${esc(g.name)}</b><span>${esc(g.blurb)}</span></span>
       <small>${g.ok ? (g.min === g.max ? `${g.min}p` : `${g.min}–${g.max}p`) : esc(g.why || `Needs ${g.min}`)}${g.bots ? ' · 🤖' : ''}</small>
-    </button>`).join('');
+    </button>`;
+  const shown = L.games.filter((g) => !q || g.name.toLowerCase().includes(q) || g.blurb.toLowerCase().includes(q));
+  const games = (L.cats || [{ id: null, name: '' }]).map((c) => {
+    const list = shown.filter((g) => !c.id || g.cat === c.id).sort((a, b) => (b.ok - a.ok) || a.name.localeCompare(b.name));
+    return list.length ? `<h4 class="pl-cat">${esc(c.name)}</h4>${list.map(gameBtn).join('')}` : '';
+  }).join('') || '<p class="muted small">No game matches.</p>';
 
   app.innerHTML = shell(`<div class="ph-lobby">
     ${meCard}
     <section><h3 class="pl-h">Your colour</h3><div class="swatches">${swatches}</div></section>
     <section><h3 class="pl-h">At the table</h3><div class="pl-people">${people}</div></section>
     ${L.me.lead
-      ? `<section><h3 class="pl-h">Pick a game</h3><div class="ph-games">${games}</div></section>`
+      ? `<section><h3 class="pl-h">Pick a game</h3>
+          <input class="pl-search" type="search" placeholder="Search ${L.games.length} games" value="${esc(ui.search || '')}" autocomplete="off">
+          <div class="ph-games">${games}</div></section>`
       : `<div class="pl-wait"><span class="pl-dots"><i></i><i></i><i></i></span>
           <b>${esc(leader?.name || 'The first player')} is picking a game</b>
           <span class="muted small">Keep an eye on the TV</span></div>`}
@@ -242,6 +253,16 @@ function renderLobby() {
   onTap(scr, '[data-start]', (b) => send({ t: 'start', gameId: b.dataset.start }));
   onTap(scr, '[data-color]', (b) => send({ t: 'color', color: b.dataset.color }));
   onTap(scr, '[data-addbot]', () => send({ t: 'addbot' }));
+  const search = scr.querySelector('.pl-search');
+  if (searching != null && search) { search.focus(); search.setSelectionRange(searching, searching); }
+  search?.addEventListener('input', () => {
+    ui.search = search.value;
+    const pos = search.selectionStart;
+    renderLobby();
+    const again = document.querySelector('.pl-search');
+    again?.focus();
+    again?.setSelectionRange(pos, pos);
+  });
   onTap(scr, '[data-rmbot]', (b) => send({ t: 'rmbot', pid: b.dataset.rmbot }));
   onTap(scr, '[data-rename]', () => { renaming = true; renderLobby(); document.querySelector('.pl-rename input')?.select(); });
   if (renaming && typed !== undefined) document.querySelector('.pl-rename input')?.focus();

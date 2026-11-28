@@ -38,6 +38,19 @@ ICONS = {
     'lingo': '🟩', 'wordle': '🔠', 'wheel-of-fortune': '🎡', 'millionaire': '💰', 'family-feud': '👪',
 }
 
+# Lobby sections, in the order they show.
+CATEGORIES = [
+    ('board', 'Board games', ['battleship', 'stratego', 'monopoly', 'catan', 'risk', 'chess', 'xiangqi', 'go', 'checkers',
+        'backgammon', 'ludo', 'snakes-ladders', 'rolit', 'game-of-life', 'ganzenbord', 'connect-four', 'labyrinth',
+        'clue', 'guess-who', 'mastermind']),
+    ('cards', 'Card games', ['uno', 'texas-holdem', 'bridge', 'rummy', 'crazy-eights', 'old-maid', 'card-draft', 'spell-duel']),
+    ('casino', 'Casino', ['blackjack', 'baccarat', 'roulette', 'picture-poker']),
+    ('dice', 'Dice', ['yahtzee', 'liars-dice', 'horse-race']),
+    ('tiles', 'Tiles & words', ['triominos', 'dominoes', 'rummikub', 'scrabble', 'hangman', 'lingo', 'wordle']),
+    ('party', 'Party & quiz', ['trivia', 'game-show', 'millionaire', 'family-feud', 'wheel-of-fortune', 'codenames',
+        'word-spies', 'werewolf', 'bingo', 'hitster', 'rps']),
+]
+
 p = 'js/games/index.js'
 src = open(p, encoding='utf-8').read()
 header = src[:src.index('import ')]
@@ -48,6 +61,7 @@ soon = [n for i, n in ORDER if not os.path.exists(f'js/games/{i}.js')]
 soon_js = ', '.join(json.dumps(n, ensure_ascii=False) for n in soon)
 icons = ''.join(f"  '{i}': '{ICONS[i]}',\n" for i, _ in ORDER)
 names = ', '.join(f"{json.dumps(n, ensure_ascii=False)}: '{i}'" for i, n in ORDER)
+cats = json.dumps([{'id': cid, 'name': cname, 'games': ids} for cid, cname, ids in CATEGORIES], ensure_ascii=False)
 out = f"""{header}{imports}
 export const GAMES = [{', '.join(var(i) for i, _ in have)}];
 
@@ -60,6 +74,10 @@ export const ICONS = {{
 {icons}}};
 export const iconFor = (idOrName) => ICONS[idOrName] || ICONS[NAME_TO_ID[idOrName]] || '🎲';
 const NAME_TO_ID = {{ {names} }};
+
+/** Lobby sections: [{{ id, name, games: [ids or names of games not built yet] }}]. */
+export const CATEGORIES = {cats};
+export const categoryOf = (idOrName) => (CATEGORIES.find((c) => c.games.includes(idOrName) || c.games.includes(NAME_TO_ID[idOrName])) || CATEGORIES[0]).id;
 """
 open(p, 'w', encoding='utf-8', newline='\n').write(out)
 print('games:', [i for i, _ in have], 'soon:', soon)
