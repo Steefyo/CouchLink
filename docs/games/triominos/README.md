@@ -31,6 +31,10 @@ The board, with every open spot marked and numbered in reading order, never hint
 - Going out scores +25 plus every number left in the other racks. If the pool is empty and nobody can move, the lowest rack collects the difference to each other rack.
 - Rounds continue until someone reaches 400 points; the highest score wins. A new game starts with the next player first.
 
+## Bots
+
+Add bots in the lobby to fill seats. A bot only looks at its own rack and the table: it places the tile and spot that score the most, bonuses included (bridges, hexagons, opening triples), draws when nothing fits, and passes when it must. Between rounds the people tap **Next round**, so everyone can read the results; a table of bots alone deals on by itself. A bot also takes over the seat of a player who leaves.
+
 ## Code
 
 | Part | Where |

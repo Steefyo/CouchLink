@@ -30,6 +30,10 @@ The big tray with coordinates, every player's score and a bar of the colours on 
 - If any square would capture, you must capture. Otherwise you may place on any touching square.
 - Players move in seat order; the first player of the first round is drawn at random. The game ends when the tray is full, and the colour with the most balls wins (ties share the win).
 
+## Bots
+
+Add bots in the lobby to fill seats. A bot rolls as many balls as it can, grabs a corner whenever one is on offer, and avoids squares that hand an opponent a corner on their next turn or sit diagonally next to an empty corner. It plays as soon as its turn comes, and the rematch is left to the people. A bot also takes over the seat of a player who leaves.
+
 ## Code
 
 | Part | Where |
