@@ -612,6 +612,8 @@ export default {
   name: 'Snakes & Ladders',
   blurb: 'A new random board every game. Your phone is the die.',
   players: [2, 6],
+  // A roll animates for a couple of seconds on the TV; bots wait for it.
+  botDelay: 2600,
   renderTV,
   renderPhone,
 };

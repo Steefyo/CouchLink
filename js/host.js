@@ -270,7 +270,7 @@ function scheduleBots() {
         return;
       }
     }
-  }, BOT_DELAY_MS);
+  }, gameById(S.gameId)?.botDelay ?? BOT_DELAY_MS);
 }
 
 // ----------------------------------------------------------------- update
