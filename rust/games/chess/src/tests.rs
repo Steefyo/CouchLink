@@ -526,3 +526,87 @@ fn json_bridge_round_trip() {
     assert_eq!(me["my_turn"], true);
     assert_eq!(me["legal"].as_array().unwrap().len(), 20);
 }
+
+// -------------------------------------------------------------------- bots
+
+/// The bot's move as (from, to) square names.
+fn bot_move(s: &mut State) -> (String, String) {
+    let pid = s.turn_pid().to_string();
+    match Chess::bot(s, &pid) {
+        Some(Action::Move { from, to, .. }) => (square_name(from), square_name(to)),
+        other => panic!("expected a move, got {other:?}"),
+    }
+}
+
+#[test]
+fn bots_play_whole_games() {
+    for seed in 0..4 {
+        let mut s = Chess::setup(&players(2), seed);
+        let pids = s.order.clone();
+        let steps = couchlink_core::bot_playout::<Chess>(&mut s, &pids, 3000);
+        // bot_playout stops early if a bot's action changed nothing, so
+        // reaching the end means every bot move was legal.
+        assert_eq!(s.phase, Phase::Over, "seed {seed} after {steps} steps");
+        assert_eq!(steps, s.log.len());
+        assert!(Chess::bot(&mut s, &pids[0]).is_none() && Chess::bot(&mut s, &pids[1]).is_none(), "humans pick the rematch");
+    }
+}
+
+#[test]
+fn bot_waits_for_its_turn_and_declines_draws() {
+    let mut s = fresh();
+    let json = serde_json::to_string(&s).unwrap();
+    assert!(couchlink_core::json_bot_step::<Chess>(&json, "b").unwrap().is_none());
+    assert!(couchlink_core::json_bot_step::<Chess>(&json, "zz").unwrap().is_none());
+    assert!(matches!(Chess::bot(&mut s, "a"), Some(Action::Move { .. })));
+    act(&mut s, "a", json!({"type": "offer_draw"}));
+    assert!(matches!(Chess::bot(&mut s, "b"), Some(Action::DeclineDraw)));
+    let json = serde_json::to_string(&s).unwrap();
+    let next: State = serde_json::from_str(&couchlink_core::json_bot_step::<Chess>(&json, "b").unwrap().unwrap()).unwrap();
+    assert!(next.draw_offer.is_none() && next.phase == Phase::Play);
+}
+
+#[test]
+fn bot_takes_a_free_queen() {
+    let mut s = from_fen("4k3/8/8/3q4/8/8/8/3RK3 w - - 0 1");
+    assert_eq!(bot_move(&mut s), ("d1".into(), "d5".into()));
+    // As Black too: the knight takes the hanging queen.
+    let mut s = from_fen("4k3/8/2n5/8/3Q4/8/8/4K3 b - - 0 1");
+    assert_eq!(bot_move(&mut s), ("c6".into(), "d4".into()));
+}
+
+#[test]
+fn bot_mates_in_one() {
+    let mut s = from_fen("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1");
+    assert_eq!(bot_move(&mut s), ("a1".into(), "a8".into()));
+}
+
+#[test]
+fn bot_avoids_a_mate_in_one() {
+    // Back rank: Re1 mates unless White makes room or covers e1. Nxa7 is bait.
+    for seed in 0..8 {
+        let mut s = from_fen("4r1k1/p4ppp/8/1N6/8/8/5PPP/6K1 w - - 0 1");
+        s.rng = Rng::new(seed);
+        let pid = s.turn_pid().to_string();
+        let a = Chess::bot(&mut s, &pid).unwrap();
+        Chess::action(&mut s, &pid, a);
+        assert_eq!(s.log.len(), 1);
+        for m in s.pos.legal() {
+            let n = s.pos.make(m);
+            assert!(!(n.in_check() && n.legal().is_empty()), "seed {seed}: {} allows mate", s.log[0].san);
+        }
+    }
+}
+
+#[test]
+fn bot_promotes() {
+    let mut s = from_fen("8/4P1k1/8/8/8/8/8/4K3 w - - 0 1");
+    let pid = s.turn_pid().to_string();
+    match Chess::bot(&mut s, &pid) {
+        Some(Action::Move { from, to, promo }) => {
+            assert_eq!((square_name(from).as_str(), square_name(to).as_str()), ("e7", "e8"));
+            assert_eq!(promo.as_deref(), Some("q"));
+        }
+        other => panic!("{other:?}"),
+    }
+}

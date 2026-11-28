@@ -87,7 +87,7 @@ const tv = { seq: null, moves: -1, round: 0 };
 
 function renderTV(el, v, { players }) {
   useGameCss('chess');
-  const name = (pid) => esc(players[pid]?.name || '?');
+  const name = (pid) => esc(players[pid]?.name || '?') + (players[pid]?.bot ? ' 🤖' : '');
   const color = (pid) => colorById(players[pid]?.color).hex;
   const fresh = tv.seq !== null && v.seq !== tv.seq && v.round === tv.round;
   const newMove = fresh && v.moves.length > tv.moves;

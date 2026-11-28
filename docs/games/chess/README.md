@@ -31,12 +31,17 @@ The big board with White at the bottom. The last move is highlighted and slides 
 - Checkmate wins. Stalemate, threefold repetition, the fifty-move rule and insufficient material (bare kings, a single minor piece, or only bishops on one square colour) are drawn automatically, as in the original. A draw can also be agreed, and a player can resign.
 - Moves are recorded in standard algebraic notation. There are no clocks, as in the original.
 
+## Bots
+
+Add a bot in the lobby to play alone, or let one take over the seat of a player who leaves. The bot searches up to three moves deep (alpha-beta, plus captures until the position is quiet) and judges positions by material, central pieces, advanced pawns and a sheltered king. It takes free pieces, spots mates in one and defends against them, promotes to a queen, avoids repeating positions when ahead, and declines draw offers. Small random bonuses make each game different. It thinks for a few hundredths of a second, so it plays like a keen club beginner: tactically alert over a couple of moves, but without long-term plans.
+
 ## Code
 
 | Part | Where |
 | --- | --- |
-| Rules (Rust → wasm) | [rust/games/chess](../../../rust/games/chess/src/lib.rs) |
+| Rules (Rust → wasm) | [rust/games/chess](../../../rust/games/chess/src/lib.rs), bot in [bot.rs](../../../rust/games/chess/src/bot.rs) |
 | TV and phone renderers | [js/games/chess.js](../../../js/games/chess.js) |
 | Play-through | [tests/e2e/chess.mjs](../../../tests/e2e/chess.mjs) |
+| Against a bot | [tests/e2e/bots-chess.mjs](../../../tests/e2e/bots-chess.mjs) |
 
 Refresh the screenshots with `node tests/e2e/chess.mjs --screenshots`.

@@ -71,7 +71,7 @@ let tvSeenSeq = 0;
 
 function renderTV(el, v, { players }) {
   useGameCss('stratego');
-  const name = (pid) => esc(players[pid]?.name || '?');
+  const name = (pid) => esc(players[pid]?.name || '?') + (players[pid]?.bot ? ' 🤖' : '');
   const hex = (pid) => colorById(players[pid]?.color).hex;
   const L = v.last;
   const fresh = !!L && L.seq !== tvSeenSeq;

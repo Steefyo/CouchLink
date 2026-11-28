@@ -152,7 +152,7 @@ let tvSeenSeq = 0;
 
 function renderTV(el, v, { players }) {
   useGameCss('xiangqi');
-  const name = (pid) => esc(players[pid]?.name || '?');
+  const name = (pid) => esc(players[pid]?.name || '?') + (players[pid]?.bot ? ' 🤖' : '');
   const color = (pid) => colorById(players[pid]?.color).hex;
   const animate = !!v.last && v.last.seq !== tvSeenSeq;
   tvSeenSeq = v.last ? v.last.seq : 0;

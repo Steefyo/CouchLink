@@ -7,6 +7,7 @@
 //! the fifty-move rule and insufficient material. Players can also resign,
 //! or offer and accept a draw.
 
+pub mod bot;
 pub mod engine;
 
 use couchlink_core::{export_game, Game, Player, Rng};
@@ -279,6 +280,28 @@ impl Game for Chess {
             }
             _ => {}
         }
+    }
+
+    const BOTS: bool = true;
+
+    /// Declines draw offers, otherwise searches for a move on its turn.
+    /// After the game it waits for the humans to ask for a rematch.
+    fn bot(state: &mut State, pid: &str) -> Option<Action> {
+        if state.phase != Phase::Play || !state.seated(pid) || state.order.len() < 2 {
+            return None;
+        }
+        if state.draw_offer.as_deref().is_some_and(|o| o != pid) {
+            return Some(Action::DeclineDraw);
+        }
+        if state.turn_pid() != pid {
+            return None;
+        }
+        let m = bot::choose(&state.pos, &state.keys, &mut state.rng)?;
+        let promo = match m.promo {
+            0 => None,
+            k => Some(piece_char(k).to_ascii_lowercase().to_string()),
+        };
+        Some(Action::Move { from: m.from, to: m.to, promo })
     }
 
     fn public_view(state: &State) -> Public {

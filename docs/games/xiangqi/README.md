@@ -33,12 +33,17 @@ The whole board with Red at the bottom, the last move marked and slid into place
 - The two generals may never face each other on an open file (the flying general), and no move may leave your own general in check.
 - Checkmate wins. A player with no legal move loses, even when not in check. Players may also resign or agree a draw. Repetition and perpetual check are not enforced, as in the original.
 
+## Bots
+
+Add a bot in the lobby to play alone, or let one take over the seat of a player who leaves. The bot searches up to three moves deep (alpha-beta, plus captures until the position is quiet) and judges positions by material, soldiers across the river, active horses and chariots, and a central cannon. It takes free pieces, spots mates in one and defends against them, and steers away from positions it has already played. It declines draw offers, except in a long game where nothing has been taken for 60 moves; then it accepts, and offers a draw itself while its opponent thinks. Small random bonuses make each game different. It plays a tactically alert beginner's game without long-term plans.
+
 ## Code
 
 | Part | Where |
 | --- | --- |
-| Rules (Rust → wasm) | [rust/games/xiangqi](../../../rust/games/xiangqi/src/lib.rs) |
+| Rules (Rust → wasm) | [rust/games/xiangqi](../../../rust/games/xiangqi/src/lib.rs), bot in [bot.rs](../../../rust/games/xiangqi/src/bot.rs) |
 | TV and phone renderers | [js/games/xiangqi.js](../../../js/games/xiangqi.js) |
 | Play-through | [tests/e2e/xiangqi.mjs](../../../tests/e2e/xiangqi.mjs) |
+| Against a bot | [tests/e2e/bots-xiangqi.mjs](../../../tests/e2e/bots-xiangqi.mjs) |
 
 Refresh the screenshots with `node tests/e2e/xiangqi.mjs --screenshots`.

@@ -19,6 +19,8 @@ use std::collections::BTreeMap;
 use couchlink_core::{export_game, Game, Player, Rng};
 use serde::{Deserialize, Serialize};
 
+pub mod bot;
+
 // ------------------------------------------------------------- positions
 
 pub const GENERAL: u8 = 1;
@@ -345,8 +347,11 @@ pub struct State {
     /// Bumped whenever a player is put in check, so their phone vibrates.
     pub buzz: BTreeMap<String, u32>,
     pub round: u32,
-    /// Xiangqi has no chance; kept so every game state carries its Rng.
+    /// Xiangqi has no chance; the bots use it to vary their play.
     pub rng: Rng,
+    /// How many moves had been played when a bot last offered a draw.
+    #[serde(default)]
+    pub bot_offer: Option<usize>,
 }
 
 impl State {
@@ -398,6 +403,7 @@ impl Game for Xiangqi {
             buzz,
             round: 1,
             rng: Rng::new(seed),
+            bot_offer: None,
         }
     }
 
@@ -455,10 +461,43 @@ impl Game for Xiangqi {
                 state.winner = None;
                 state.reason = None;
                 state.draw_offer = None;
+                state.bot_offer = None;
                 state.round += 1;
             }
             _ => {}
         }
+    }
+
+    const BOTS: bool = true;
+
+    /// Searches for a move on its turn. Draw offers are declined unless the
+    /// game has gone dead (long, with no capture for a while), and in a dead
+    /// game the bot offers a draw itself while the opponent thinks.
+    /// After the game it waits for the humans to ask for a rematch.
+    fn bot(state: &mut State, pid: &str) -> Option<Action> {
+        let seat = state.seat(pid)?;
+        if state.phase != Phase::Play || state.order.len() != 2 {
+            return None;
+        }
+        let dead = dead_game(&state.moves);
+        match state.draw_offer.as_deref() {
+            Some(by) if by != pid => return Some(if dead { Action::Draw } else { Action::Decline }),
+            Some(_) => {}
+            None if dead && seat != state.turn => {
+                let n = state.moves.len();
+                if state.bot_offer.is_none_or(|at| n >= at + 20) {
+                    state.bot_offer = Some(n);
+                    return Some(Action::Draw);
+                }
+            }
+            None => {}
+        }
+        if seat != state.turn {
+            return None;
+        }
+        let pos = state.pos();
+        let (from, to) = bot::choose(&pos, &history(&pos, &state.moves), &mut state.rng)?;
+        Some(Action::Move { from, to })
     }
 
     fn public_view(state: &State) -> Public {
@@ -510,6 +549,25 @@ impl Game for Xiangqi {
             }),
         }
     }
+}
+
+/// A long game where nothing has been taken for a while: bots agree to a draw.
+fn dead_game(moves: &[Mv]) -> bool {
+    moves.len() >= 160 && moves.iter().rev().take(60).all(|m| m.captured.is_none())
+}
+
+/// Every board of the game so far, oldest first, found by taking the moves
+/// back from the current position (so it also works for set-up positions).
+fn history(pos: &Pos, moves: &[Mv]) -> Vec<[u8; 90]> {
+    let mut b = pos.b;
+    let mut out = vec![b];
+    for m in moves.iter().rev() {
+        b[m.from as usize] = piece_from_char(m.piece);
+        b[m.to as usize] = m.captured.map(piece_from_char).unwrap_or(0);
+        out.push(b);
+    }
+    out.reverse();
+    out
 }
 
 // ------------------------------------------------------------------ views
@@ -906,4 +964,122 @@ mod tests {
         assert_eq!(me["my_turn"], true);
         assert!(me["legal"].as_array().unwrap().len() > 30);
     }
+
+    // ---------------------------------------------------------------- bots
+
+    /// Plays like the TV: each tick, the first seat whose bot acts moves the
+    /// game on. Returns the number of actions.
+    fn tv_playout(s: &mut State, max: usize) -> usize {
+        let pids = s.order.clone();
+        let mut steps = 0;
+        while steps < max {
+            let json = serde_json::to_string(&*s).unwrap();
+            let Some(next) = pids.iter().find_map(|p| couchlink_core::json_bot_step::<Xiangqi>(&json, p).unwrap()) else {
+                break;
+            };
+            *s = serde_json::from_str(&next).unwrap();
+            steps += 1;
+        }
+        steps
+    }
+
+    fn bot_move(s: &mut State) -> (String, String) {
+        let pid = s.order[s.turn].clone();
+        match Xiangqi::bot(s, &pid) {
+            Some(Action::Move { from, to }) => (square_name(from), square_name(to)),
+            other => panic!("expected a move, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn bots_play_whole_games() {
+        for seed in 0..4 {
+            let mut s = Xiangqi::setup(&players(2), seed);
+            let steps = tv_playout(&mut s, 2000);
+            // The playout stops early if a bot's action changed nothing.
+            assert_eq!(s.phase, Phase::Over, "seed {seed} after {steps} steps");
+            assert!(s.reason.is_some());
+            let pids = s.order.clone();
+            assert!(pids.iter().all(|p| Xiangqi::bot(&mut s, p).is_none()), "humans pick the rematch");
+        }
+        // The core's playout (no draw offers there) only ever sees legal moves.
+        let mut s = Xiangqi::setup(&players(2), 9);
+        let pids = s.order.clone();
+        let steps = couchlink_core::bot_playout::<Xiangqi>(&mut s, &pids, 300);
+        assert_eq!(steps, s.moves.len());
+        assert!(steps == 300 || s.phase == Phase::Over);
+    }
+
+    #[test]
+    fn bot_waits_for_its_turn() {
+        let mut s = fresh();
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(couchlink_core::json_bot_step::<Xiangqi>(&json, "b").unwrap().is_none());
+        assert!(couchlink_core::json_bot_step::<Xiangqi>(&json, "zz").unwrap().is_none());
+        assert!(matches!(Xiangqi::bot(&mut s, "a"), Some(Action::Move { .. })));
+    }
+
+    #[test]
+    fn bot_declines_draws_unless_the_game_is_dead() {
+        let mut s = fresh();
+        act(&mut s, "a", json!({"type": "draw"}));
+        assert!(matches!(Xiangqi::bot(&mut s, "b"), Some(Action::Decline)));
+        // A long game with no capture in the last 60 moves: shuffle chariots.
+        let mut s = fresh();
+        for i in 0..160 {
+            let (pid, from, to) = match i % 4 {
+                0 => ("a", "a0", "a1"),
+                1 => ("b", "a9", "a8"),
+                2 => ("a", "a1", "a0"),
+                _ => ("b", "a8", "a9"),
+            };
+            mv(&mut s, pid, from, to);
+        }
+        assert_eq!(s.moves.len(), 160);
+        // Red to move; Black's bot offers while Red thinks, and only once.
+        assert!(matches!(Xiangqi::bot(&mut s, "b"), Some(Action::Draw)));
+        act(&mut s, "b", json!({"type": "draw"}));
+        assert!(Xiangqi::bot(&mut s, "b").is_none());
+        act(&mut s, "a", json!({"type": "decline"}));
+        assert_eq!(s.bot_offer, Some(160));
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(couchlink_core::json_bot_step::<Xiangqi>(&json, "b").unwrap().is_none(), "no second offer yet");
+        // A bot accepts an offer in a dead game.
+        act(&mut s, "b", json!({"type": "draw"}));
+        assert!(matches!(Xiangqi::bot(&mut s, "a"), Some(Action::Draw)));
+    }
+
+    #[test]
+    fn bot_takes_a_free_chariot() {
+        let p = custom(&[("e0", 'K'), ("a4", 'R'), ("e9", 'k'), ("e8", 'a'), ("a7", 'r'), ("h7", 'p')], false);
+        let mut s = state_with(&p);
+        assert_eq!(bot_move(&mut s), ("a4".into(), "a7".into()));
+    }
+
+    #[test]
+    fn bot_mates_in_one() {
+        let p = custom(&[("e0", 'K'), ("e1", 'P'), ("g5", 'N'), ("f9", 'k'), ("a5", 'r'), ("h7", 'p')], true);
+        let mut s = state_with(&p);
+        assert_eq!(bot_move(&mut s), ("a5".into(), "a0".into()));
+    }
+
+    #[test]
+    fn bot_avoids_a_mate_in_one() {
+        // Ra0 mates unless Red does something about it; Nxh7 is bait.
+        for seed in 0..8 {
+            let p = custom(&[("e0", 'K'), ("e1", 'P'), ("g5", 'N'), ("f9", 'k'), ("a5", 'r'), ("h7", 'p')], false);
+            let mut s = state_with(&p);
+            s.rng = Rng::new(seed);
+            let a = Xiangqi::bot(&mut s, "a").unwrap();
+            Xiangqi::action(&mut s, "a", a);
+            assert_eq!(s.moves.len(), 1);
+            let mut pos = s.pos();
+            for m in pos.legal() {
+                let cap = pos.make(m);
+                assert!(!(pos.in_check() && pos.legal().is_empty()), "seed {seed}: {:?} allows mate", s.moves[0]);
+                pos.unmake(m, cap);
+            }
+        }
+    }
+
 }
