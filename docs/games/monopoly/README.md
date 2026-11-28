@@ -38,6 +38,10 @@ The classic board with every deed, owner strip, house and hotel, and the tokens.
 - Can't pay? Raise the cash or go bankrupt. Bankrupt to a player: they get your cash, deeds (still mortgaged) and cards, and your buildings are sold to the bank for them. Bankrupt to the bank: your deeds return to the bank unmortgaged.
 - The last player standing wins. **New game** starts a fresh one with the next player going first.
 
+## Bots
+
+Add bots in the lobby to fill seats, and a bot takes over the seat of anyone who leaves mid-game. A bot (🤖 on the TV) rolls, buys when its cash stays above a reserve for rent (more freely early on, and always when a deed completes or blocks a set), bids in auctions up to what a deed is worth to it, builds evenly on its full sets, pays bail early in the game and sits in jail late, and settles debts by mortgaging loose deeds, then selling houses from its cheapest set, going bankrupt only when nothing is left. Once a turn it may offer cash for the one deed missing from a set. Offers made to it are accepted only when clearly in its favour.
+
 ## Code
 
 | Part | Where |
@@ -45,5 +49,6 @@ The classic board with every deed, owner strip, house and hotel, and the tokens.
 | Rules (Rust → wasm) | [rust/games/monopoly](../../../rust/games/monopoly/src/lib.rs) |
 | TV and phone renderers | [js/games/monopoly.js](../../../js/games/monopoly.js) |
 | Play-through | [tests/e2e/monopoly.mjs](../../../tests/e2e/monopoly.mjs) |
+| Bots | [bot.rs](../../../rust/games/monopoly/src/bot.rs), [tests/e2e/bots-monopoly.mjs](../../../tests/e2e/bots-monopoly.mjs) |
 
 Refresh the screenshots with `node tests/e2e/monopoly.mjs --screenshots`.

@@ -305,7 +305,7 @@ function sideHtml(v) {
     else if (ph.t === 'over' && ph.winner === p.pid) state = '<em class="ok">winner</em>';
     return `<div class="mo-pl ${p.pid === v.cur && ph.t !== 'over' ? 'cur' : ''} ${p.bankrupt ? 'out' : ''}" style="--pc:${tvColor(p.pid)}">
       <span class="mo-dot">${tvName(p.pid).slice(0, 1)}</span>
-      <div class="mo-pl-n"><b>${tvName(p.pid)}</b><small>${tags.join(' · ')}</small></div>
+      <div class="mo-pl-n"><b>${tvName(p.pid)}${PL.players[p.pid]?.bot ? ' <span title="Bot">🤖</span>' : ''}</b><small>${tags.join(' · ')}</small></div>
       ${state}<span class="mo-cash">${p.bankrupt ? '—' : money(p.cash)}</span></div>`;
   }).join('');
   const log = v.log.slice(-4).reverse().map((l, k) => `<li class="${k ? '' : 'new'}">${esc(l)}</li>`).join('');

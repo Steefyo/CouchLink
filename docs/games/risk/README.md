@@ -38,6 +38,10 @@ The world map: 42 territories in six continents, each marked in its owner's colo
 
 Differences from the original: deployment is simultaneous instead of one army at a time in turn, and a 2-player game has no neutral armies (each player starts with 40).
 
+## Bots
+
+Add bots in the lobby to fill seats, and a bot takes over the seat of anyone who leaves mid-game. A bot (🤖 on the TV) deploys on the borders of the continent it is closest to holding, trades in card sets as soon as it has one, attacks only with clearly more armies than the defender (finishing continents and weak players first), moves enough armies into a conquest to keep pushing, and fortifies by moving interior armies to its most threatened border. When attacked it rolls the most defence dice allowed straight away.
+
 ## Code
 
 | Part | Where |
@@ -45,5 +49,6 @@ Differences from the original: deployment is simultaneous instead of one army at
 | Rules (Rust → wasm) | [rust/games/risk](../../../rust/games/risk/src/lib.rs) |
 | TV and phone renderers | [js/games/risk.js](../../../js/games/risk.js) |
 | Play-through | [tests/e2e/risk.mjs](../../../tests/e2e/risk.mjs) |
+| Bots | [bot.rs](../../../rust/games/risk/src/bot.rs), [tests/e2e/bots-risk.mjs](../../../tests/e2e/bots-risk.mjs) |
 
 Refresh the screenshots with `node tests/e2e/risk.mjs --screenshots`.
