@@ -123,6 +123,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "couchlink-texas-holdem"
+version = "0.1.0"
+dependencies = [
+ "couchlink-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "couchlink-triominos"
 version = "0.1.0"
 dependencies = [
