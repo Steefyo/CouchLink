@@ -96,4 +96,20 @@ const seatsOnTV = (s) => s.tv.eval(`[...document.querySelectorAll('.lb-seat:not(
     await s.close();
   }
 }
+// 5. A game can't start with more people than it seats.
+{
+  const s = await startSession({ players: 3 });
+  try {
+    const [ann] = s.phones;
+    assert.ok(await s.tv.eval(`document.querySelector('[data-start="battleship"]').disabled`));
+    assert.match(await s.tv.eval(`document.querySelector('[data-start="battleship"]').innerText`), /Too many players/);
+    assert.ok(await ann.eval(`document.querySelector('[data-start="battleship"]').disabled`));
+    await ann.eval(`document.querySelector('[data-start="battleship"]').disabled = false; document.querySelector('[data-start="battleship"]').click()`);
+    await s.sleep(800);
+    assert.ok(await s.tv.eval(`!!document.querySelector('.lb')`), 'still in the lobby');
+    console.log('too many players: ok');
+  } finally {
+    await s.close();
+  }
+}
 console.log('rooms e2e: ok');
