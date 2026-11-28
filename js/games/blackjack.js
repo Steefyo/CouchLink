@@ -253,7 +253,7 @@ function freshRoot(el) {
   return root;
 }
 
-const ui = { buzz: null, turnKey: null, reveal: { round: null, at: 0 }, timer: 0 };
+const ui = { buzz: null, turnKey: null, reveal: { round: null, at: 0 }, timer: 0, verdictFor: null };
 const HINT = { hit: 'Hit', stand: 'Stand', double: 'Double', split: 'Split', surrender: 'Surrender' };
 
 function renderPhone(el, v, ctx) {
@@ -337,7 +337,10 @@ function renderPhone(el, v, ctx) {
         const allPush = mine.hands.every((h) => h.outcome === 'push');
         const verdict = anyBj ? 'Blackjack!' : allPush ? 'Push' : net > 0 ? 'You win' : net < 0 ? (mine.hands.every((h) => h.outcome === 'bust') ? 'Bust' : 'Dealer wins') : 'Even';
         const mood = net > 0 ? 'win' : net < 0 ? 'lose' : 'push';
-        head = `<div class="bj-verdict ${mood}">${verdict} <em>${signed(net)}</em></div>`;
+        // Pop once per hand: later redraws (others betting, bots) keep it still.
+        const calm = ui.verdictFor === v.hand_no ? 'calm' : '';
+        ui.verdictFor = v.hand_no;
+        head = `<div class="bj-verdict ${mood} ${calm}">${verdict} <em>${signed(net)}</em></div>`;
         body = `${dealerLine}${handsHtml()}${mine.ins_net != null ? `<p class="bj-vs">Insurance ${signed(mine.ins_net)}</p>` : ''}`;
       } else {
         head = `<div class="bj-kicker">${me}</div><h2>${v.hand_no ? 'Next hand' : 'Place your bet'}</h2>`;

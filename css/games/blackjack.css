@@ -274,3 +274,4 @@
 .bj-stack { display: flex; justify-content: center; align-items: baseline; gap: .5rem; padding-top: .3rem; border-top: 1px solid var(--line); }
 .bj-stack span { color: var(--muted); font-size: .9rem; }
 .bj-stack b { font-family: var(--display); font-size: 1.3rem; }
+.bj-verdict.calm { animation: none; }

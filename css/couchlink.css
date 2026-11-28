@@ -265,7 +265,7 @@ body.phone { background: var(--phone-bg); min-height: 100vh; min-height: 100dvh;
 .bs-c { border-radius: 3px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: calc(var(--cs) * .5); background: var(--sea); color: var(--sea-ink); }
 .bs-c.ship { background: var(--sea-ship); }
 .bs-c.sunk { background: var(--sea-sunk); color: #fff; }
-.bs-c.hit { background: var(--orange); color: #fff; }
+.bs-c.hit { background: var(--hit, var(--orange)); color: #fff; }
 .bs-c.sunk.hit { background: var(--sea-sunk-hit); }
 .bs-c.sel { outline: 3px solid var(--sea-select); outline-offset: 1px; }
 .bs-c.fresh { animation: splash .9s ease-out .6s both; }
@@ -320,3 +320,10 @@ body.phone { background: var(--phone-bg); min-height: 100vh; min-height: 100dvh;
 .lb-grid.compact .lb-meta { grid-column: 2; font-size: .7rem; }
 .lb-grid.compact .lb-chip { padding: .05rem .45rem; }
 .lb-grid.compact .lb-note { display: none; }
+
+/* Battleship phone: two tabs in the players' colours; the view never flips by itself. */
+.bs-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; margin-top: .3rem; }
+.bs-tabs button { font: inherit; font-weight: 600; font-size: .9rem; padding: .55rem .4rem; border-radius: 12px; border: 2px solid var(--line); background: var(--surface-2); color: var(--muted); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: .4rem; }
+.bs-tabs button i { width: .7rem; height: .7rem; border-radius: 50%; background: var(--tc); }
+.bs-tabs button.on { border-color: var(--tc); color: var(--text); background: var(--surface); }
+.bs-mine .bs-c.ship { background: color-mix(in srgb, var(--tc) 55%, var(--sea-ship)); }

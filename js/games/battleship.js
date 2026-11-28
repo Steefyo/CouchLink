@@ -9,8 +9,9 @@ const SIZE = 10;
 // ---------------------------------------------------------------- shared UI
 
 /** Build a 10x10 grid. cellFn(r, c) -> { cls, label } */
-function grid(cellFn, { labels = true, cls = '' } = {}) {
-  let h = `<div class="bs-grid ${cls}">`;
+/** hit: the colour of whoever shot at this grid. */
+function grid(cellFn, { labels = true, cls = '', hit = '' } = {}) {
+  let h = `<div class="bs-grid ${cls}"${hit ? ` style="--hit:${hit}"` : ''}>`;
   if (labels) {
     h += '<div class="bs-lab"></div>';
     for (let c = 0; c < SIZE; c++) h += `<div class="bs-lab">${COLS[c]}</div>`;
@@ -78,7 +79,7 @@ function renderTV(el, v, { players }) {
     const aiming = v.phase === 'fire' && v.turn !== pid;
     return `<div class="bs-ocean ${aiming ? 'targeted' : ''}">
       <div class="bs-ocean-title"><i style="background:${color(pid)}"></i>${name(pid)}'s waters · ${status}</div>
-      ${grid(oceanCellFn(b, { fresh }), { cls: 'tv' })}
+      ${grid(oceanCellFn(b, { fresh }), { cls: 'tv', hit: color(v.order.find((p) => p !== pid)) })}
     </div>`;
   };
 
@@ -95,11 +96,14 @@ function freshRoot(el) {
   return root;
 }
 
-const ui = { sel: null, dir: null, aim: null, buzz: 0, peek: false, turnSeen: null };
+// tab: which grid the phone shows. It only changes when the player taps a tab.
+const ui = { sel: null, dir: null, aim: null, buzz: 0, tab: 'target', turnSeen: null };
 
 function renderPhone(el, v, { send, players }) {
   if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this round on the TV.</p>'; return; }
   const oppName = esc(players[v.opp]?.name || 'Opponent');
+  const myHex = colorById(players[v.me]?.color).hex;
+  const oppHex = colorById(players[v.opp]?.color).hex;
 
   if (v.buzz > ui.buzz) vibrate([90, 50, 180]);
   ui.buzz = v.buzz;
@@ -111,7 +115,7 @@ function renderPhone(el, v, { send, players }) {
 
   const myBoard = { shots: v.incoming, sunk: v.fleet.map((s) => ({ name: s.name, cells: s.cells, sunk: s.sunk })) };
   const fleetLeft = v.fleet.filter((s) => !s.sunk).length;
-  const showTarget = v.phase === 'fire' ? (myTurn !== ui.peek) : ui.peek;
+  const showTarget = ui.tab === 'target';
 
   let head, body, foot = '';
   if (v.phase === 'over') {
@@ -119,10 +123,12 @@ function renderPhone(el, v, { send, players }) {
     head = `<h2>${won ? 'Victory!' : 'Defeated'}</h2><p class="muted">${won ? `You sank ${oppName}'s fleet.` : `${oppName} sank your fleet.`}</p>`;
     foot = `<button class="btn primary" data-a="rematch">Rematch</button>`;
   } else if (myTurn) {
-    head = `<h2>Your turn — tap to aim</h2>`;
+    head = `<h2>Your turn${showTarget ? ' — tap to aim' : ''}</h2>`;
     const can = ui.aim != null && !v.boards[v.opp].shots.some((s) => key(s.r, s.c) === ui.aim);
-    foot = `<button class="btn primary" data-a="fire" ${can ? '' : 'disabled'}>
-      ${can ? `Fire at ${cellName(Math.floor(ui.aim / SIZE), ui.aim % SIZE)}` : 'Pick a square'}</button>`;
+    foot = showTarget
+      ? `<button class="btn primary" data-a="fire" ${can ? '' : 'disabled'}>
+          ${can ? `Fire at ${cellName(Math.floor(ui.aim / SIZE), ui.aim % SIZE)}` : 'Pick a square'}</button>`
+      : `<button class="btn primary" data-tab="target">Aim at ${oppName}'s waters</button>`;
   } else {
     const L = v.last;
     head = L && L.target === v.me
@@ -131,18 +137,16 @@ function renderPhone(el, v, { send, players }) {
     foot = `<div class="pill">Look at the TV</div>`;
   }
 
-  if (showTarget) {
-    body = `<div class="cap">Your shots on ${oppName}'s waters</div>` +
-      grid(oceanCellFn(v.boards[v.opp], { highlight: myTurn ? ui.aim : undefined }), { cls: `phone ${myTurn ? 'aim' : ''}` });
-  } else {
-    body = `<div class="cap">Your fleet · ${fleetLeft} of ${v.fleet.length} afloat</div>` +
-      grid(oceanCellFn(myBoard), { cls: 'phone mine' });
-  }
+  const tabs = `<div class="bs-tabs">
+    <button class="${showTarget ? 'on' : ''}" data-tab="target" style="--tc:${oppHex}"><i></i>${oppName}'s waters</button>
+    <button class="${showTarget ? '' : 'on'}" data-tab="fleet" style="--tc:${myHex}"><i></i>My fleet · ${fleetLeft}/${v.fleet.length}</button>
+  </div>`;
+  body = showTarget
+    ? grid(oceanCellFn(v.boards[v.opp], { highlight: myTurn ? ui.aim : undefined }), { cls: `phone ${myTurn ? 'aim' : ''}`, hit: myHex })
+    : `<div class="bs-mine" style="--tc:${myHex}">${grid(oceanCellFn(myBoard), { cls: 'phone mine', hit: oppHex })}</div>`;
 
   el = freshRoot(el);
-  el.innerHTML = `<div class="bs-phone">${head}${body}
-    <button class="link" data-a="peek">${showTarget ? 'Show my fleet' : `Show ${oppName}'s waters`}</button>
-    <div class="foot">${foot}</div></div>`;
+  el.innerHTML = `<div class="bs-phone">${head}${tabs}${body}<div class="foot">${foot}</div></div>`;
 
   if (myTurn && showTarget) {
     onTap(el, '.bs-c', (c) => {
@@ -150,14 +154,14 @@ function renderPhone(el, v, { send, players }) {
       renderPhone(el.parentNode, v, { send, players });
     });
   }
+  onTap(el, '[data-tab]', (b) => { ui.tab = b.dataset.tab; renderPhone(el.parentNode, v, { send, players }); });
   onTap(el, '[data-a]', (b) => {
     const a = b.dataset.a;
-    if (a === 'peek') { ui.peek = !ui.peek; renderPhone(el.parentNode, v, { send, players }); }
     if (a === 'fire' && ui.aim != null) {
       send({ type: 'fire', r: Math.floor(ui.aim / SIZE), c: ui.aim % SIZE });
-      ui.aim = null; ui.peek = false;
+      ui.aim = null;
     }
-    if (a === 'rematch') { ui.peek = false; send({ type: 'rematch' }); }
+    if (a === 'rematch') { ui.tab = 'target'; send({ type: 'rematch' }); }
   });
 }
 
