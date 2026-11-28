@@ -431,8 +431,9 @@ function renderTV() {
   const tiles = GAMES.map((g) => {
     const why = blockedReason(g);
     const ok = !why;
-    const note = why || (seatsFor(g) > g.players[1] ? `${g.players[1]} play, extra bots sit out` : 'Ready to play');
-    return `<button class="lb-tile ${ok ? 'ok' : 'wait'}" data-start="${g.id}" ${ok ? '' : 'disabled'}>
+    let note = why || (seatsFor(g) > g.players[1] ? `${g.players[1]} play, extra bots sit out` : 'Ready to play');
+    if (compact && why) note = why.replace(/^Too many players \(max (\d+)\)$/, 'Max $1 players');
+    return `<button class="lb-tile ${ok ? 'ok' : 'wait'} ${why ? 'why' : ''}" data-start="${g.id}" ${ok ? '' : 'disabled'} title="${esc(why)}">
       <span class="lb-icon">${iconFor(g.id)}</span>
       <b>${esc(g.name)}</b>
       <span class="lb-blurb">${esc(g.blurb)}</span>

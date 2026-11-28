@@ -102,7 +102,7 @@ const seatsOnTV = (s) => s.tv.eval(`[...document.querySelectorAll('.lb-seat:not(
   try {
     const [ann] = s.phones;
     assert.ok(await s.tv.eval(`document.querySelector('[data-start="battleship"]').disabled`));
-    assert.match(await s.tv.eval(`document.querySelector('[data-start="battleship"]').innerText`), /Too many players/);
+    assert.match(await s.tv.eval(`document.querySelector('[data-start="battleship"]').innerText`), /Max 2 players|Too many players/);
     assert.ok(await ann.eval(`document.querySelector('[data-start="battleship"]').disabled`));
     await ann.eval(`document.querySelector('[data-start="battleship"]').disabled = false; document.querySelector('[data-start="battleship"]').click()`);
     await s.sleep(800);
