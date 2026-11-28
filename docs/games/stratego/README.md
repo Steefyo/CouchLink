@@ -29,12 +29,17 @@ The blind board: every piece is a blank tile in its team colour, so the TV doubl
 - Moving onto an enemy piece attacks it: both ranks are revealed and the higher rank wins and stays; equal ranks both fall. A Bomb destroys any attacker except a Miner, who defuses it. The Spy defeats the Marshal, but only when the Spy attacks.
 - Capture the enemy Flag to win. A player who cannot move any piece on their turn loses. After 200 moves in a row without a battle the game is a draw. In a rematch the other player moves first.
 
+## Bots
+
+Add a bot in the lobby to play alone, or let one take over the seat of a player who leaves. The bot keeps its random deployment (Flag on the back row, bombed in) and readies at once. It only knows what a player would: its own ranks, enemy ranks revealed in battle, the fallen pieces, and that an enemy piece outside its starting rows has moved (so it is no Bomb or Flag). For every legal move it weighs the expected result of a battle against what the target could be, attacks revealed weaker pieces, steps away from revealed stronger ones, probes unknown pieces with Scouts and other cheap ranks, sends Miners at revealed Bombs, and keeps the Marshal away from pieces that might be the Spy. The longer nothing happens, the bolder it gets, so games rarely end in the quiet-spell draw. It plays a solid casual game but does not plan far ahead or bluff.
+
 ## Code
 
 | Part | Where |
 | --- | --- |
-| Rules (Rust → wasm) | [rust/games/stratego](../../../rust/games/stratego/src/lib.rs) |
+| Rules (Rust → wasm) | [rust/games/stratego](../../../rust/games/stratego/src/lib.rs), bot in [bot.rs](../../../rust/games/stratego/src/bot.rs) |
 | TV and phone renderers | [js/games/stratego.js](../../../js/games/stratego.js) |
 | Play-through | [tests/e2e/stratego.mjs](../../../tests/e2e/stratego.mjs) |
+| Against a bot | [tests/e2e/bots-stratego.mjs](../../../tests/e2e/bots-stratego.mjs) |
 
 Refresh the screenshots with `node tests/e2e/stratego.mjs --screenshots`.

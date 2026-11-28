@@ -10,6 +10,8 @@ use std::collections::BTreeMap;
 use couchlink_core::{export_game, Game, Player, Rng};
 use serde::{Deserialize, Serialize};
 
+mod bot;
+
 pub const SIZE: usize = 10;
 pub const CELLS: usize = SIZE * SIZE;
 
@@ -165,6 +167,9 @@ pub struct State {
     pub reason: Option<EndReason>,
     pub round: u32,
     pub rng: Rng,
+    /// Each seat's last move, as the bot remembers it (not shown anywhere).
+    #[serde(default)]
+    pub bot_prev: Vec<Option<[usize; 2]>>,
 }
 
 impl State {
@@ -197,6 +202,7 @@ impl State {
         self.quiet = 0;
         self.winner = None;
         self.reason = None;
+        self.bot_prev = vec![None; 2];
     }
 }
 
@@ -359,6 +365,7 @@ impl Game for Stratego {
             reason: None,
             round: 1,
             rng: Rng::new(seed),
+            bot_prev: vec![None; 2],
         };
         s.new_round();
         s
@@ -401,6 +408,23 @@ impl Game for Stratego {
                 s.new_round();
             }
             _ => {}
+        }
+    }
+
+    const BOTS: bool = true;
+
+    /// Keeps its random deployment (Flag on the back row, bombed in) and
+    /// readies up, then plays the best move by `bot::choose`. After the game
+    /// it waits for the humans to ask for a rematch.
+    fn bot(s: &mut State, pid: &str) -> Option<Action> {
+        let seat = s.seat(pid)?;
+        if s.order.len() != 2 {
+            return None;
+        }
+        match s.phase {
+            Phase::Setup => (!s.ready[seat]).then_some(Action::Ready),
+            Phase::Play if s.turn == seat => bot::choose(s, seat).map(|[from, to]| Action::Move { from, to }),
+            _ => None,
         }
     }
 
@@ -1018,5 +1042,120 @@ mod tests {
         assert_eq!(pv["last"]["from"], m[0]);
         let back: State = serde_json::from_str(&st2).unwrap();
         assert_eq!(serde_json::to_string(&back).unwrap(), st2);
+    }
+
+    // ---------------------------------------------------------------- bots
+
+    fn bot_move(s: &mut State) -> [usize; 2] {
+        let pid = s.order[s.turn].clone();
+        match Stratego::bot(s, &pid) {
+            Some(Action::Move { from, to }) => [from, to],
+            other => panic!("expected a move, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn bots_play_whole_games() {
+        let mut decided = 0;
+        for seed in 0..12 {
+            let mut s = Stratego::setup(&players(2), seed);
+            let pids = s.order.clone();
+            let steps = couchlink_core::bot_playout::<Stratego>(&mut s, &pids, 5000);
+            // bot_playout stops early if a bot's action changed nothing, so
+            // reaching the end means every bot action was legal.
+            assert_eq!(s.phase, Phase::Over, "seed {seed} after {steps} steps");
+            assert_eq!(steps as u32, s.plies + 2, "two readies, then one move per ply");
+            decided += s.winner.is_some() as u32;
+            assert!(pids.iter().all(|p| Stratego::bot(&mut s, p).is_none()), "humans pick the rematch");
+        }
+        // Bots fight it out rather than drifting into a draw.
+        assert!(decided >= 8, "only {decided} of 12 games had a winner");
+    }
+
+    #[test]
+    fn bot_readies_once_and_waits_for_its_turn() {
+        let mut s = fresh();
+        assert!(matches!(Stratego::bot(&mut s, "b"), Some(Action::Ready)));
+        act(&mut s, "b", json!({"type": "ready"}));
+        assert!(Stratego::bot(&mut s, "b").is_none(), "already ready");
+        act(&mut s, "a", json!({"type": "ready"}));
+        assert_eq!(s.phase, Phase::Play);
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(couchlink_core::json_bot_step::<Stratego>(&json, "b").unwrap().is_none());
+        assert!(couchlink_core::json_bot_step::<Stratego>(&json, "zz").unwrap().is_none());
+        assert!(couchlink_core::json_bot_step::<Stratego>(&json, "a").unwrap().is_some());
+    }
+
+    #[test]
+    fn bot_attacks_a_revealed_weaker_piece_and_flees_a_stronger_one() {
+        let mut s = custom(&[(0, sq(6, 0), 8), (1, sq(5, 0), 6), (0, sq(9, 9), FLAG), (1, sq(0, 9), FLAG)]);
+        s.board[sq(5, 0)].as_mut().unwrap().revealed = true;
+        assert_eq!(bot_move(&mut s), [sq(6, 0), sq(5, 0)]);
+        // A revealed General next to our known Captain: step away, don't attack.
+        for seed in 0..10 {
+            let mut s = custom(&[(0, sq(6, 0), 6), (1, sq(5, 0), 9), (0, sq(9, 9), FLAG), (1, sq(0, 9), FLAG)]);
+            s.rng = Rng::new(seed);
+            s.board[sq(5, 0)].as_mut().unwrap().revealed = true;
+            s.board[sq(6, 0)].as_mut().unwrap().revealed = true;
+            let m = bot_move(&mut s);
+            assert_ne!(m[1], sq(5, 0));
+            assert!(!neighbours(m[1]).contains(&sq(5, 0)), "seed {seed}: {m:?}");
+        }
+    }
+
+    #[test]
+    fn miner_goes_for_a_revealed_bomb_and_others_leave_it() {
+        let mut s = custom(&[(0, sq(6, 4), MINER), (0, sq(7, 0), 5), (1, sq(5, 4), BOMB), (0, sq(9, 9), FLAG), (1, sq(0, 9), FLAG)]);
+        s.board[sq(5, 4)].as_mut().unwrap().revealed = true;
+        assert_eq!(bot_move(&mut s), [sq(6, 4), sq(5, 4)]);
+        let mut s = custom(&[(0, sq(6, 4), 7), (1, sq(5, 4), BOMB), (0, sq(9, 9), FLAG), (1, sq(0, 9), FLAG)]);
+        s.board[sq(5, 4)].as_mut().unwrap().revealed = true;
+        for _ in 0..10 {
+            assert_ne!(bot_move(&mut s)[1], sq(5, 4));
+        }
+    }
+
+    #[test]
+    fn marshal_keeps_away_from_a_possible_spy() {
+        // An unknown piece that has moved (out of its zone) might be the Spy.
+        for seed in 0..10 {
+            let mut s = custom(&[
+                (0, sq(6, 5), MARSHAL),
+                (1, sq(5, 4), SPY),
+                (1, sq(1, 0), 4),
+                (0, sq(9, 9), FLAG),
+                (1, sq(0, 9), FLAG),
+            ]);
+            s.rng = Rng::new(seed);
+            // Late in the game: of the enemy's movable pieces only the Spy and a Sergeant are left.
+            s.lost[1] = army().into_iter().filter(|&r| r != SPY && r != FLAG && r != BOMB).collect();
+            let k = s.lost[1].iter().position(|&r| r == 4).unwrap();
+            s.lost[1].remove(k);
+            let m = bot_move(&mut s);
+            assert!(!neighbours(m[1]).contains(&sq(5, 4)) || m[1] == sq(5, 4), "seed {seed}: {m:?}");
+        }
+    }
+
+    #[test]
+    fn bot_never_peeks_at_hidden_ranks() {
+        // Shuffling the hidden enemy ranks must not change what the bot does.
+        for seed in 0..6 {
+            let mut s = Stratego::setup(&players(2), seed);
+            let pids = s.order.clone();
+            couchlink_core::bot_playout::<Stratego>(&mut s, &pids, 60);
+            assert_eq!(s.phase, Phase::Play);
+            let me = s.turn;
+            let mut other = s.clone();
+            let hidden: Vec<usize> = (0..CELLS).filter(|&i| other.board[i].as_ref().is_some_and(|p| p.owner != me && !p.revealed)).collect();
+            let mut ranks: Vec<u8> = hidden.iter().map(|&i| other.board[i].as_ref().unwrap().rank).collect();
+            ranks.rotate_left(1);
+            for (&i, r) in hidden.iter().zip(ranks) {
+                other.board[i].as_mut().unwrap().rank = r;
+            }
+            let pid = s.order[me].clone();
+            let a = format!("{:?}", Stratego::bot(&mut s, &pid));
+            let b = format!("{:?}", Stratego::bot(&mut other, &pid));
+            assert_eq!(a, b, "seed {seed}");
+        }
     }
 }

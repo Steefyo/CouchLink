@@ -172,6 +172,13 @@ impl Pos {
         format!("{} {} {} {} {} {}", s, if self.black { 'b' } else { 'w' }, c, ep, self.halfmove, self.fullmove)
     }
 
+    /// Moves that follow the pieces' rules but may leave the king in check.
+    pub fn pseudo_moves(&self) -> Vec<Mv> {
+        let mut out = Vec::with_capacity(48);
+        self.pseudo(&mut out);
+        out
+    }
+
     fn pseudo(&self, out: &mut Vec<Mv>) {
         let black = self.black;
         for s in 0..64usize {
