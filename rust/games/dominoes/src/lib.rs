@@ -129,6 +129,11 @@ pub struct State {
     pub seq: u32,
     pub round: u32,
     pub rng: Rng,
+    /// Seats the TV filled with bots when the game started. When every seat
+    /// is a bot, the bots also deal the next hand; otherwise people do, so
+    /// nobody misses the revealed hands.
+    #[serde(default)]
+    pub bots: Vec<String>,
 }
 
 impl State {
@@ -255,6 +260,7 @@ impl Game for Dominoes {
             seq: 0,
             round: 1,
             rng: Rng::new(seed),
+            bots: players.iter().take(4).filter(|p| p.bot).map(|p| p.pid.clone()).collect(),
         };
         s.deal();
         s
@@ -327,6 +333,26 @@ impl Game for Dominoes {
         }
     }
 
+    const BOTS: bool = true;
+
+    /// Plays its heaviest playable tile (doubles first among equals, then the
+    /// placement that leaves ends it can still match), draws or passes only
+    /// when stuck. Deals the next hand only at an all-bot table.
+    fn bot(s: &mut State, pid: &str) -> Option<Action> {
+        let hand = s.hands.get(pid)?;
+        match s.phase {
+            Phase::Play if s.current() == pid => {
+                if let Some((t, end)) = bot_play(s, pid) {
+                    return Some(Action::Play { a: t[0], b: t[1], end });
+                }
+                debug_assert!(hand.iter().all(|&t| s.fits(t).is_empty()));
+                Some(if s.boneyard.is_empty() { Action::Pass } else { Action::Draw })
+            }
+            Phase::Over if s.order.iter().all(|p| s.bots.contains(p)) => Some(Action::Rematch),
+            _ => None,
+        }
+    }
+
     fn public_view(s: &State) -> Public {
         Public {
             phase: s.phase,
@@ -369,6 +395,39 @@ impl Game for Dominoes {
             }),
         }
     }
+}
+
+// ------------------------------------------------------------------- bots
+
+/// The open ends after playing `t` on `end`.
+fn ends_after(s: &State, t: Tile, end: u8) -> [u8; 2] {
+    match s.ends() {
+        None => t,
+        Some([l, r]) if end == LEFT => [if t[1] == l { t[0] } else { t[1] }, r],
+        Some([l, r]) => [l, if t[0] == r { t[1] } else { t[0] }],
+    }
+}
+
+/// The bot's pick among `pid`'s legal plays: most pips, then a double, then
+/// the most tiles left in hand that still fit one of the new ends.
+pub fn bot_play(s: &State, pid: &str) -> Option<(Tile, u8)> {
+    let hand = s.hands.get(pid)?;
+    let mut best: Option<((u8, bool, usize), Tile, u8)> = None;
+    for (i, &t) in hand.iter().enumerate() {
+        for end in s.fits(t) {
+            let [l, r] = ends_after(s, t, end);
+            let keep = hand
+                .iter()
+                .enumerate()
+                .filter(|&(j, x)| j != i && (x.contains(&l) || x.contains(&r)))
+                .count();
+            let key = (t[0] + t[1], t[0] == t[1], keep);
+            if best.as_ref().map_or(true, |b| key > b.0) {
+                best = Some((key, t, end));
+            }
+        }
+    }
+    best.map(|(_, t, end)| (t, end))
 }
 
 // ------------------------------------------------------------------ views
@@ -847,5 +906,93 @@ mod tests {
         // state survives a round trip unchanged
         let s2: State = serde_json::from_str(&st).unwrap();
         assert_eq!(serde_json::to_string(&s2).unwrap(), st);
+    }
+
+    // ---- bots
+
+    fn bot_players(n: usize) -> Vec<Player> {
+        players(n).into_iter().map(|p| Player { bot: true, ..p }).collect()
+    }
+
+    #[test]
+    fn bots_play_several_hands_at_every_table_size() {
+        for n in 2..=4 {
+            for seed in 0..12 {
+                // People at the table: the bots play, a person deals the next hand.
+                let mut s = Dominoes::setup(&players(n), seed);
+                let pids = s.order.clone();
+                for hand in 1..=5 {
+                    couchlink_core::bot_playout::<Dominoes>(&mut s, &pids, 500);
+                    assert_eq!(s.phase, Phase::Over, "n {n} seed {seed} hand {hand}: bots stalled");
+                    assert_eq!(total_tiles(&s), 28);
+                    assert_eq!(s.round, hand);
+                    act(&mut s, "a", json!({"type": "rematch"}));
+                }
+                assert!(s.scores.values().sum::<u32>() > 0);
+            }
+        }
+    }
+
+    #[test]
+    fn an_all_bot_table_deals_its_own_hands() {
+        for n in 2..=4 {
+            let mut s = Dominoes::setup(&bot_players(n), 3);
+            let pids = s.order.clone();
+            let steps = couchlink_core::bot_playout::<Dominoes>(&mut s, &pids, 400);
+            assert_eq!(steps, 400, "the bots keep dealing");
+            assert!(s.round >= 4, "n {n}: only {} hands", s.round);
+            assert_eq!(total_tiles(&s), 28);
+        }
+    }
+
+    #[test]
+    fn bot_waits_for_its_turn_and_for_people_to_deal() {
+        let mut s = fresh(3);
+        for p in ["b", "c"] {
+            let json = serde_json::to_string(&s).unwrap();
+            assert!(couchlink_core::json_bot_step::<Dominoes>(&json, p).unwrap().is_none());
+        }
+        assert!(Dominoes::bot(&mut s, "a").is_some());
+        assert!(Dominoes::bot(&mut s, "zz").is_none());
+        let mut s = rigged(&[&[[6, 6]], &[[0, 1]]], &[], &[[5, 6]], 0);
+        act(&mut s, "a", json!({"type": "play", "a": 6, "b": 6, "end": 1}));
+        assert_eq!(s.phase, Phase::Over);
+        assert!(Dominoes::bot(&mut s, "a").is_none());
+        assert!(Dominoes::bot(&mut s, "b").is_none());
+    }
+
+    #[test]
+    fn bot_plays_its_heaviest_legal_tile() {
+        // Ends 2 and 5. 6-6 is heavier but does not fit; 5-4 and 2-6 are the
+        // heaviest that do (9 and 8 pips): 5-4 it is, on the right end.
+        let mut s = rigged(&[&[[6, 6], [2, 6], [4, 5], [0, 2], [1, 1]], &[[0, 0]]], &[[0, 3]], &[[2, 5]], 0);
+        assert_eq!(bot_play(&s, "a"), Some(([4, 5], RIGHT)));
+        let json = serde_json::to_string(&s).unwrap();
+        let next: State = serde_json::from_str(&couchlink_core::json_bot_step::<Dominoes>(&json, "a").unwrap().unwrap()).unwrap();
+        assert!(!next.hands["a"].contains(&[4, 5]));
+        assert_eq!(next.ends(), Some([2, 4]));
+        // Equal pips: the double goes first.
+        s.hands.insert("a".into(), vec![[1, 5], [3, 3], [0, 2]]);
+        s.line = vec![Placed { a: 3, b: 5, by: "b".into(), n: 1 }];
+        assert_eq!(bot_play(&s, "a").map(|x| x.0), Some([3, 3]));
+        // Opening: the heaviest tile, doubles first among equals.
+        let s = rigged(&[&[[5, 6], [6, 6], [1, 2]], &[[0, 0]]], &[], &[], 0);
+        assert_eq!(bot_play(&s, "a").map(|x| x.0), Some([6, 6]));
+    }
+
+    #[test]
+    fn bot_keeps_ends_it_can_match() {
+        // 3-4 fits both ends (3 and 4). Playing it on the left leaves ends 4/4,
+        // on the right 3/3; the hand holds 4-0, so the left is better.
+        let s = rigged(&[&[[3, 4], [0, 4]], &[[0, 0]]], &[[1, 1]], &[[3, 4]], 0);
+        assert_eq!(bot_play(&s, "a"), Some(([3, 4], LEFT)));
+    }
+
+    #[test]
+    fn bot_draws_then_passes_only_when_stuck() {
+        let mut s = rigged(&[&[[0, 1]], &[[0, 0]]], &[[6, 6], [5, 5]], &[[2, 3]], 0);
+        assert!(matches!(Dominoes::bot(&mut s, "a"), Some(Action::Draw)));
+        let mut s = rigged(&[&[[0, 1]], &[[0, 0]]], &[], &[[2, 3]], 0);
+        assert!(matches!(Dominoes::bot(&mut s, "a"), Some(Action::Pass)));
     }
 }

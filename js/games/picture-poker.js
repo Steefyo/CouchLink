@@ -90,7 +90,7 @@ const tvClock = { key: null, at: 0 };
 
 function renderTV(el, v, { players }) {
   useGameCss('picture-poker');
-  const name = (pid) => esc(players[pid]?.name || '?');
+  const name = (pid) => esc(players[pid]?.name || '?') + (players[pid]?.bot ? ' 🤖' : '');
   const color = (pid) => colorById(players[pid]?.color).hex;
   const t0 = clock(tvClock, `${v.phase}:${v.hand_no}`);
   const show = v.phase === 'showdown';

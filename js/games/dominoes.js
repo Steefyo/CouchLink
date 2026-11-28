@@ -149,7 +149,7 @@ function renderTV(el, v, ctx) {
   useGameCss('dominoes');
   relayoutLater([el, v, ctx]);
   const { players } = ctx;
-  const name = (pid) => esc(players[pid]?.name || '?');
+  const name = (pid) => esc(players[pid]?.name || '?') + (players[pid]?.bot ? ' 🤖' : '');
   const color = (pid) => colorById(players[pid]?.color).hex;
   const fresh = v.seq !== tvSeen;
   tvSeen = v.seq;
@@ -259,7 +259,7 @@ function renderPhone(el, v, ctx) {
     el.innerHTML = '<div class="dm-phone"><h2>Watching</h2><p class="muted">This hand is on the TV.</p></div>';
     return;
   }
-  const name = (pid) => esc(players[pid]?.name || '?');
+  const name = (pid) => esc(players[pid]?.name || '?') + (players[pid]?.bot ? ' 🤖' : '');
 
   // Buzz on new events: your turn, and the end of a hand.
   if (v.seq !== ui.seq) {

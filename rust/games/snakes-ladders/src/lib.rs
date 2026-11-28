@@ -20,6 +20,8 @@ pub const DENSITIES: [u8; 3] = [4, 6, 8];
 pub const AUTO_EVERY: [u8; 4] = [0, 2, 3, 5];
 pub const MAX_TOKENS: u8 = 3;
 const LOG_LEN: usize = 10;
+/// A bot spends a scramble token when the leader is this many squares ahead.
+pub const BOT_SCRAMBLE_BEHIND: u8 = 30;
 
 // ------------------------------------------------------------------ board
 
@@ -459,6 +461,27 @@ impl Game for SnakesLadders {
                 s.new_board(Phase::Setup);
             }
             _ => {}
+        }
+    }
+
+    const BOTS: bool = true;
+
+    /// Starts the game with the options as they are when it holds the host
+    /// seat, then rolls; spends a scramble token only when it is far behind
+    /// the leader. After the game the people choose what comes next.
+    fn bot(s: &mut State, pid: &str) -> Option<Action> {
+        let me = s.seats.get(pid)?;
+        match s.phase {
+            Phase::Setup if s.host == pid => Some(Action::Start),
+            Phase::Play if s.current() == pid => {
+                let lead = s.seats.values().map(|x| x.pos).max().unwrap_or(0);
+                if me.scr > 0 && lead >= me.pos + BOT_SCRAMBLE_BEHIND {
+                    Some(Action::Scramble)
+                } else {
+                    Some(Action::Roll)
+                }
+            }
+            _ => None,
         }
     }
 
@@ -978,5 +1001,70 @@ mod tests {
         assert_eq!(pv["log"][0]["type"], "roll");
         let me: Value = serde_json::from_str(&json_private_view::<SnakesLadders>(&st, "b").unwrap()).unwrap();
         assert_eq!(me["me"], "b");
+    }
+
+    // ---- bots
+
+    #[test]
+    fn bots_play_whole_games_at_every_table_size() {
+        for n in 2..=6 {
+            for seed in 0..10 {
+                let mut s = SnakesLadders::setup(&players(n), seed);
+                let pids = s.order.clone();
+                let steps = couchlink_core::bot_playout::<SnakesLadders>(&mut s, &pids, 20_000);
+                assert_eq!(s.phase, Phase::Over, "n {n} seed {seed}: stalled after {steps} steps");
+                let w = s.winner.clone().unwrap();
+                assert_eq!(s.seats[&w].pos, SIZE);
+                // Game over: the bots leave the rematch to people.
+                for p in &pids {
+                    assert!(SnakesLadders::bot(&mut s, p).is_none());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn bots_play_with_every_option() {
+        for (seed, (bounce, tokens, every)) in [(true, 3, 2), (false, 2, 3), (false, 0, 5)].into_iter().enumerate() {
+            let mut s = fresh(4);
+            act(&mut s, "a", json!({"type": "config", "density": 8, "bounce": bounce, "tokens": tokens, "every": every}));
+            s.rng = Rng::new(seed as u64);
+            let pids = s.order.clone();
+            couchlink_core::bot_playout::<SnakesLadders>(&mut s, &pids, 20_000);
+            assert_eq!(s.phase, Phase::Over);
+            assert_eq!(s.settings.density, 8, "the bot host starts with the options as set");
+        }
+    }
+
+    #[test]
+    fn only_the_host_bot_starts_and_bots_wait_their_turn() {
+        let mut s = fresh(3);
+        for p in ["b", "c", "zz"] {
+            assert!(SnakesLadders::bot(&mut s, p).is_none());
+        }
+        assert!(matches!(SnakesLadders::bot(&mut s, "a"), Some(Action::Start)));
+        act(&mut s, "a", json!({"type": "start"}));
+        for p in ["b", "c"] {
+            let json = serde_json::to_string(&s).unwrap();
+            assert!(couchlink_core::json_bot_step::<SnakesLadders>(&json, p).unwrap().is_none());
+        }
+        assert!(matches!(SnakesLadders::bot(&mut s, "a"), Some(Action::Roll)));
+    }
+
+    #[test]
+    fn bot_scrambles_only_when_far_behind() {
+        let mut s = playing(2);
+        s.seats.get_mut("b").unwrap().pos = 20;
+        s.seats.get_mut("a").unwrap().pos = 5;
+        assert!(matches!(SnakesLadders::bot(&mut s, "a"), Some(Action::Roll)));
+        s.seats.get_mut("b").unwrap().pos = 60;
+        assert!(matches!(SnakesLadders::bot(&mut s, "a"), Some(Action::Scramble)));
+        let json = serde_json::to_string(&s).unwrap();
+        let next: State = serde_json::from_str(&couchlink_core::json_bot_step::<SnakesLadders>(&json, "a").unwrap().unwrap()).unwrap();
+        assert_eq!(next.seats["a"].scr, 0);
+        assert_eq!(next.scrambles, 1);
+        // No token left: roll.
+        s.seats.get_mut("a").unwrap().scr = 0;
+        assert!(matches!(SnakesLadders::bot(&mut s, "a"), Some(Action::Roll)));
     }
 }

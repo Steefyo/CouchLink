@@ -303,7 +303,7 @@ function loop() {
 function draw() {
   const [el, v, { players }] = tv.args;
   const now = performance.now();
-  const name = (pid) => esc(players[pid]?.name || '?');
+  const name = (pid) => esc(players[pid]?.name || '?') + (players[pid]?.bot ? ' 🤖' : '');
   const color = (pid) => colorById(players[pid]?.color).hex;
   const busy = tv.queue.some((q) => now < q.end);
   const shown = shownJumps(v, now);
@@ -374,7 +374,7 @@ function draw() {
 /** Per-frame updates: tokens, the tumbling die, the big-moment overlay. */
 function tick(now) {
   const [, v, { players }] = tv.args;
-  const name = (pid) => esc(players[pid]?.name || '?');
+  const name = (pid) => esc(players[pid]?.name || '?') + (players[pid]?.bot ? ' 🤖' : '');
   placeTokens(v, now);
   const die = tv.el.querySelector('.sl-die.tumble');
   if (die && now - tv.faceAt > 90) {
@@ -491,7 +491,7 @@ function renderPhone(el, v, ctx) {
   listenForShake();
   trackPhone(v);
   const now = performance.now();
-  const name = (pid) => esc(players[pid]?.name || '?');
+  const name = (pid) => esc(players[pid]?.name || '?') + (players[pid]?.bot ? ' 🤖' : '');
   const color = (pid) => colorById(players[pid]?.color).hex;
 
   if (v.phase === 'setup') return renderSetup(el, v, ctx);

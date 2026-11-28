@@ -22,6 +22,11 @@
 //! single player plays exactly the original deck) and everyone draws at once.
 //! The dealer draws once every player has drawn, then the showdown resolves
 //! each player against the dealer.
+//!
+//! Nobody can hold the table up for good: the TV hands the seat of a player
+//! who leaves, or whose phone is gone for a while, to a bot, and a bot acts in
+//! every phase (deals in, starts over when broke, and swaps, raises and draws
+//! in a single step), so the next deal and the showdown always come.
 
 use std::collections::BTreeMap;
 
@@ -99,6 +104,18 @@ pub fn dealer_swaps(hand: &[u8]) -> [bool; 5] {
         out[best] = hand[best] < 4;
     }
     out
+}
+
+/// The bet a bot wants on the hand it was dealt: the most on Full House or
+/// better, more on Three of a Kind and Two Pair, a little on a high pair.
+pub fn bot_bet(hand: &[u8]) -> u32 {
+    match score(hand) {
+        (r, _, _) if r >= 4 => MAX_BET,
+        (3, _, _) => 4,
+        (2, _, _) => 3,
+        (1, hi, _) if hi >= 4 => 2,
+        _ => 1,
+    }
 }
 
 // ------------------------------------------------------------------ state
@@ -273,8 +290,16 @@ pub enum Action {
     Toggle { i: usize },
     /// Add 1 coin to the bet (up to 5).
     Raise,
-    /// Swap the marked cards and lock in.
-    Draw,
+    /// Swap the marked cards and lock in. Bots send their whole turn at
+    /// once: `marks` replaces the marked cards and `raise` adds that many
+    /// coins to the bet first (as far as the limits allow). Phones send
+    /// neither.
+    Draw {
+        #[serde(default)]
+        marks: Option<[bool; 5]>,
+        #[serde(default)]
+        raise: u32,
+    },
     /// Out of coins: start again with 10 and deal in.
     Newgame,
 }
@@ -332,9 +357,15 @@ impl Game for PicturePoker {
                     seat.coins -= 1;
                 }
             }
-            Action::Draw => {
+            Action::Draw { marks, raise } => {
                 if choosing {
-                    let marked = seat.marked;
+                    for _ in 0..raise {
+                        if seat.bet < MAX_BET && seat.coins >= 1 {
+                            seat.bet += 1;
+                            seat.coins -= 1;
+                        }
+                    }
+                    let marked = marks.unwrap_or(seat.marked);
                     for i in 0..5 {
                         if marked[i] {
                             let c = state.deck.pop().expect("the shoe always holds enough cards");
@@ -349,6 +380,23 @@ impl Game for PicturePoker {
                     state.try_showdown();
                 }
             }
+        }
+    }
+
+    const BOTS: bool = true;
+
+    /// Deals in (or starts over when broke) between hands; in a hand it keeps
+    /// pairs and better, or a lone Star or Crown like the dealer, swaps the
+    /// rest, raises with strong made hands and draws, all in one action.
+    fn bot(state: &mut State, pid: &str) -> Option<Action> {
+        let seat = state.seats.get(pid)?;
+        match state.phase {
+            Phase::Choose => (seat.in_hand && !seat.drawn).then(|| Action::Draw {
+                marks: Some(dealer_swaps(&seat.hand)),
+                raise: bot_bet(&seat.hand).saturating_sub(seat.bet).min(seat.coins),
+            }),
+            _ if seat.coins == 0 => Some(Action::Newgame),
+            _ => (!seat.ready).then_some(Action::Deal),
         }
     }
 
@@ -926,5 +974,143 @@ mod tests {
         let me: Value = serde_json::from_str(&json_private_view::<PicturePoker>(&st, "a").unwrap()).unwrap();
         assert_eq!(me["marked"][0], true);
         assert_eq!(me["hand"]["cards"].as_array().unwrap().len(), 5);
+    }
+
+    // ---- bots
+
+    fn bot_step(s: &mut State, pid: &str) -> bool {
+        let json = serde_json::to_string(&*s).unwrap();
+        match couchlink_core::json_bot_step::<PicturePoker>(&json, pid).unwrap() {
+            Some(next) => {
+                *s = serde_json::from_str(&next).unwrap();
+                true
+            }
+            None => false,
+        }
+    }
+
+    #[test]
+    fn bots_play_thirty_hands_at_every_table_size() {
+        for n in 1..=6 {
+            for seed in 0..5 {
+                let mut s = PicturePoker::setup(&players(n), seed);
+                let pids = s.order.clone();
+                // A hand is one Deal and one Draw per seat (New Games aside).
+                let max = 2 * n * 30;
+                let steps = couchlink_core::bot_playout::<PicturePoker>(&mut s, &pids, max);
+                assert!(steps >= max, "n {n} seed {seed}: the bots stalled after {steps} steps");
+                assert!(s.hand_no >= 25, "n {n} seed {seed}: only {} hands", s.hand_no);
+                for x in s.seats.values() {
+                    assert!(x.coins <= MAX_COINS && x.bet <= MAX_BET);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn bots_raise_and_beat_the_dealer_over_time() {
+        let mut raised = false;
+        for seed in 0..10 {
+            let mut s = PicturePoker::setup(&players(3), seed);
+            let pids = s.order.clone();
+            for _ in 0..120 {
+                couchlink_core::bot_playout::<PicturePoker>(&mut s, &pids, 1);
+                raised |= s.seats.values().any(|x| x.bet > 1 || x.result.as_ref().is_some_and(|r| r.bet > 1));
+            }
+            // About 20 hands in, the bots are up on the 10 coins they started with.
+            let total: u32 = s.seats.values().map(|x| x.coins).sum();
+            assert!(total > 3 * START_COINS, "seed {seed}: {total} coins");
+        }
+        assert!(raised, "the bots never raised");
+    }
+
+    #[test]
+    fn bot_keeps_a_pair_and_swaps_the_rest() {
+        let mut s = dealt(1);
+        rig(&mut s, "a", [3, 0, 3, 1, 5]);
+        let Some(Action::Draw { marks, raise }) = PicturePoker::bot(&mut s, "a") else { panic!("bot should draw") };
+        assert_eq!(marks, Some([false, true, false, true, true]));
+        assert_eq!(raise, 0, "a low pair stays at the ante");
+        assert!(bot_step(&mut s, "a"));
+        let x = &s.seats["a"];
+        assert_eq!((x.hand[0], x.hand[2]), (3, 3));
+        assert_eq!(x.swapped, [false, true, false, true, true]);
+        assert_eq!(s.phase, Phase::Showdown);
+
+        // Junk: keep only a Star, like the dealer.
+        let mut s = dealt(1);
+        rig(&mut s, "a", [0, 5, 1, 2, 3]);
+        let Some(Action::Draw { marks, .. }) = PicturePoker::bot(&mut s, "a") else { panic!("bot should draw") };
+        assert_eq!(marks, Some([true, false, true, true, true]));
+    }
+
+    #[test]
+    fn bot_raises_with_strong_hands_within_its_coins() {
+        let mut s = dealt(1);
+        rig(&mut s, "a", [2, 2, 2, 0, 0]);
+        assert!(bot_step(&mut s, "a"));
+        assert_eq!(s.seats["a"].result.as_ref().unwrap().bet, MAX_BET);
+        let mut s = dealt(1);
+        rig(&mut s, "a", [4, 4, 4, 1, 0]);
+        s.seats.get_mut("a").unwrap().coins = 1;
+        assert!(bot_step(&mut s, "a"));
+        assert_eq!(s.seats["a"].result.as_ref().unwrap().bet, 2, "only one coin to raise with");
+    }
+
+    #[test]
+    fn bot_waits_when_it_has_nothing_to_do() {
+        let mut s = game(2);
+        assert!(PicturePoker::bot(&mut s, "zz").is_none());
+        assert!(bot_step(&mut s, "a"));
+        assert!(s.seats["a"].ready);
+        assert!(!bot_step(&mut s, "a"), "already dealt in, waiting for b");
+        assert!(bot_step(&mut s, "b"));
+        assert_eq!(s.phase, Phase::Choose);
+        assert!(bot_step(&mut s, "a"));
+        assert!(!bot_step(&mut s, "a"), "already drawn, waiting for b");
+        // A broke seat sitting out a hand has nothing to do either.
+        let mut s = game(2);
+        s.seats.get_mut("b").unwrap().coins = 0;
+        act(&mut s, "a", json!({"type": "deal"}));
+        assert_eq!(s.phase, Phase::Choose);
+        assert!(!bot_step(&mut s, "b"));
+    }
+
+    #[test]
+    fn a_bot_taking_over_any_seat_unblocks_the_table() {
+        // Mid-hand: b marked a card, raised and walked off; a already drew.
+        let mut s = dealt(2);
+        act(&mut s, "b", json!({"type": "toggle", "i": 0}));
+        act(&mut s, "b", json!({"type": "raise"}));
+        act(&mut s, "a", json!({"type": "draw"}));
+        assert_eq!(s.phase, Phase::Choose);
+        let want = bot_bet(&s.seats["b"].hand).max(2);
+        assert!(bot_step(&mut s, "b"));
+        assert_eq!(s.phase, Phase::Showdown, "the showdown comes");
+        assert_eq!(s.seats["b"].result.as_ref().unwrap().bet, want, "the raise stands");
+        // Between hands: a dealt in, b is gone.
+        act(&mut s, "a", json!({"type": "deal"}));
+        assert_eq!(s.phase, Phase::Showdown);
+        assert!(bot_step(&mut s, "b"));
+        assert_eq!(s.phase, Phase::Choose, "the next deal comes");
+        // Broke and gone: the bot starts over and the deal still comes.
+        let mut s = dealt(2);
+        act(&mut s, "a", json!({"type": "draw"}));
+        act(&mut s, "b", json!({"type": "draw"}));
+        s.seats.get_mut("b").unwrap().coins = 0;
+        assert!(bot_step(&mut s, "b"), "starts over");
+        assert!(s.seats["b"].ready && s.seats["b"].coins == START_COINS);
+        act(&mut s, "a", json!({"type": "deal"}));
+        assert_eq!(s.phase, Phase::Choose);
+        assert_eq!(s.seats["b"].coins, START_COINS - 1);
+    }
+
+    #[test]
+    fn phones_still_draw_without_the_bot_fields() {
+        let mut s = dealt(1);
+        act(&mut s, "a", json!({"type": "toggle", "i": 4}));
+        act(&mut s, "a", json!({"type": "draw"}));
+        assert_eq!(s.seats["a"].swapped, [false, false, false, false, true]);
+        assert_eq!(s.seats["a"].result.as_ref().unwrap().bet, 1);
     }
 }
