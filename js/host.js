@@ -297,12 +297,19 @@ let botTimer = null;
 let botCursor = 0;
 
 function scheduleBots() {
-  clearTimeout(botTimer);
-  if (S.screen !== 'game') return;
+  // Keep a pending tick: restarting it on every update would let a phone
+  // that taps steadily hold the bots off forever.
+  if (S.screen !== 'game') { clearTimeout(botTimer); botTimer = null; return; }
+  if (botTimer) return;
   const L = logicFor(S.gameId);
   const bots = S.players.filter((p) => p.bot && inGame(p.pid));
   if (!L?.hasBots || !bots.length) return;
   botTimer = setTimeout(() => {
+    botTimer = null;
+    if (S.screen !== 'game' || !logicFor(S.gameId)) return;
+    const L = logicFor(S.gameId);
+    const bots = S.players.filter((p) => p.bot && inGame(p.pid));
+    if (!bots.length) return;
     // Ask the bots in turn, starting one further each tick, so no bot seat
     // is starved by another that always has something to do.
     botCursor = (botCursor + 1) % bots.length;
