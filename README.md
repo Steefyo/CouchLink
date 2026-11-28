@@ -19,6 +19,12 @@ Phones that drop out (screen lock, refresh) rejoin as the same player automatica
 | Battleship | 2 | Playable |
 | Stratego, Picture Poker, Monopoly, Catan, Risk, Triominos, Dominoes, Rolit, Chess, Xiangqi, Go, Snakes & Ladders | – | Coming soon |
 
+## Hosting on GitHub Pages
+
+`.github/workflows/pages.yml` runs on every push to `main`. It installs Rust, the `wasm32-unknown-unknown` target and wasm-bindgen-cli, runs the rules tests, builds the wasm and deploys the site. The build output is never committed.
+
+One-time setup: in the repository go to **Settings → Pages → Build and deployment** and set **Source** to **GitHub Actions**. The site is then served at `https://<user>.github.io/CouchLink/`.
+
 ## Developing
 
 The rules of every game are written in Rust and compiled to WebAssembly; the pages, rendering and networking are plain HTML/CSS/JS. Only the TV runs the rules. Phones just draw the views the TV sends them.
