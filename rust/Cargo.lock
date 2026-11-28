@@ -24,6 +24,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "couchlink-blackjack"
+version = "0.1.0"
+dependencies = [
+ "couchlink-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "couchlink-catan"
 version = "0.1.0"
 dependencies = [
