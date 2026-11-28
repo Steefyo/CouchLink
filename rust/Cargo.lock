@@ -114,6 +114,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "couchlink-roulette"
+version = "0.1.0"
+dependencies = [
+ "couchlink-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "couchlink-snakes-ladders"
 version = "0.1.0"
 dependencies = [
