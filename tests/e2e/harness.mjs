@@ -132,6 +132,9 @@ class Tab {
   text() { return this.eval('document.body.innerText'); }
 
   async shot(file) {
+    // Background tabs barely advance CSS animations; let them settle first.
+    await this.send('Page.bringToFront');
+    await sleep(400);
     const { data } = await this.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
     mkdirSync(dirname(resolve(file)), { recursive: true });
     writeFileSync(file, Buffer.from(data, 'base64'));
