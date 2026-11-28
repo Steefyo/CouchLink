@@ -1,0 +1,84 @@
+// Room lifecycle: bots, leaving, closed tabs, and an emptied room.
+//   node tests/e2e/rooms.mjs
+import assert from 'node:assert/strict';
+import { startSession } from './harness.mjs';
+
+const seatsOnTV = (s) => s.tv.eval(`[...document.querySelectorAll('.lb-seat:not(.empty)')].map((x) => x.querySelector('b').textContent)`);
+
+// 1. Single player: one phone adds a bot and plays Battleship against it.
+{
+  const s = await startSession({ players: 1 });
+  try {
+    const [ann] = s.phones;
+    assert.equal(await s.tv.eval(`document.querySelectorAll('.lb-seat').length`), 8, 'all eight seats show');
+    await ann.click('[data-addbot]');
+    await s.tv.until(`document.querySelectorAll('.lb-seat.bot').length === 1`);
+    await ann.click('[data-start="battleship"]:not([disabled])');
+    await ann.click('[data-a="ready"]');
+    await ann.until(`document.body.innerText.includes('Your turn')`, 10000);
+    await ann.click('.bs-grid.aim .bs-c[data-r="0"][data-c="0"]');
+    await ann.click('[data-a="fire"]:not([disabled])');
+    // The bot fires back by itself and it is Ann's turn again.
+    await s.tv.until(`/Robo fires at/.test(document.body.innerText)`, 10000);
+    await ann.until(`document.body.innerText.includes('Your turn')`, 10000);
+    console.log('single player vs bot: ok');
+  } finally {
+    await s.close();
+  }
+}
+
+// 2. Leaving: in the lobby the seat frees at once; mid-game a bot takes over.
+{
+  const s = await startSession({ players: 3 });
+  try {
+    const [ann, ben, cas] = s.phones;
+    await cas.click('[data-menu]');
+    await cas.click('[data-m="leave"]');
+    await s.tv.until(`document.querySelectorAll('.lb-seat:not(.empty)').length === 2`);
+    await cas.until(`document.querySelector('form [name=room]')`);
+    await s.sleep(2500); // no reconnect loop: still on the join form, still gone from the TV
+    assert.ok(await cas.eval(`!!document.querySelector('form [name=room]')`));
+    assert.deepEqual(await seatsOnTV(s), ['Ann', 'Ben']);
+    console.log('leave in lobby: ok');
+
+    await ann.click('[data-start="battleship"]:not([disabled])');
+    await ben.click('[data-menu]');
+    await ben.click('[data-m="leave"]');
+    await ann.until(`document.body.innerText.includes('A bot plays their seat')`, 5000);
+    await ann.click('[data-a="ready"]');
+    await ann.until(`document.body.innerText.includes('Your turn')`, 10000); // the bot readied up too
+    console.log('leave mid-game, bot takes over: ok');
+
+    // Back to the lobby: the bot that stood in for Ben goes away.
+    await ann.click('[data-menu]');
+    await ann.click('[data-m="lobby"]');
+    await s.tv.until(`document.querySelector('.lb')`);
+    assert.deepEqual(await seatsOnTV(s), ['Ann']);
+    console.log('back to lobby: ok');
+  } finally {
+    await s.close();
+  }
+}
+
+// 3. Closing the tab removes the player from the lobby after the grace period,
+//    and the last person leaving empties the room.
+{
+  const s = await startSession({ players: 2 });
+  try {
+    const [ann, ben] = s.phones;
+    await ann.click('[data-addbot]');
+    await ben.closeTab();
+    await s.tv.until(`document.querySelectorAll('.lb-seat.off').length === 1`, 5000);
+    await s.tv.until(`document.querySelectorAll('.lb-seat:not(.empty)').length === 2`, 30000);
+    console.log('closed tab leaves the lobby: ok');
+    await ann.click('[data-menu]');
+    await ann.click('[data-m="leave"]');
+    await s.tv.until(`document.querySelectorAll('.lb-seat:not(.empty)').length === 0`, 5000);
+    console.log('last one out empties the room: ok');
+  } finally {
+    const errors = s.logs().split('\n').filter((l) => /\[(exception|error)\]/.test(l));
+    await s.close();
+    assert.deepEqual(errors, [], 'no page errors');
+  }
+}
+console.log('rooms e2e: ok');

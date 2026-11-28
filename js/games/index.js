@@ -29,7 +29,7 @@ import snakesLadders from './snakes-ladders.js';
 export const GAMES = [battleship, stratego, picturePoker, monopoly, catan, risk, triominos, dominoes, rolit, chess, xiangqi, go, snakesLadders];
 
 // Shown greyed out in the lobby until they are ported.
-export const COMING_SOON = [];
+export const COMING_SOON = ["UNO", "Texas Hold'em", "Blackjack", "Baccarat", "Roulette", "Bingo", "Yahtzee", "Ludo", "Backgammon", "Liar's Dice", "Rock Paper Scissors", "Trivia", "Game Show", "Word Spies", "Werewolf", "Scrabble", "Rummikub", "Card Draft", "Spell Duel"];
 
 export const gameById = (id) => GAMES.find((g) => g.id === id);
 
@@ -47,6 +47,25 @@ export const ICONS = {
   'xiangqi': '帥',
   'go': '⚫',
   'snakes-ladders': '🐍',
+  'uno': '🟥',
+  'texas-holdem': '♠️',
+  'blackjack': '🂡',
+  'baccarat': '💎',
+  'roulette': '🎡',
+  'bingo': '🔢',
+  'yahtzee': '🎲',
+  'ludo': '🏠',
+  'backgammon': '⚖️',
+  'liars-dice': '🤥',
+  'rps': '✂️',
+  'trivia': '❓',
+  'game-show': '🎤',
+  'word-spies': '🕵️',
+  'werewolf': '🐺',
+  'scrabble': '🔤',
+  'rummikub': '🀄',
+  'card-draft': '🍣',
+  'spell-duel': '🪄',
 };
 export const iconFor = (idOrName) => ICONS[idOrName] || ICONS[NAME_TO_ID[idOrName]] || '🎲';
-const NAME_TO_ID = { 'Battleship': 'battleship', 'Stratego': 'stratego', 'Picture Poker': 'picture-poker', 'Monopoly': 'monopoly', 'Catan': 'catan', 'Risk': 'risk', 'Triominos': 'triominos', 'Dominoes': 'dominoes', 'Rolit': 'rolit', 'Chess': 'chess', 'Xiangqi': 'xiangqi', 'Go': 'go', 'Snakes & Ladders': 'snakes-ladders' };
+const NAME_TO_ID = { "Battleship": 'battleship', "Stratego": 'stratego', "Picture Poker": 'picture-poker', "Monopoly": 'monopoly', "Catan": 'catan', "Risk": 'risk', "Triominos": 'triominos', "Dominoes": 'dominoes', "Rolit": 'rolit', "Chess": 'chess', "Xiangqi": 'xiangqi', "Go": 'go', "Snakes & Ladders": 'snakes-ladders', "UNO": 'uno', "Texas Hold'em": 'texas-holdem', "Blackjack": 'blackjack', "Baccarat": 'baccarat', "Roulette": 'roulette', "Bingo": 'bingo', "Yahtzee": 'yahtzee', "Ludo": 'ludo', "Backgammon": 'backgammon', "Liar's Dice": 'liars-dice', "Rock Paper Scissors": 'rps', "Trivia": 'trivia', "Game Show": 'game-show', "Word Spies": 'word-spies', "Werewolf": 'werewolf', "Scrabble": 'scrabble', "Rummikub": 'rummikub', "Card Draft": 'card-draft', "Spell Duel": 'spell-duel' };

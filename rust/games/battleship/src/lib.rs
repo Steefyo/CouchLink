@@ -154,6 +154,44 @@ pub fn random_fleet(rng: &mut Rng) -> Vec<Ship> {
     }
 }
 
+/// Where a bot fires next at `target` (it only uses what the shots show).
+fn bot_target(target: &Side, rng: &mut Rng) -> Option<[i32; 2]> {
+    let shot = |r: i32, c: i32| target.is_hit(r, c);
+    let on = |r: i32, c: i32| (0..SIZE).contains(&r) && (0..SIZE).contains(&c);
+    // Hits on ships that are still afloat (sunk ships are public).
+    let sunk: Vec<[i32; 2]> = target.ships.iter().filter(|s| target.sunk(s)).flat_map(|s| s.cells()).collect();
+    let open_hits: Vec<[i32; 2]> = target.shots.iter().filter(|s| s.hit && !sunk.contains(&[s.r, s.c])).map(|s| [s.r, s.c]).collect();
+    let mut tries: Vec<[i32; 2]> = Vec::new();
+    for &[r, c] in &open_hits {
+        // Prefer extending a line of two hits.
+        for (dr, dc) in [(0, 1), (1, 0)] {
+            if open_hits.contains(&[r + dr, c + dc]) {
+                let mut a = [r - dr, c - dc];
+                while on(a[0], a[1]) && open_hits.contains(&a) { a = [a[0] - dr, a[1] - dc]; }
+                let mut b = [r + dr, c + dc];
+                while on(b[0], b[1]) && open_hits.contains(&b) { b = [b[0] + dr, b[1] + dc]; }
+                for p in [a, b] {
+                    if on(p[0], p[1]) && !shot(p[0], p[1]) { tries.push(p); }
+                }
+            }
+        }
+    }
+    if tries.is_empty() {
+        for &[r, c] in &open_hits {
+            for (dr, dc) in [(0, 1), (1, 0), (0, -1), (-1, 0)] {
+                let p = [r + dr, c + dc];
+                if on(p[0], p[1]) && !shot(p[0], p[1]) { tries.push(p); }
+            }
+        }
+    }
+    if tries.is_empty() {
+        let all: Vec<[i32; 2]> = (0..SIZE).flat_map(|r| (0..SIZE).map(move |c| [r, c])).filter(|&[r, c]| !shot(r, c)).collect();
+        let checker: Vec<[i32; 2]> = all.iter().copied().filter(|[r, c]| (r + c) % 2 == 0).collect();
+        tries = if checker.is_empty() { all } else { checker };
+    }
+    rng.pick(&tries).copied()
+}
+
 fn fresh_sides(order: &[String], rng: &mut Rng) -> BTreeMap<String, Side> {
     order.iter().map(|p| (p.clone(), Side::fresh(rng))).collect()
 }
@@ -250,6 +288,23 @@ impl Game for Battleship {
                 state.round += 1;
             }
             _ => {}
+        }
+    }
+
+    const BOTS: bool = true;
+
+    /// Readies its random fleet, then hunts: random shots on a checkerboard
+    /// until a hit, then finishes off the damaged ship.
+    fn bot(state: &mut State, pid: &str) -> Option<Action> {
+        let me = state.sides.get(pid)?;
+        match state.phase {
+            Phase::Place => (!me.ready).then_some(Action::Ready),
+            Phase::Fire if state.order[state.turn] == pid => {
+                let target = &state.sides[&state.other(pid)];
+                let [r, c] = bot_target(target, &mut state.rng)?;
+                Some(Action::Fire { r, c })
+            }
+            _ => None,
         }
     }
 
@@ -488,6 +543,27 @@ mod tests {
         act(&mut s, "a", json!({"type": "fire", "r": 0, "c": 0}));
         assert_eq!(s.sides["b"].shots.len(), n);
         assert_eq!(s.order[s.turn], "a");
+    }
+
+    #[test]
+    fn bots_play_a_whole_game() {
+        for seed in 0..20 {
+            let mut s = Battleship::setup(&players(2), seed);
+            let pids = s.order.clone();
+            let steps = couchlink_core::bot_playout::<Battleship>(&mut s, &pids, 1000);
+            assert_eq!(s.phase, Phase::Over, "seed {seed}");
+            assert!(steps <= 2 + 200);
+            // A hunting bot needs far fewer than 100 shots per side on average.
+            assert!(s.sides.values().map(|x| x.shots.len()).max().unwrap() < 100);
+        }
+    }
+
+    #[test]
+    fn bot_waits_for_its_turn() {
+        let mut s = firing();
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(couchlink_core::json_bot_step::<Battleship>(&json, "b").unwrap().is_none());
+        assert!(Battleship::bot(&mut s, "a").is_some());
     }
 
     #[test]

@@ -14,6 +14,9 @@
 //!   A pid that is not seated gets a spectator view.
 //! - Illegal or out-of-turn actions leave the state unchanged.
 //! - All randomness comes from an [`Rng`] stored in the state.
+//! - Bots: a game that sets `BOTS = true` implements [`Game::bot`], which
+//!   picks a legal action for a seated player. The TV runs bots for empty
+//!   seats (single player) and for players who leave mid-game.
 
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
@@ -29,11 +32,14 @@ pub struct Player {
     pub name: String,
     #[serde(default)]
     pub color: String,
+    /// Played by the TV, not a phone. Games rarely need to look at this.
+    #[serde(default)]
+    pub bot: bool,
 }
 
 impl Player {
     pub fn new(pid: &str) -> Self {
-        Player { pid: pid.to_string(), name: pid.to_string(), color: String::new() }
+        Player { pid: pid.to_string(), name: pid.to_string(), color: String::new(), bot: false }
     }
 }
 
@@ -56,6 +62,18 @@ pub trait Game {
     fn action(state: &mut Self::State, pid: &str, action: Self::Action);
     fn public_view(state: &Self::State) -> Self::Public;
     fn private_view(state: &Self::State, pid: &str) -> Self::Private;
+
+    /// Whether this game can fill seats with bots.
+    const BOTS: bool = false;
+
+    /// The action a bot in seat `pid` takes now, or `None` when that seat
+    /// has nothing to do (not its turn, waiting for others…). It may use the
+    /// state's `Rng`. Called repeatedly, one action at a time, so a bot that
+    /// needs several steps returns them one by one. It must only return
+    /// legal actions: one that changes nothing counts as "nothing to do".
+    fn bot(_state: &mut Self::State, _pid: &str) -> Option<Self::Action> {
+        None
+    }
 }
 
 // ------------------------------------------------------------ JSON bridge
@@ -94,9 +112,50 @@ pub fn json_private_view<G: Game>(state_json: &str, pid: &str) -> Result<String,
     dump(&G::private_view(&state, pid))
 }
 
+/// Runs one bot step for `pid`: the new state, or `None` when the bot has
+/// nothing to do or its action changed nothing.
+pub fn json_bot_step<G: Game>(state_json: &str, pid: &str) -> Result<Option<String>, String> {
+    if !G::BOTS {
+        return Ok(None);
+    }
+    let mut state: G::State = parse("state", state_json)?;
+    let Some(action) = G::bot(&mut state, pid) else { return Ok(None) };
+    let before = dump(&state)?;
+    G::action(&mut state, pid, action);
+    let after = dump(&state)?;
+    Ok(if after == before { None } else { Some(after) })
+}
+
+/// Plays a game with bots in every seat until no bot acts for a round, or
+/// `max_steps` actions, updating `state`. Returns the number of steps.
+/// Handy for testing a game's bot.
+pub fn bot_playout<G: Game>(state: &mut G::State, pids: &[String], max_steps: usize) -> usize
+where
+    G::State: Clone,
+{
+    let mut steps = 0;
+    while steps < max_steps {
+        let mut acted = false;
+        for pid in pids {
+            let json = serde_json::to_string(&*state).expect("state serialises");
+            if let Ok(Some(next)) = json_bot_step::<G>(&json, pid) {
+                *state = serde_json::from_str(&next).expect("state parses");
+                steps += 1;
+                acted = true;
+            }
+        }
+        if !acted {
+            break;
+        }
+    }
+    steps
+}
+
 /// Exports a game to JavaScript with wasm-bindgen:
 /// `setup(players_json, seed)`, `action(state_json, pid, action_json)`,
-/// `public_view(state_json)` and `private_view(state_json, pid)`.
+/// `public_view(state_json)`, `private_view(state_json, pid)`,
+/// `bot_step(state_json, pid)` (new state JSON, or "" for no action) and
+/// `has_bots()`.
 /// Each returns a JSON string or throws an error string.
 #[macro_export]
 macro_rules! export_game {
@@ -117,6 +176,18 @@ macro_rules! export_game {
         #[$crate::wasm_bindgen::prelude::wasm_bindgen(wasm_bindgen = $crate::wasm_bindgen, js_name = public_view)]
         pub fn __couchlink_public_view(state: &str) -> Result<String, String> {
             $crate::json_public_view::<$game>(state)
+        }
+
+        #[doc(hidden)]
+        #[$crate::wasm_bindgen::prelude::wasm_bindgen(wasm_bindgen = $crate::wasm_bindgen, js_name = bot_step)]
+        pub fn __couchlink_bot_step(state: &str, pid: &str) -> Result<String, String> {
+            Ok($crate::json_bot_step::<$game>(state, pid)?.unwrap_or_default())
+        }
+
+        #[doc(hidden)]
+        #[$crate::wasm_bindgen::prelude::wasm_bindgen(wasm_bindgen = $crate::wasm_bindgen, js_name = has_bots)]
+        pub fn __couchlink_has_bots() -> bool {
+            <$game as $crate::Game>::BOTS
         }
 
         #[doc(hidden)]

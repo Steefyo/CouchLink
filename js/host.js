@@ -1,5 +1,6 @@
 // The TV: opens a room, keeps every player and all game state, renders the
-// public table and sends each phone its private view.
+// public table and sends each phone its private view. It also plays the
+// bots: seats filled from the lobby, and seats of players who left.
 
 import { hostRoom, randomRoomCode, useLocalTransport } from './net.js';
 import { GAMES, COMING_SOON, gameById, iconFor } from './games/index.js';
@@ -7,11 +8,22 @@ import { loadAll, logicFor } from './logic.js';
 import { esc, onTap, PLAYER_COLORS, colorById, avatar } from './ui.js';
 
 const SAVE_KEY = 'couchlink-host';
+const MAX_SEATS = 8;
+const LOBBY_GRACE_MS = 20000; // a phone gone this long leaves the lobby
+const GAME_GRACE_MS = 45000; // …or hands its seat to a bot mid-game
+const BOT_DELAY_MS = 1100; // pause between bot moves so people can follow
+const BOT_NAMES = ['Robo', 'Beep', 'Bolt', 'Pixel', 'Chip', 'Gizmo', 'Sparky', 'Widget'];
+
 const app = document.getElementById('app');
 
 // ------------------------------------------------------------------ state
+//
+// S.players: { pid, name, color, token?, bot?, took?, offSince? }
+//   bot   the TV plays this seat
+//   took  a bot took over a human's seat; that phone can reclaim it
+//   offSince  when the phone dropped (for the grace periods above)
 
-let S = load() || { room: null, players: [], screen: 'lobby', gameId: null, game: null, nextPid: 1 };
+let S = load() || { room: null, players: [], screen: 'lobby', gameId: null, game: null, nextPid: 1, notice: null };
 const links = new Map(); // pid -> conn
 
 function load() {
@@ -21,9 +33,13 @@ function save() {
   try { sessionStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch { /* storage full or blocked */ }
 }
 
-const connected = () => S.players.filter((p) => links.has(p.pid));
+const humans = () => S.players.filter((p) => !p.bot);
+const connected = () => humans().filter((p) => links.has(p.pid));
+const seated = () => S.players.filter((p) => p.bot || links.has(p.pid));
 const lead = () => connected()[0];
-const playerMap = () => Object.fromEntries(S.players.map((p) => [p.pid, { name: p.name, color: p.color }]));
+const inGame = (pid) => S.screen === 'game' && !!S.game?.order?.includes(pid);
+const botsOk = (id) => !!logicFor(id)?.hasBots;
+const playerMap = () => Object.fromEntries(S.players.map((p) => [p.pid, { name: p.name, color: p.color, bot: !!p.bot }]));
 
 function freeColor() {
   const used = new Set(S.players.map((p) => p.color));
@@ -34,6 +50,83 @@ function cleanName(n) {
   return String(n || '').replace(/\s+/g, ' ').trim().slice(0, 16) || 'Player';
 }
 
+function notice(text) {
+  S.notice = { text, at: Date.now() };
+}
+
+/** How many seats a game would get right now (bots only count if it has them). */
+function seatsFor(g) {
+  return botsOk(g.id) ? seated().length : connected().length;
+}
+
+// ---------------------------------------------------------------- players
+
+function addBot() {
+  if (S.players.length >= MAX_SEATS || S.screen !== 'lobby') return;
+  const used = new Set(S.players.map((p) => p.name));
+  const name = BOT_NAMES.find((n) => !used.has(n)) || `Bot ${S.nextPid}`;
+  S.players.push({ pid: 'b' + S.nextPid++, name, color: freeColor(), bot: true });
+}
+
+function removePlayer(pid) {
+  S.players = S.players.filter((p) => p.pid !== pid);
+  links.get(pid)?.close?.();
+  links.delete(pid);
+  // Nobody left on a phone: the room empties and goes back to the lobby.
+  if (!humans().length) {
+    S.players = [];
+    toLobby();
+  }
+}
+
+/** A human gives up their seat: in a game a bot takes it, if the game has bots. */
+function leave(pid, why) {
+  const p = S.players.find((x) => x.pid === pid);
+  if (!p) return;
+  if (inGame(pid)) {
+    if (botsOk(S.gameId) && humans().length > 1) {
+      Object.assign(p, { bot: true, took: false, token: null, offSince: null });
+      links.get(pid)?.close?.();
+      links.delete(pid);
+      notice(`${p.name} ${why}. A bot plays their seat.`);
+      return;
+    }
+    notice(`${p.name} ${why}, so the game ended.`);
+    toLobby();
+  }
+  removePlayer(pid);
+}
+
+/** Grace periods for phones that dropped without saying goodbye. */
+function sweep() {
+  const now = Date.now();
+  let changed = false;
+  for (const p of [...S.players]) {
+    if (p.bot || links.has(p.pid) || !p.offSince) continue;
+    const gone = now - p.offSince;
+    if (inGame(p.pid)) {
+      if (gone > GAME_GRACE_MS && botsOk(S.gameId) && connected().length) {
+        Object.assign(p, { bot: true, took: true });
+        notice(`${p.name} is away. A bot plays for them until they're back.`);
+        changed = true;
+      }
+    } else if (gone > LOBBY_GRACE_MS) {
+      removePlayer(p.pid);
+      changed = true;
+    }
+  }
+  // Everyone gone for good: forget the table.
+  if (S.players.length && !connected().length && humans().every((p) => p.offSince && now - p.offSince > GAME_GRACE_MS)) {
+    S.players = [];
+    toLobby();
+    changed = true;
+  }
+  if (S.notice && now - S.notice.at > 8000) { S.notice = null; changed = true; }
+  if (changed) update();
+  else if (S.screen === 'game' && humans().some((p) => !links.has(p.pid) && inGame(p.pid))) renderTV(); // countdowns
+}
+setInterval(sweep, 1000);
+
 // --------------------------------------------------------------- messages
 
 function onConnection(conn) {
@@ -41,14 +134,22 @@ function onConnection(conn) {
   conn.onMessage((m) => {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'join') {
-      let p = S.players.find((x) => x.token === m.token);
+      let p = S.players.find((x) => x.token && x.token === m.token);
       if (!p) {
-        if (S.players.length >= 8) { conn.send({ t: 'full' }); return; }
+        if (S.players.length >= MAX_SEATS) {
+          // A lobby bot gives its seat to a person.
+          const bot = S.screen === 'lobby' && S.players.find((x) => x.bot);
+          if (!bot) { conn.send({ t: 'full' }); return; }
+          S.players = S.players.filter((x) => x !== bot);
+        }
         p = { pid: 'p' + S.nextPid++, token: String(m.token).slice(0, 40), name: cleanName(m.name), color: freeColor() };
         S.players.push(p);
-      } else if (m.name) {
-        p.name = cleanName(m.name);
+      } else {
+        if (m.name && !p.took) p.name = cleanName(m.name);
+        if (p.took) { notice(`${p.name} is back.`); }
+        Object.assign(p, { bot: false, took: false });
       }
+      p.offSince = null;
       const old = links.get(p.pid);
       if (old && old !== conn) old.close?.();
       pid = p.pid;
@@ -57,14 +158,19 @@ function onConnection(conn) {
       return;
     }
     if (!pid) return;
-    handle(pid, m);
+    handle(pid, m, conn);
   });
   conn.onClose(() => {
-    if (pid && links.get(pid) === conn) { links.delete(pid); update(); }
+    if (pid && links.get(pid) === conn) {
+      links.delete(pid);
+      const p = S.players.find((x) => x.pid === pid);
+      if (p) p.offSince = Date.now();
+      update();
+    }
   });
 }
 
-function handle(pid, m) {
+function handle(pid, m, conn) {
   const p = S.players.find((x) => x.pid === pid);
   if (!p) return;
   const isLead = lead()?.pid === pid;
@@ -79,8 +185,22 @@ function handle(pid, m) {
     case 'lobby':
       if (isLead) toLobby();
       break;
+    case 'addbot':
+      if (isLead) addBot();
+      break;
+    case 'rmbot':
+      if (isLead && S.screen === 'lobby' && S.players.find((x) => x.pid === m.pid)?.bot) S.players = S.players.filter((x) => x.pid !== m.pid);
+      break;
+    case 'leave':
+      conn.send({ t: 'bye' });
+      leave(pid, 'left');
+      break;
+    case 'away':
+      // The phone is closing its tab: start the grace period now.
+      if (links.get(pid) === conn) { links.delete(pid); p.offSince = Date.now(); }
+      break;
     case 'act':
-      if (S.screen === 'game') {
+      if (S.screen === 'game' && !p.bot) {
         try {
           S.game = logicFor(S.gameId).action(S.game, pid, m.a);
         } catch (e) {
@@ -96,18 +216,47 @@ function handle(pid, m) {
 function startGame(id) {
   const g = gameById(id);
   const L = logicFor(id);
-  const ps = connected();
-  if (!g || !L || ps.length < g.players[0]) return;
-  const seats = ps.slice(0, g.players[1]).map(({ pid, name, color }) => ({ pid, name, color }));
+  if (!g || !L) return;
+  const pool = botsOk(id) ? seated() : connected();
+  if (pool.length < g.players[0]) return;
+  // People first, then bots, up to the game's maximum.
+  const ordered = [...pool.filter((p) => !p.bot), ...pool.filter((p) => p.bot)].slice(0, g.players[1]);
+  const seats = ordered.map(({ pid, name, color, bot }) => ({ pid, name, color, bot: !!bot }));
   S.screen = 'game';
   S.gameId = id;
   S.game = L.setup(seats);
+  S.notice = null;
 }
 
 function toLobby() {
   S.screen = 'lobby';
   S.gameId = null;
   S.game = null;
+  // Seats that bots took over mid-game are freed again.
+  S.players = S.players.filter((p) => !(p.bot && (p.took || p.pid.startsWith('p'))));
+}
+
+// ------------------------------------------------------------------- bots
+
+let botTimer = null;
+
+function scheduleBots() {
+  clearTimeout(botTimer);
+  if (S.screen !== 'game') return;
+  const L = logicFor(S.gameId);
+  const bots = S.players.filter((p) => p.bot && inGame(p.pid));
+  if (!L?.hasBots || !bots.length) return;
+  botTimer = setTimeout(() => {
+    for (const b of bots) {
+      let next = null;
+      try { next = L.botStep(S.game, b.pid); } catch (e) { console.warn('[couchlink] bot failed', b.pid, e); }
+      if (next) {
+        S.game = next;
+        update();
+        return;
+      }
+    }
+  }, BOT_DELAY_MS);
 }
 
 // ----------------------------------------------------------------- update
@@ -135,20 +284,25 @@ function update() {
   renderTV();
   const g = S.screen === 'game' ? gameById(S.gameId) : null;
   const leadPid = lead()?.pid;
-  const players = S.players.map(({ pid, name, color }) => ({ pid, name, color, online: links.has(pid), lead: pid === leadPid }));
-  const n = connected().length;
+  const players = S.players.map(({ pid, name, color, bot }) => ({
+    pid, name, color, bot: !!bot, online: !!bot || links.has(pid), lead: pid === leadPid,
+  }));
   for (const [pid, conn] of links) {
     const p = S.players.find((x) => x.pid === pid);
     const me = { pid, name: p.name, color: p.color, lead: pid === leadPid };
     if (g) {
-      conn.send({ t: 'state', screen: 'game', gameId: g.id, gameName: g.name, me, players, view: view((L) => L.privateView(S.game, pid)) });
+      conn.send({ t: 'state', screen: 'game', gameId: g.id, gameName: g.name, me, players, notice: S.notice?.text, view: view((L) => L.privateView(S.game, pid)) });
     } else {
       conn.send({
-        t: 'state', screen: 'lobby', room: S.room, me, players,
-        games: GAMES.map((x) => ({ id: x.id, icon: iconFor(x.id), name: x.name, blurb: x.blurb, min: x.players[0], max: x.players[1], ok: n >= x.players[0] && playable(x) })),
+        t: 'state', screen: 'lobby', room: S.room, me, players, notice: S.notice?.text, canAddBot: S.players.length < MAX_SEATS,
+        games: GAMES.map((x) => ({
+          id: x.id, icon: iconFor(x.id), name: x.name, blurb: x.blurb, min: x.players[0], max: x.players[1],
+          bots: botsOk(x.id), ok: seatsFor(x) >= x.players[0] && playable(x),
+        })),
       });
     }
   }
+  scheduleBots();
 }
 
 // ---------------------------------------------------------------- TV view
@@ -177,28 +331,36 @@ function renderTV() {
   const shortUrl = url.replace(/^https?:\/\//, '').replace(/\?.*$/, '');
   const leader = lead();
 
-  // Seats: everyone who joined, then a few open seats to invite more.
-  const open = Math.max(0, Math.min(8, Math.max(4, S.players.length + 1)) - S.players.length);
+  // All eight seats: people, bots, then open seats (the first one adds a bot).
   const seats = S.players.map((p) => {
-    const on = links.has(p.pid);
-    const tag = !on ? 'Reconnecting…' : leader?.pid === p.pid ? 'Picks the game' : 'Ready';
-    return `<div class="lb-seat ${on ? '' : 'off'}" style="--pc:${colorById(p.color).hex}">
-      ${avatar(p.name, p.color)}
-      <div class="lb-seat-text"><b>${esc(p.name)}</b><small>${tag}</small></div>
-      ${on ? '' : `<button class="lb-kick" data-kick="${p.pid}" title="Remove ${esc(p.name)}">×</button>`}
+    const on = p.bot || links.has(p.pid);
+    const tag = p.bot ? 'Bot' : !on ? 'Reconnecting…' : leader?.pid === p.pid ? 'Picks the game' : 'Ready';
+    const x = p.bot || !on ? `<button class="lb-kick" data-kick="${p.pid}" title="Remove ${esc(p.name)}">×</button>` : '';
+    return `<div class="lb-seat ${on ? '' : 'off'} ${p.bot ? 'bot' : ''}" style="--pc:${colorById(p.color).hex}">
+      ${p.bot ? `<span class="av" style="--pc:${colorById(p.color).hex}">🤖</span>` : avatar(p.name, p.color)}
+      <div class="lb-seat-text"><b>${esc(p.name)}</b><small>${tag}</small></div>${x}
     </div>`;
-  }).join('') + '<div class="lb-seat empty"><span class="av"></span><div class="lb-seat-text"><small>Open seat</small></div></div>'.repeat(open);
+  });
+  for (let i = S.players.length; i < MAX_SEATS; i++) {
+    seats.push(i === S.players.length && n
+      ? '<button class="lb-seat empty add" data-addbot><span class="av">+</span><div class="lb-seat-text"><small>Add a bot</small></div></button>'
+      : '<div class="lb-seat empty"><span class="av"></span><div class="lb-seat-text"><small>Open seat</small></div></div>');
+  }
 
+  // Many games: smaller tiles in four columns so they all fit on one screen.
+  const compact = GAMES.length + COMING_SOON.length > 15;
+  const cols = compact ? 4 : 3;
   const tiles = GAMES.map((g) => {
     const loaded = playable(g);
-    const need = g.players[0] - n;
+    const have = seatsFor(g);
+    const need = g.players[0] - have;
     const ok = loaded && need <= 0;
-    const note = !loaded ? 'Rules did not load' : need > 0 ? `Needs ${need} more` : n > g.players[1] ? `First ${g.players[1]} play` : 'Ready to play';
+    const note = !loaded ? 'Rules did not load' : need > 0 ? `Needs ${need} more` : have > g.players[1] ? `First ${g.players[1]} play` : 'Ready to play';
     return `<button class="lb-tile ${ok ? 'ok' : 'wait'}" data-start="${g.id}" ${ok ? '' : 'disabled'}>
       <span class="lb-icon">${iconFor(g.id)}</span>
       <b>${esc(g.name)}</b>
       <span class="lb-blurb">${esc(g.blurb)}</span>
-      <span class="lb-meta"><span class="lb-chip">${range(g)}</span><span class="lb-note">${note}</span></span>
+      <span class="lb-meta"><span class="lb-chip">${range(g)}</span>${botsOk(g.id) ? '<span class="lb-bot" title="Bots can fill seats">🤖</span>' : ''}<span class="lb-note">${note}</span></span>
     </button>`;
   }).join('');
 
@@ -219,16 +381,17 @@ function renderTV() {
         </div>
       </section>
       <section class="lb-table">
-        <h3>At the table <span>${S.players.length} / 8</span></h3>
-        <div class="lb-seats">${seats}</div>
+        <h3>At the table <span>${S.players.length} / ${MAX_SEATS}</span></h3>
+        <div class="lb-seats">${seats.join('')}</div>
       </section>
     </aside>
     <section class="lb-games">
       <h3>${leader ? `<b>${esc(leader.name)}</b> picks a game on their phone` : 'Games'}</h3>
-      <div class="lb-grid">${tiles}</div>
+      <div class="lb-grid ${compact ? 'compact' : ''}" style="--rows:${Math.max(4, Math.ceil(GAMES.length / cols))}">${tiles}</div>
       ${COMING_SOON.length ? `<div class="lb-soon"><span>Coming soon</span>${COMING_SOON.map((name) => `<i>${iconFor(name)} ${esc(name)}</i>`).join('')}</div>` : ''}
     </section>
-  </div>`;
+  </div>
+  ${S.notice ? `<div class="toast">${esc(S.notice.text)}</div>` : ''}`;
 }
 
 function renderGameTV() {
@@ -243,17 +406,29 @@ function renderGameTV() {
     <div id="table"></div>
   </div>`;
   g.renderTV(document.getElementById('table'), logicFor(S.gameId).publicView(S.game), { players: playerMap() });
-  const offline = S.players.filter((p) => !links.has(p.pid) && S.game?.order?.includes(p.pid));
-  if (offline.length) {
-    app.insertAdjacentHTML('beforeend', `<div class="toast">Waiting for ${offline.map((p) => esc(p.name)).join(', ')} to reconnect…</div>`);
+  const away = humans().filter((p) => !links.has(p.pid) && inGame(p.pid));
+  if (away.length) {
+    const left = Math.max(0, Math.ceil((GAME_GRACE_MS - (Date.now() - Math.min(...away.map((p) => p.offSince || Date.now())))) / 1000));
+    const names = away.map((p) => esc(p.name)).join(', ');
+    app.insertAdjacentHTML('beforeend', `<div class="toast">Waiting for ${names} to reconnect…
+      ${botsOk(S.gameId) ? `A bot steps in in ${left}s. <button class="btn" data-botnow>Bot now</button>` : ''}
+      <button class="btn" data-lobby>End game</button></div>`);
+  } else if (S.notice) {
+    app.insertAdjacentHTML('beforeend', `<div class="toast">${esc(S.notice.text)}</div>`);
   }
 }
 
 // The TV can also be driven with a mouse or a TV remote's OK button.
 onTap(app, '[data-start]', (b) => { startGame(b.dataset.start); update(); });
 onTap(app, '[data-lobby]', () => { toLobby(); update(); });
+onTap(app, '[data-addbot]', () => { addBot(); update(); });
+onTap(app, '[data-botnow]', () => {
+  for (const p of humans()) if (!links.has(p.pid) && inGame(p.pid)) Object.assign(p, { bot: true, took: true });
+  update();
+});
 onTap(app, '[data-kick]', (b) => {
-  S.players = S.players.filter((p) => p.pid !== b.dataset.kick || links.has(p.pid));
+  const p = S.players.find((x) => x.pid === b.dataset.kick);
+  if (p && (p.bot || !links.has(p.pid))) removePlayer(p.pid);
   update();
 });
 
@@ -262,6 +437,8 @@ onTap(app, '[data-kick]', (b) => {
 async function open() {
   app.innerHTML = '<div class="center-screen"><div class="brand big">Couch<b>Link</b></div><p class="muted">Opening a room…</p></div>';
   await loadAll(GAMES.map((g) => g.id));
+  // After a TV refresh every phone has to link again.
+  for (const p of S.players) if (!p.bot && !p.offSince) p.offSince = Date.now();
   const saved = S.room;
   for (let attempt = 0; attempt < 6; attempt++) {
     // After a TV refresh the broker may hold the old code for a few seconds,

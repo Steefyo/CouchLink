@@ -173,15 +173,17 @@ body.tv { font-size: clamp(14px, 1.1vw, 30px); min-height: 100vh; overflow: hidd
 
 .lb-games { min-height: 0; display: flex; flex-direction: column; }
 .lb-games h3 { display: block; }
-.lb-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 7.4rem; gap: .8rem; align-content: start; }
+.lb-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 5), minmax(0, 7.4rem)); grid-auto-rows: 0; gap: .8rem; align-content: start; }
 .lb-tile { text-align: left; background: var(--surface); color: var(--text); border: 2px solid transparent; border-radius: 18px; padding: .9rem 1rem; display: grid;
   grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr auto; column-gap: .7rem; row-gap: .25rem; cursor: pointer; box-shadow: var(--shadow); overflow: hidden; }
 .lb-icon { grid-row: 1 / 3; font-size: 1.9rem; line-height: 1; width: 2.6rem; height: 2.6rem; border-radius: 12px; background: var(--surface-2); display: flex; align-items: center; justify-content: center; }
 .lb-tile b { font-size: 1.1rem; align-self: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lb-blurb { align-self: start; font-size: .82rem; line-height: 1.3; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.lb-meta { grid-column: 1 / -1; display: flex; align-items: center; gap: .5rem; font-size: .76rem; }
+.lb-blurb { align-self: start; min-height: 0; font-size: .82rem; line-height: 1.3; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lb-meta { grid-column: 1 / -1; display: flex; align-items: center; gap: .4rem; font-size: .76rem; white-space: nowrap; min-width: 0; }
+.lb-bot { font-size: .9rem; }
+.lb-tile { min-height: 0; }
 .lb-chip { background: var(--surface-2); border-radius: 999px; padding: .15rem .55rem; color: var(--muted); }
-.lb-note { color: var(--muted); margin-left: auto; }
+.lb-note { color: var(--muted); margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
 .lb-tile.ok { border-color: var(--accent); }
 .lb-tile.ok .lb-note { color: var(--accent); font-weight: 600; }
 .lb-tile.wait { opacity: .55; cursor: default; }
@@ -296,3 +298,25 @@ body.phone { background: var(--phone-bg); min-height: 100vh; min-height: 100dvh;
 .bs-phone .row .btn { flex: 1; }
 .bs-phone .foot { margin-top: .4rem; display: flex; flex-direction: column; }
 .bs-phone .foot .btn { width: 100%; min-height: 52px; font-size: 1.05rem; }
+
+/* ------------------------------------------------------------------ bots */
+
+.lb-seat.add { font: inherit; color: var(--muted); cursor: pointer; text-align: left; }
+.lb-seat.add .av { background: var(--surface-2); color: var(--muted); font-size: 1.2em; }
+.lb-seat.add:hover { border-color: var(--accent); color: var(--text); }
+.lb-seat.bot .av, .pl-chip.bot .av { font-size: 1.1em; }
+.pl-chip.bot { padding-right: .35rem; }
+.pl-x { background: none; border: none; color: var(--muted); font-size: 1.1rem; line-height: 1; padding: 0 .3rem; cursor: pointer; }
+.pl-add { font: inherit; font-size: .95rem; font-weight: 600; border: 2px dashed var(--line); background: transparent; color: var(--text); padding: .45rem .9rem; cursor: pointer; }
+.toast { display: flex; align-items: center; gap: .8rem; max-width: 90vw; }
+.toast .btn { min-height: 0; padding: .35em .8em; font-size: .9em; background: var(--on-primary); color: var(--primary); border-color: transparent; }
+
+/* Lobby with many games: icon, name and player count only. */
+.lb-grid.compact { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), minmax(0, 4.4rem)); gap: .55rem; }
+.lb-grid.compact .lb-tile { grid-template-rows: auto auto; padding: .55rem .7rem; border-radius: 14px; row-gap: .15rem; }
+.lb-grid.compact .lb-icon { grid-row: 1 / 3; font-size: 1.5rem; width: 2.2rem; height: 2.2rem; align-self: center; }
+.lb-grid.compact .lb-tile b { font-size: .95rem; }
+.lb-grid.compact .lb-blurb { display: none; }
+.lb-grid.compact .lb-meta { grid-column: 2; font-size: .7rem; }
+.lb-grid.compact .lb-chip { padding: .05rem .45rem; }
+.lb-grid.compact .lb-note { display: none; }

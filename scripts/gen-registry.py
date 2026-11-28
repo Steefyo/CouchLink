@@ -1,12 +1,17 @@
 """Rewrites the registry part of js/games/index.js from the game modules in
 js/games/. Used when merging game branches; run from the repo root."""
-import os, re
+import json, os, re
 
 ORDER = [
     ('battleship', 'Battleship'), ('stratego', 'Stratego'), ('picture-poker', 'Picture Poker'),
     ('monopoly', 'Monopoly'), ('catan', 'Catan'), ('risk', 'Risk'), ('triominos', 'Triominos'),
     ('dominoes', 'Dominoes'), ('rolit', 'Rolit'), ('chess', 'Chess'), ('xiangqi', 'Xiangqi'),
     ('go', 'Go'), ('snakes-ladders', 'Snakes & Ladders'),
+    ('uno', 'UNO'), ('texas-holdem', "Texas Hold'em"), ('blackjack', 'Blackjack'), ('baccarat', 'Baccarat'),
+    ('roulette', 'Roulette'), ('bingo', 'Bingo'), ('yahtzee', 'Yahtzee'), ('ludo', 'Ludo'),
+    ('backgammon', 'Backgammon'), ('liars-dice', "Liar's Dice"), ('rps', 'Rock Paper Scissors'),
+    ('trivia', 'Trivia'), ('game-show', 'Game Show'), ('word-spies', 'Word Spies'), ('werewolf', 'Werewolf'),
+    ('scrabble', 'Scrabble'), ('rummikub', 'Rummikub'), ('card-draft', 'Card Draft'), ('spell-duel', 'Spell Duel'),
 ]
 
 # Lobby icon per game id (shown on the TV and phones).
@@ -14,6 +19,10 @@ ICONS = {
     'battleship': '🚢', 'stratego': '🎖️', 'picture-poker': '🃏', 'monopoly': '🎩', 'catan': '🌾',
     'risk': '🌍', 'triominos': '🔺', 'dominoes': '🁣', 'rolit': '🔴', 'chess': '♞', 'xiangqi': '帥',
     'go': '⚫', 'snakes-ladders': '🐍',
+    'uno': '🟥', 'texas-holdem': '♠️', 'blackjack': '🂡', 'baccarat': '💎', 'roulette': '🎡', 'bingo': '🔢',
+    'yahtzee': '🎲', 'ludo': '🏠', 'backgammon': '⚖️', 'liars-dice': '🤥', 'rps': '✂️', 'trivia': '❓',
+    'game-show': '🎤', 'word-spies': '🕵️', 'werewolf': '🐺', 'scrabble': '🔤', 'rummikub': '🀄',
+    'card-draft': '🍣', 'spell-duel': '🪄',
 }
 
 p = 'js/games/index.js'
@@ -23,9 +32,9 @@ have = [(i, n) for i, n in ORDER if os.path.exists(f'js/games/{i}.js')]
 var = lambda i: re.sub(r'-(\w)', lambda m: m.group(1).upper(), i)
 imports = ''.join(f"import {var(i)} from './{i}.js';\n" for i, _ in have)
 soon = [n for i, n in ORDER if not os.path.exists(f'js/games/{i}.js')]
-soon_js = ', '.join(f"'{n}'" for n in soon)
+soon_js = ', '.join(json.dumps(n, ensure_ascii=False) for n in soon)
 icons = ''.join(f"  '{i}': '{ICONS[i]}',\n" for i, _ in ORDER)
-names = ', '.join(f"'{n}': '{i}'" for i, n in ORDER)
+names = ', '.join(f"{json.dumps(n, ensure_ascii=False)}: '{i}'" for i, n in ORDER)
 out = f"""{header}{imports}
 export const GAMES = [{', '.join(var(i) for i, _ in have)}];
 

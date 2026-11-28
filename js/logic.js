@@ -6,6 +6,8 @@
 //   setup(players) -> state
 //   action(state, pid, a) -> new state (throws on a malformed action)
 //   publicView(state), privateView(state, pid)
+//   botStep(state, pid) -> new state, or null when that bot has nothing to do
+//   hasBots: whether the game can seat bots
 
 const loaded = new Map(); // id -> logic
 const failed = new Map(); // id -> error message
@@ -19,6 +21,11 @@ async function load(id) {
     action: (state, pid, a) => P(mod.action(J(state), String(pid), J(a ?? null))),
     publicView: (state) => P(mod.public_view(J(state))),
     privateView: (state, pid) => P(mod.private_view(J(state), String(pid))),
+    botStep: (state, pid) => {
+      const next = mod.bot_step?.(J(state), String(pid));
+      return next ? P(next) : null;
+    },
+    hasBots: !!mod.has_bots?.(),
   };
 }
 

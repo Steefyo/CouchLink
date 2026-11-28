@@ -88,6 +88,8 @@ class Tab {
     const ws = new WebSocket(info.webSocketDebuggerUrl);
     await new Promise((ok, err) => { ws.onopen = ok; ws.onerror = err; });
     const t = new Tab(ws, label);
+    t.targetId = info.id;
+    t.port = port;
     await t.send('Runtime.enable');
     await t.send('Page.enable');
     await t.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: !!mobile });
@@ -131,6 +133,12 @@ class Tab {
   }
 
   text() { return this.eval('document.body.innerText'); }
+
+  /** Closes the tab, like a player closing it on their phone. */
+  async closeTab() {
+    await fetch(`http://127.0.0.1:${this.port}/json/close/${this.targetId}`);
+    try { this.ws.close(); } catch { /* gone */ }
+  }
 
   async shot(file) {
     // Background tabs barely advance CSS animations; let them settle first.

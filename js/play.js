@@ -18,6 +18,7 @@ if (!token) {
 }
 
 let link = null;       // { send, close }
+let connecting = false; // one link attempt at a time
 let last = null;       // latest state from the TV
 let retry = 0;
 let wantOnline = false;
@@ -67,30 +68,63 @@ function showJoin(error) {
 
 async function connect() {
   wantOnline = true;
+  // A second attempt would give the TV two links for one phone; the TV then
+  // drops the older one, which used to start an endless reconnect loop.
+  if (connecting || link) return;
+  connecting = true;
   if (!last) app.innerHTML = `<div class="center-screen"><div class="brand big">Couch<b>Link</b></div><p class="muted">Linking to ${esc(room)}…</p></div>`;
   else showBanner('Reconnecting…');
   try {
-    link = await joinRoom(room, { onMessage, onClose });
+    const mine = {};
+    mine.link = await joinRoom(room, {
+      onMessage: (m) => { if (link === mine.link) onMessage(m); },
+      onClose: () => onClose(mine.link),
+    });
+    connecting = false;
+    if (!wantOnline) { mine.link.close(); return; }
+    link = mine.link;
     retry = 0;
     link.send({ t: 'join', token, name });
     keepAwake();
   } catch (e) {
-    link = null;
-    if (last && wantOnline && retry < 20) { retry++; setTimeout(connect, 1500); return; }
+    connecting = false;
+    if (!wantOnline) return;
+    if (last && retry < 20) { retry++; setTimeout(connect, 1500); return; }
     showJoin(e?.type === 'peer-unavailable' || e?.message === 'timeout'
       ? `No TV found with code ${room}. Check the code on the TV.`
       : `Couldn't link: ${e?.message || e}`);
   }
 }
 
-function onClose() {
+function onClose(which) {
+  if (which !== link) return; // an old link closing; the current one is fine
   link = null;
   if (wantOnline) { showBanner('Connection lost — reconnecting…'); setTimeout(connect, 800); }
 }
 
+/** Leave the room for good: the TV frees the seat (or gives it to a bot). */
+function leaveRoom(message) {
+  wantOnline = false;
+  const l = link;
+  link = null;
+  last = null;
+  l?.send({ t: 'leave' });
+  setTimeout(() => l?.close(), 300); // let the goodbye arrive first
+  showJoin(message);
+}
+
+// Closing the tab: tell the TV right away instead of letting it wait.
+addEventListener('pagehide', (e) => { if (!e.persisted) link?.send({ t: 'away' }); });
+
 function onMessage(m) {
   if (m.t === 'full') { wantOnline = false; link?.close(); showJoin('That room is full.'); return; }
-  if (m.t === 'state') { last = m; render(); }
+  if (m.t === 'bye') { leaveRoom('You left the room.'); return; }
+  if (m.t === 'state') {
+    const fresh = m.notice && m.notice !== last?.notice;
+    last = m;
+    render();
+    if (fresh) showBanner(m.notice);
+  }
 }
 
 function send(m) { link?.send(m); }
@@ -98,7 +132,7 @@ function send(m) { link?.send(m); }
 // Re-link when the phone wakes up or comes back to the tab.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
-    if (wantOnline && !link) connect();
+    if (wantOnline && !link && !connecting) connect();
     keepAwake();
   }
 });
@@ -162,14 +196,16 @@ function renderLobby() {
       ${taken ? 'disabled' : ''} aria-label="${c.id}${taken ? ` (${esc(o.name)})` : ''}">${taken ? esc(o.name[0]?.toUpperCase() || '') : ''}</button>`;
   }).join('');
 
-  const people = others.length
-    ? others.map((p) => `<span class="pl-chip ${p.online ? '' : 'off'}">${avatar(p.name, p.color)}${esc(p.name)}</span>`).join('')
-    : '<span class="muted small">Nobody else yet. Get them to scan the TV.</span>';
+  const chip = (p) => p.bot
+    ? `<span class="pl-chip bot"><span class="av" style="--pc:${colorById(p.color).hex}">🤖</span>${esc(p.name)}${L.me.lead ? `<button class="pl-x" data-rmbot="${p.pid}" aria-label="Remove ${esc(p.name)}">×</button>` : ''}</span>`
+    : `<span class="pl-chip ${p.online ? '' : 'off'}">${avatar(p.name, p.color)}${esc(p.name)}</span>`;
+  const people = (others.length ? others.map(chip).join('') : '<span class="muted small">Nobody else yet. Scan the TV, or play against bots.</span>')
+    + (L.me.lead && L.canAddBot ? '<button class="pl-chip pl-add" data-addbot>+ Add a bot</button>' : '');
 
   const games = L.games.map((g) => `<button class="pl-game ${g.ok ? '' : 'wait'}" data-start="${g.id}" ${g.ok ? '' : 'disabled'}>
       <span class="pl-icon">${g.icon || '🎲'}</span>
       <span class="pl-game-text"><b>${esc(g.name)}</b><span>${esc(g.blurb)}</span></span>
-      <small>${g.ok ? (g.min === g.max ? `${g.min}p` : `${g.min}–${g.max}p`) : `Needs ${g.min}`}</small>
+      <small>${g.ok ? (g.min === g.max ? `${g.min}p` : `${g.min}–${g.max}p`) : `Needs ${g.min}`}${g.bots ? ' · 🤖' : ''}</small>
     </button>`).join('');
 
   app.innerHTML = shell(`<div class="ph-lobby">
@@ -186,6 +222,8 @@ function renderLobby() {
   const scr = document.getElementById('screen');
   onTap(scr, '[data-start]', (b) => send({ t: 'start', gameId: b.dataset.start }));
   onTap(scr, '[data-color]', (b) => send({ t: 'color', color: b.dataset.color }));
+  onTap(scr, '[data-addbot]', () => send({ t: 'addbot' }));
+  onTap(scr, '[data-rmbot]', (b) => send({ t: 'rmbot', pid: b.dataset.rmbot }));
   onTap(scr, '[data-rename]', () => { renaming = true; renderLobby(); document.querySelector('.pl-rename input')?.select(); });
   if (renaming && typed !== undefined) document.querySelector('.pl-rename input')?.focus();
   scr.querySelector('.pl-rename')?.addEventListener('submit', (e) => {
@@ -230,7 +268,7 @@ function openMenu() {
     }
     if (m === 'theme') window.couchlinkTheme?.toggle();
     if (m === 'lobby') send({ t: 'lobby' });
-    if (m === 'leave') { wantOnline = false; last = null; link?.close(); link = null; showJoin(); }
+    if (m === 'leave') leaveRoom();
   });
   sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.remove(); });
 }
