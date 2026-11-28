@@ -36,7 +36,7 @@ Phones that drop out (screen lock, refresh) rejoin as the same player automatica
 | 帥 | **[Xiangqi](docs/games/xiangqi/README.md)** | 2 | <img src="docs/games/xiangqi/tv-night.png" width="220" alt="Xiangqi on the TV"> |
 | ⚫ | **[Go](docs/games/go/README.md)** | 2 | <img src="docs/games/go/tv-night.png" width="220" alt="Go on the TV"> |
 | 🐍 | **[Snakes & Ladders](docs/games/snakes-ladders/README.md)** | 2–6 | <img src="docs/games/snakes-ladders/tv-night.png" width="220" alt="Snakes & Ladders on the TV"> |
-| 🏠 | **Ludo** | 2–4 |  |
+| 🏠 | **[Ludo](docs/games/ludo/README.md)** | 2–4 | <img src="docs/games/ludo/tv-night.png" width="220" alt="Ludo on the TV"> |
 | | UNO, Texas Hold'em, Blackjack, Baccarat, Roulette, Bingo, Yahtzee, Backgammon, Liar's Dice, Rock Paper Scissors, Trivia, Game Show, Word Spies, Werewolf, Scrabble, Rummikub, Card Draft, Spell Duel | | Coming soon |
 <!-- /games -->
 
