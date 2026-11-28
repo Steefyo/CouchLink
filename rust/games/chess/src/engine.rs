@@ -1,5 +1,5 @@
 //! Chess move generation, ported from the original game's engine
-//! (reference/games/xiangqi-chess-go.html, `createChess`).
+//! (the original standalone game, `createChess`).
 //!
 //! Squares are `rank * 8 + file` (a1 = 0, h8 = 63). A piece is its kind
 //! (`PAWN`..`KING`) with `BLACK` (8) added for Black. Positions are copied on

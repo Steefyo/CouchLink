@@ -4,7 +4,7 @@
 //! scores and how many tiles each player holds. Each phone holds its rack
 //! and, for every tile, the spots it fits (already rotated).
 //!
-//! Rules follow the original game in reference/games/triominos-dominoes.html:
+//! Rules follow the original standalone Triominos & Dominoes game:
 //! - 56 tiles (every a ≤ b ≤ c from 0 to 5, numbers rising clockwise).
 //!   9 tiles each with 2 players, 7 each with 3 or 4.
 //! - The player with the highest triple opens (no triples: the highest tile)

@@ -8,7 +8,7 @@
 //! `K` general, `A` advisor, `B` elephant, `N` horse, `R` chariot,
 //! `C` cannon, `P` soldier; upper case Red, lower case Black, `.` empty.
 //!
-//! Rules follow the original game in reference/games/xiangqi-chess-go.html:
+//! Rules follow the original standalone Xiangqi, Chess & Go game:
 //! palace, river, elephant eye, horse leg, cannon screens, soldiers turning
 //! sideways after the river, flying general, check, checkmate, and having no
 //! legal move (stalemate) loses. Repetition is not enforced (as in the

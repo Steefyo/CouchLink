@@ -4,7 +4,7 @@
 //! tiles each player holds and how many are left in the boneyard. Each phone
 //! holds its own tiles and shows which ends each of them fits.
 //!
-//! Rules (after reference/games/triominos-dominoes.html):
+//! Rules (after the original standalone Triominos & Dominoes game):
 //! - 28 tiles, 0-0 to 6-6. Seven each for two players, five each for three
 //!   or four; the rest is the face-down boneyard.
 //! - The opener plays any tile. Then each player in turn plays one tile that

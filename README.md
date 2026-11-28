@@ -83,7 +83,6 @@ rust/games/<id>       a game's rules, one crate per game, with cargo tests
 scripts/              wasm build
 tests/e2e/            headless browser harness and play-throughs
 vendor/               PeerJS and qrcode-generator (MIT)
-reference/            the original games and the TV + phone design sketches (not part of the site)
 ```
 
 ### Adding a game
