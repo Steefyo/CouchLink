@@ -45,6 +45,19 @@ Phones that drop out (screen lock, refresh) rejoin as the same player automatica
 
 One-time setup: in the repository go to **Settings → Pages → Build and deployment** and set **Source** to **GitHub Actions**. The site is then served at `https://<user>.github.io/CouchLink/`.
 
+### Phones on mobile data (TURN)
+
+Phones on the same Wi-Fi as the TV link directly. A phone on mobile data usually needs a TURN relay. The site reads its relay settings at deploy time from the repository's **Settings → Secrets and variables → Actions**:
+
+| Name | Kind | Value |
+| --- | --- | --- |
+| `TURN_CREDENTIALS_URL` | Secret | A URL that returns ICE servers as JSON, such as Metered.ca's TURN credentials URL with its API key |
+| `TURN_URLS` | Variable | Or a fixed server: comma-separated `turn:` / `turns:` URLs |
+| `TURN_USERNAME` | Variable | Username for those URLs |
+| `TURN_CREDENTIAL` | Secret | Password for those URLs |
+
+The values end up in the published page, because browsers need them to use the relay. Use credentials meant for browsers, such as Metered's API-key URL, which hands out short-lived ones. On a phone, the ⋯ menu shows whether it is linked directly or through the relay. Add `?relay=1` to a page's URL to force the relay, or run `RELAY=1 node tests/e2e/peer.mjs` after putting the same settings in `js/config.js` locally.
+
 ## Developing
 
 The rules of every game are written in Rust and compiled to WebAssembly; the pages, rendering and networking are plain HTML/CSS/JS. Only the TV runs the rules. Phones just draw the views the TV sends them.

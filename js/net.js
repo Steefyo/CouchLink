@@ -9,7 +9,66 @@
 //  - Local (?local=1): BroadcastChannel between tabs of one browser.
 //    Handy for development and automated tests; no network needed.
 
+import NET from './config.js';
+
 const PREFIX = 'couchlink-';
+
+// ------------------------------------------------------------------ ICE / TURN
+//
+// STUN finds a direct route (enough on one Wi-Fi). TURN relays traffic when
+// there is none, e.g. a phone on mobile data. TURN servers come from
+// js/config.js: fixed ones, and/or a credentials URL fetched once.
+// Add ?relay=1 to force relayed links, to check that TURN works.
+
+const STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+let iceCache = null;
+
+async function iceServers() {
+  if (!iceCache) {
+    iceCache = (async () => {
+      const list = [...STUN, ...(NET.iceServers || [])];
+      if (NET.turnCredentialsUrl) {
+        try {
+          const ctl = new AbortController();
+          const timer = setTimeout(() => ctl.abort(), 5000);
+          const res = await fetch(NET.turnCredentialsUrl, { signal: ctl.signal });
+          clearTimeout(timer);
+          const got = await res.json();
+          if (Array.isArray(got)) list.push(...got);
+          else if (Array.isArray(got?.iceServers)) list.push(...got.iceServers);
+        } catch (e) {
+          console.warn('[couchlink] TURN credentials unavailable; direct links only', e);
+        }
+      }
+      return list;
+    })();
+  }
+  return iceCache;
+}
+
+/** Whether any TURN relay is configured (for the UI). */
+export const relayConfigured = () => !!(NET.turnCredentialsUrl || (NET.iceServers || []).some((s) => String(s.urls).includes('turn')));
+
+async function peerOptions() {
+  const relayOnly = new URLSearchParams(location.search).has('relay');
+  return { debug: 1, config: { iceServers: await iceServers(), iceTransportPolicy: relayOnly ? 'relay' : 'all' } };
+}
+
+/** 'direct', 'relay' or null: how a data channel's traffic actually flows. */
+async function routeOf(dc) {
+  try {
+    const stats = await dc.peerConnection.getStats();
+    let pair = null;
+    stats.forEach((r) => { if (r.type === 'transport' && r.selectedCandidatePairId) pair = stats.get(r.selectedCandidatePairId); });
+    if (!pair) stats.forEach((r) => { if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') pair = r; });
+    const local = pair && stats.get(pair.localCandidateId);
+    const remote = pair && stats.get(pair.remoteCandidateId);
+    if (!local) return null;
+    return local.candidateType === 'relay' || remote?.candidateType === 'relay' ? 'relay' : 'direct';
+  } catch {
+    return null;
+  }
+}
 
 export function useLocalTransport() {
   return new URLSearchParams(location.search).has('local');
@@ -29,9 +88,10 @@ export function hostRoom(room, { onConnection, onError }) {
     : hostPeer(room, onConnection, onError);
 }
 
-function hostPeer(room, onConnection, onError) {
+async function hostPeer(room, onConnection, onError) {
+  const options = await peerOptions();
   return new Promise((resolve, reject) => {
-    const peer = new Peer(PREFIX + room, { debug: 1 });
+    const peer = new Peer(PREFIX + room, options);
     let opened = false;
     peer.on('open', () => {
       opened = true;
@@ -63,6 +123,7 @@ function wrapPeerConn(dc) {
     onMessage: (f) => msgFns.push(f),
     onClose: (f) => closeFns.push(f),
     close: () => dc.close(),
+    route: () => routeOf(dc),
   };
 }
 
@@ -106,9 +167,10 @@ export function joinRoom(room, { onMessage, onClose }) {
     : joinPeer(room, onMessage, onClose);
 }
 
-function joinPeer(room, onMessage, onClose) {
+async function joinPeer(room, onMessage, onClose) {
+  const options = await peerOptions();
   return new Promise((resolve, reject) => {
-    const peer = new Peer({ debug: 1 });
+    const peer = new Peer(options);
     let settled = false;
     const fail = (e) => {
       if (!settled) { settled = true; peer.destroy(); reject(e); }
@@ -124,6 +186,7 @@ function joinPeer(room, onMessage, onClose) {
         resolve({
           send: (m) => { try { if (dc.open) dc.send(m); } catch { /* dropped */ } },
           close: () => peer.destroy(),
+          route: () => routeOf(dc),
         });
       });
       dc.on('data', (d) => onMessage(d));

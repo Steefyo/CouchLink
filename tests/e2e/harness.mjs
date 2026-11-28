@@ -151,7 +151,10 @@ class Tab {
   }
 }
 
-export async function startSession({ players = 2, game = null, names } = {}) {
+export async function startSession({ players = 2, game = null, names, peer = false, relay = false } = {}) {
+  // peer: link through PeerJS / WebRTC (needs internet) instead of ?local=1.
+  // relay: also force TURN-relayed links (?relay=1).
+  const q = peer ? (relay ? 'relay=1' : '') : 'local=1';
   const server = await serve();
   const base = `http://127.0.0.1:${server.address().port}`;
   const profile = mkdtempSync(join(tmpdir(), 'couchlink-e2e-'));
@@ -178,7 +181,7 @@ export async function startSession({ players = 2, game = null, names } = {}) {
   };
 
   try {
-    const tv = await Tab.open(port, `${base}/host.html?local=1`, 'tv', { width: 1280, height: 720 });
+    const tv = await Tab.open(port, `${base}/host.html?${q}`, 'tv', { width: 1280, height: 720 });
     tabs.push(tv);
     const room = await tv.until(`document.querySelector('.code')?.textContent`, 10000);
     const phones = [];
@@ -186,7 +189,7 @@ export async function startSession({ players = 2, game = null, names } = {}) {
     // Opens one more phone tab; with join: false it stays on the join form.
     const openPhone = async ({ join = true, name } = {}) => {
       const i = tabs.length - 1;
-      const p = await Tab.open(port, `${base}/play.html?local=1&room=${room}`, `phone${i + 1}`, { width: 390, height: 844, mobile: true });
+      const p = await Tab.open(port, `${base}/play.html?${q}&room=${room}`, `phone${i + 1}`, { width: 390, height: 844, mobile: true });
       tabs.push(p);
       await p.until(`document.querySelector('form [name=name]')`);
       await p.eval(`window.couchlinkTheme.set(${JSON.stringify(currentTheme)})`);

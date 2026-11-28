@@ -1,6 +1,6 @@
 // The phone: links to a TV by room code and acts as that player's controller.
 
-import { joinRoom, normalizeRoomCode, useLocalTransport } from './net.js';
+import { joinRoom, normalizeRoomCode, useLocalTransport, relayConfigured } from './net.js';
 import { gameById } from './games/index.js';
 import { esc, onTap, PLAYER_COLORS, colorById, avatar } from './ui.js';
 
@@ -276,8 +276,16 @@ function openMenu() {
     <button class="btn" data-m="theme">${window.couchlinkTheme?.get() === 'night' ? 'Day mode' : 'Night mode'}</button>
     ${L.me.lead && L.screen === 'game' ? '<button class="btn" data-m="lobby">Back to lobby</button>' : ''}
     <button class="btn" data-m="leave">Leave room</button>
-    <button class="btn ghost" data-m="close">Close</button></div>`;
+    <button class="btn ghost" data-m="close">Close</button>
+    <p class="muted small center" data-route></p></div>`;
   document.body.append(sheet);
+  // How this phone reaches the TV: handy when checking mobile data.
+  link?.route?.().then((r) => {
+    const el = sheet.querySelector('[data-route]');
+    if (!el || !r) return;
+    el.textContent = r === 'relay' ? 'Linked to the TV through a relay (TURN).'
+      : `Linked to the TV directly.${relayConfigured() ? '' : ' No relay is set up, so mobile data may not work.'}`;
+  });
   onTap(sheet, '[data-m]', (b) => {
     const m = b.dataset.m;
     sheet.remove();

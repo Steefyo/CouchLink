@@ -43,6 +43,16 @@ jobs:
       - name: Build the wasm
         run: bash scripts/build.sh
 
+      # TURN relays for phones on mobile data: set these under
+      # Settings → Secrets and variables → Actions (see the README).
+      - name: Write the network config
+        env:
+          TURN_CREDENTIALS_URL: ${{ secrets.TURN_CREDENTIALS_URL }}
+          TURN_URLS: ${{ vars.TURN_URLS }}
+          TURN_USERNAME: ${{ vars.TURN_USERNAME }}
+          TURN_CREDENTIAL: ${{ secrets.TURN_CREDENTIAL }}
+        run: node scripts/write-config.mjs
+
       - name: Assemble the site
         run: |
           mkdir _site
