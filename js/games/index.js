@@ -13,13 +13,14 @@
 // (see rust/core/src/lib.rs); js/logic.js loads it for host.js.
 
 import battleship from './battleship.js';
+import xiangqi from './xiangqi.js';
 
-export const GAMES = [battleship];
+export const GAMES = [battleship, xiangqi];
 
 // Shown greyed out in the lobby until they are ported.
 export const COMING_SOON = [
   'Stratego', 'Picture Poker', 'Monopoly', 'Catan', 'Risk', 'Triominos',
-  'Dominoes', 'Rolit', 'Chess', 'Xiangqi', 'Go', 'Snakes & Ladders',
+  'Dominoes', 'Rolit', 'Chess', 'Go', 'Snakes & Ladders',
 ];
 
 export const gameById = (id) => GAMES.find((g) => g.id === id);
