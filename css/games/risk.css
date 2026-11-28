@@ -1,0 +1,229 @@
+/* Risk — TV map and phone controls. Colours: theme tokens from
+ * css/couchlink.css plus the map tokens below (both modes). */
+
+[data-theme=day] {
+  --rk-sea: #DCE7EE;
+  --rk-sea-2: #CFDDE7;
+  --rk-c0: #E9DCC0; --rk-c1: #D9E4BF; --rk-c2: #D6DDEC; --rk-c3: #EED7BC; --rk-c4: #D5E6D2; --rk-c5: #EDD6DE;
+  --rk-land-op: 1;
+  --rk-edge: rgba(60, 54, 40, .28);
+  --rk-edge-sea: rgba(40, 70, 95, .45);
+  --rk-label: #3E4A52;
+  --rk-cont: #5E6A72;
+  --rk-ring: #FFFFFF;
+  --rk-num: #FFFFFF;
+  --rk-num-stroke: rgba(0, 0, 0, .35);
+  --rk-hl: #C48C00;
+  --rk-hl-soft: rgba(196, 140, 0, .22);
+  --rk-die: #FFFFFF;
+  --rk-pip: #1B1B1F;
+  --rk-card: #FFFFFF;
+  --rk-good: #1B6B3C;
+  --rk-bad: #B3261E;
+}
+
+[data-theme=night] {
+  --rk-sea: #0F1D28;
+  --rk-sea-2: #132634;
+  --rk-c0: #3B3526; --rk-c1: #2F3A24; --rk-c2: #29324A; --rk-c3: #433123; --rk-c4: #26392C; --rk-c5: #402C36;
+  --rk-land-op: 1;
+  --rk-edge: rgba(240, 230, 200, .22);
+  --rk-edge-sea: rgba(170, 205, 230, .38);
+  --rk-label: #C7D2DA;
+  --rk-cont: #93A3AE;
+  --rk-ring: #0B141B;
+  --rk-num: #FFFFFF;
+  --rk-num-stroke: rgba(0, 0, 0, .55);
+  --rk-hl: #FFD54A;
+  --rk-hl-soft: rgba(255, 213, 74, .22);
+  --rk-die: #F4F2EE;
+  --rk-pip: #141414;
+  --rk-card: #2A2A30;
+  --rk-good: #7FD8A0;
+  --rk-bad: #FF8A80;
+}
+
+/* -------------------------------------------------------------------- TV */
+
+.rk-tv { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 1.2rem; padding: 1rem 1.4rem 1.2rem; background: var(--bg); }
+.rk-board { position: relative; min-height: 0; background: var(--rk-sea); border-radius: 18px; overflow: hidden; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 1px var(--line); }
+.rk-map { width: 100%; height: 100%; display: block; }
+
+.rk-land circle { stroke: none; }
+.rk-land { opacity: var(--rk-land-op); }
+.rk-land.c0 { fill: var(--rk-c0); } .rk-land.c1 { fill: var(--rk-c1); } .rk-land.c2 { fill: var(--rk-c2); }
+.rk-land.c3 { fill: var(--rk-c3); } .rk-land.c4 { fill: var(--rk-c4); } .rk-land.c5 { fill: var(--rk-c5); }
+.rk-cont { font: 700 13px var(--body); letter-spacing: .08em; fill: var(--rk-cont); }
+.rk-bonus { fill: var(--rk-hl); }
+.rk-edges line { stroke: var(--rk-edge); stroke-width: 1.4; }
+.rk-edges line.sea { stroke: var(--rk-edge-sea); stroke-dasharray: 5 4; stroke-width: 1.6; }
+
+.rk-t .halo { fill: none; stroke: none; }
+.rk-t .body { stroke: var(--rk-ring); stroke-width: 2.5; }
+.rk-t .n { font: 800 15px var(--body); fill: var(--rk-num); paint-order: stroke; stroke: var(--rk-num-stroke); stroke-width: 2.5px; }
+.rk-t .l { font: 600 10.5px var(--body); fill: var(--rk-label); paint-order: stroke; stroke: var(--rk-sea); stroke-width: 3px; stroke-opacity: .55; }
+.rk-t.src .halo { fill: var(--rk-hl-soft); stroke: var(--rk-hl); stroke-width: 3.5; }
+.rk-t.tgt .halo { fill: var(--rk-hl-soft); stroke: var(--rk-hl); stroke-width: 3; stroke-dasharray: 5 4; animation: rk-spin 6s linear infinite; transform-box: fill-box; transform-origin: center; }
+.rk-t.hot .body { animation: rk-pop .9s ease-out var(--d, 0ms) both; transform-box: fill-box; transform-origin: center; }
+.rk-t.won .halo { fill: var(--rk-hl-soft); stroke: var(--rk-hl); stroke-width: 4; animation: rk-ring 1.2s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes rk-pop { 0% { transform: scale(1); } 35% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@keyframes rk-spin { to { transform: rotate(360deg); } }
+@keyframes rk-ring { 0% { transform: scale(.8); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+
+.rk-arrowline { stroke: var(--rk-hl); stroke-width: 5; stroke-linecap: round; }
+.rk-arrowline.pending { stroke-dasharray: 10 7; animation: rk-march .6s linear infinite; }
+.rk-arrowhead { fill: var(--rk-hl); }
+@keyframes rk-march { to { stroke-dashoffset: -17; } }
+
+.rk-toast { position: absolute; left: 50%; top: 1rem; transform: translateX(-50%); background: var(--surface); color: var(--text); border-radius: 14px; padding: .7rem 1.3rem; font-size: 1.15rem; box-shadow: var(--shadow); border-left: 6px solid var(--pc); white-space: nowrap; animation: rk-toast 3.2s ease-out var(--d, 0ms) both; }
+.rk-toast.big { font-family: var(--display); font-size: 1.6rem; }
+@keyframes rk-toast { 0% { opacity: 0; transform: translate(-50%, -12px) scale(.9); } 10%, 85% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; } }
+
+/* The big dice battle over the bottom of the map. */
+.rk-clash { position: absolute; left: 50%; bottom: 1.2rem; transform: translateX(-50%); display: grid; grid-template-columns: auto auto auto; align-items: center; gap: .4rem 1.4rem;
+  background: var(--surface); border-radius: 20px; padding: 1rem 1.6rem; box-shadow: var(--shadow), 0 0 0 1px var(--line); animation: rk-clash .4s ease-out var(--d, 0ms) both; }
+.rk-clash.wait { animation: rk-in .3s ease-out both; }
+.rk-clash > em { font-style: normal; color: var(--muted); font-weight: 700; }
+.rk-clash-side { display: flex; flex-direction: column; align-items: center; gap: .45rem; position: relative; }
+.rk-clash-side small { font-weight: 600; border-bottom: 3px solid var(--pc); padding-bottom: 1px; white-space: nowrap; }
+.rk-clash .rk-die { --s: 3.6rem; }
+.rk-clash .rk-die { animation: rk-tumble .7s cubic-bezier(.2, .8, .3, 1.2) calc(var(--d, 0ms) + var(--i, 0) * 110ms) both; }
+.rk-clash .rk-die.lost { animation: rk-tumble .7s cubic-bezier(.2, .8, .3, 1.2) calc(var(--d, 0ms) + var(--i, 0) * 110ms) both, rk-lose .4s ease-in calc(var(--d, 0ms) + 1000ms) both; }
+.rk-clash.wait .rk-die { animation: rk-shake .5s ease-in-out infinite alternate; }
+.rk-loss { margin-left: .3rem; min-width: 1.6rem; font-family: var(--display); font-size: 1.6rem; color: var(--rk-bad); animation: rk-in .35s ease-out calc(var(--d, 0ms) + 1000ms) both; }
+.rk-clash-msg { grid-column: 1 / -1; text-align: center; font-size: 1.2rem; animation: rk-in .35s ease-out calc(var(--d, 0ms) + 1100ms) both; }
+.rk-clash-msg.won { font-family: var(--display); font-size: 1.5rem; color: var(--rk-hl); }
+.rk-clash.wait .rk-clash-msg { animation: none; }
+@keyframes rk-clash { from { opacity: 0; transform: translate(-50%, 20px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+.rk-side { display: flex; flex-direction: column; gap: .8rem; min-height: 0; overflow: hidden; }
+.rk-kicker { font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 700; }
+.rk-status, .rk-battle, .rk-players { background: var(--surface); border-radius: 16px; padding: .9rem 1rem; box-shadow: var(--shadow); }
+.rk-status { border-left: 6px solid var(--pc, var(--line)); }
+.rk-big { font-family: var(--display); font-size: 1.45rem; line-height: 1.2; margin: .15rem 0 .2rem; display: flex; align-items: center; gap: .5rem; }
+.rk-status.win .rk-big b { color: var(--pc); }
+.rk-phase { font-size: 1.05rem; }
+.rk-dot { width: .8rem; height: .8rem; border-radius: 50%; display: inline-block; flex: none; background: var(--pc); }
+.rk-big .rk-dot { width: 1rem; height: 1rem; }
+
+.rk-battle .rk-vs { display: flex; align-items: center; gap: .5rem; font-weight: 600; margin: .3rem 0 .5rem; font-size: 1rem; }
+.rk-battle .rk-vs span { border-bottom: 3px solid var(--pc); padding-bottom: 1px; }
+.rk-battle .rk-vs em { color: var(--muted); font-style: normal; }
+.rk-dice { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.rk-vs-sep { color: var(--muted); font-size: .85rem; margin: 0 .3rem; }
+.rk-result { font-weight: 600; margin-top: .6rem; font-size: 1.05rem; }
+.rk-result.won { font-family: var(--display); font-size: 1.25rem; color: var(--rk-hl); }
+.rk-elim { margin-top: .4rem; font-weight: 700; color: var(--rk-bad); }
+.rk-wait { margin-top: .6rem; }
+.rk-battle.fresh .rk-die { animation: rk-tumble .7s cubic-bezier(.2, .8, .3, 1.2) calc(var(--d) + var(--i, 0) * 110ms) both; }
+.rk-battle.fresh .rk-die.lost { animation: rk-tumble .7s cubic-bezier(.2, .8, .3, 1.2) calc(var(--d) + var(--i, 0) * 110ms) both, rk-lose .4s ease-in calc(var(--d) + 1000ms) both; }
+.rk-battle.fresh .rk-result, .rk-battle.fresh .rk-elim { animation: rk-in .35s ease-out calc(var(--d) + 1100ms) both; }
+.rk-die.lost { opacity: .35; filter: grayscale(.6); }
+@keyframes rk-tumble { 0% { transform: rotate(-200deg) scale(.2); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes rk-lose { from { opacity: 1; filter: none; } to { opacity: .35; filter: grayscale(.6); } }
+@keyframes rk-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Dice faces: player colour with white pips (attack), white with dark pips ringed in colour (defence). */
+.rk-die { --s: 2.4rem; width: var(--s); height: var(--s); border-radius: 22%; display: inline-grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); padding: calc(var(--s) * .15); gap: calc(var(--s) * .05); background: var(--rk-die); box-shadow: 0 0 0 2px var(--pc, var(--line)) inset, 0 2px 4px rgba(0, 0, 0, .15); flex: none; }
+.rk-die i { border-radius: 50%; }
+.rk-die i.on { background: var(--rk-pip); }
+.rk-die.att { background: var(--pc); box-shadow: 0 2px 4px rgba(0, 0, 0, .2); }
+.rk-die.att i.on { background: #fff; }
+.rk-die.wait { animation: rk-shake .5s ease-in-out infinite alternate; }
+@keyframes rk-shake { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
+
+.rk-players { display: flex; flex-direction: column; gap: .15rem; padding: .5rem .6rem; flex: none; }
+.rk-player { display: flex; align-items: center; gap: .6rem; padding: .45rem .5rem; border-radius: 10px; border-left: 4px solid transparent; }
+.rk-player.cur { background: var(--surface-2); border-left-color: var(--pc); }
+.rk-player.dead { opacity: .4; }
+.rk-player.dead b { text-decoration: line-through; }
+.rk-pmain { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.rk-pmain > span { font-size: .85rem; color: var(--muted); }
+.rk-chips { display: flex; gap: .25rem; flex-wrap: wrap; margin-top: .15rem; }
+.rk-chip { font-size: .7rem; font-weight: 700; padding: .05rem .4rem; border-radius: 6px; background: var(--rk-hl-soft); color: var(--text); }
+.rk-pcards { display: flex; align-items: center; gap: 2px; }
+.rk-pcards small { font-weight: 700; margin-left: .35rem; font-size: .9rem; }
+.rk-card-back { width: .62rem; height: .9rem; border-radius: 2px; background: var(--pc); box-shadow: 0 0 0 1.5px var(--surface); margin-left: -.3rem; }
+.rk-card-back:first-child { margin-left: 0; }
+.rk-foot { font-size: .85rem; padding: 0 .3rem; }
+.rk-log { font-size: .8rem; color: var(--muted); display: flex; flex-direction: column; justify-content: flex-end; gap: .15rem; padding: 0 .3rem; overflow: hidden; flex: 1; min-height: 0; }
+
+/* ----------------------------------------------------------------- phone */
+
+.rk-phone { display: flex; flex-direction: column; gap: .7rem; padding-bottom: 5.5rem; }
+.rk-phone h2 { font-size: 1.35rem; }
+.rk-phone > p, .rk-phone .muted { margin: 0; }
+.rk-phone .center { text-align: center; }
+
+.rk-list { display: flex; flex-direction: column; gap: .4rem; }
+.rk-row { display: flex; align-items: center; gap: .7rem; width: 100%; text-align: left; background: var(--surface-2); border: 2px solid transparent; border-radius: 12px; padding: .55rem .8rem; min-height: 52px; cursor: pointer; }
+.rk-row.on { border-color: var(--me); background: var(--pill-bg); }
+.rk-rname { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.rk-rname small { color: var(--muted); font-size: .8rem; }
+.rk-armies { font-family: var(--display); font-weight: 700; font-size: 1.2rem; min-width: 2.2rem; text-align: center; background: var(--surface); border-radius: 8px; padding: .15rem .4rem; }
+.rk-go { color: var(--muted); font-weight: 600; font-size: .9rem; }
+
+.rk-pfoot { position: fixed; left: 0; right: 0; bottom: 0; padding: .7rem 1rem; padding-bottom: max(.7rem, env(safe-area-inset-bottom)); background: var(--phone-bg); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: .3rem; z-index: 3; }
+.rk-pfoot:empty { display: none; }
+.rk-pfoot > * { max-width: 488px; width: 100%; margin: 0 auto; }
+.rk-pfoot .btn { min-height: 52px; font-size: 1.05rem; }
+.rk-putbar { display: flex; align-items: center; gap: .45rem; }
+.rk-putbar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-putbar .btn { min-width: 3.4rem; }
+
+.rk-alarm { background: var(--surface-2); border-left: 6px solid var(--pc, var(--rk-hl)); border-radius: 14px; padding: .9rem 1rem; }
+.rk-alarm p { margin: .2rem 0 0; }
+.rk-alarm.won { --pc: var(--rk-hl); }
+
+.rk-defend { display: flex; flex-direction: column; gap: .7rem; align-items: stretch; }
+.rk-roll { display: flex; align-items: center; justify-content: center; gap: .6rem; min-height: 96px; border-radius: 18px; border: none; background: var(--primary); color: var(--on-primary); font-size: 1.3rem; cursor: pointer; padding: 1rem; }
+.rk-roll b { font-family: var(--display); margin-left: .4rem; }
+.rk-roll.alt { background: var(--surface-2); color: var(--text); min-height: 72px; }
+.rk-roll:active { transform: scale(.98); }
+.rk-die.big { --s: 2.8rem; --pc: transparent; }
+.rk-roll .rk-die.big { box-shadow: 0 2px 6px rgba(0, 0, 0, .25); }
+.rk-waitdice { display: flex; justify-content: center; gap: .6rem; padding: 1rem 0; }
+.rk-waitdice .rk-die { background: var(--me); }
+.rk-waitdice .rk-die i.on { background: #fff; }
+
+.rk-match { display: flex; align-items: stretch; gap: .5rem; }
+.rk-match > div { flex: 1; background: var(--surface-2); border-radius: 14px; padding: .6rem .8rem; border-bottom: 5px solid var(--pc); display: flex; flex-direction: column; }
+.rk-match small { color: var(--muted); font-size: .8rem; }
+.rk-match b { font-family: var(--display); font-size: 2rem; line-height: 1.1; }
+.rk-match em { align-self: center; font-style: normal; font-size: 1.4rem; }
+.rk-dicepick { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.rk-dicepick button { background: var(--surface-2); border: 2px solid transparent; border-radius: 14px; padding: .5rem; min-height: 60px; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+.rk-dicepick button b { font-family: var(--display); font-size: 1.5rem; line-height: 1; }
+.rk-dicepick button small { color: var(--muted); }
+.rk-dicepick button.on { border-color: var(--me); background: var(--pill-bg); }
+.rk-dicepick button:disabled { opacity: .35; cursor: default; }
+.rk-row2 { display: flex; gap: .5rem; }
+.rk-row2 .btn { flex: 1; }
+.rk-wide { width: 100%; min-height: 52px; }
+
+.rk-stepper { display: flex; align-items: center; gap: .4rem; justify-content: center; }
+.rk-stepper b { font-family: var(--display); font-size: 2.4rem; min-width: 3.5rem; text-align: center; }
+.rk-stepper .btn { min-width: 3rem; padding: .6em .7em; }
+
+.rk-lastroll { display: flex; flex-direction: column; gap: .4rem; align-items: center; background: var(--surface-2); border-radius: 14px; padding: .7rem; font-weight: 600; text-align: center; }
+.rk-lastroll.good { color: var(--rk-good); }
+.rk-lastroll.bad { color: var(--rk-bad); }
+.rk-dice.small .rk-die { --s: 1.9rem; }
+
+.rk-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.rk-summary > div { background: var(--surface-2); border-radius: 12px; padding: .6rem; display: flex; flex-direction: column; align-items: center; }
+.rk-summary b { font-family: var(--display); font-size: 1.5rem; }
+.rk-summary small { color: var(--muted); font-size: .78rem; }
+
+.rk-hand { border-top: 1px solid var(--line); padding-top: .8rem; display: flex; flex-direction: column; gap: .6rem; }
+.rk-handhead { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
+.rk-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.6rem, 1fr)); gap: .5rem; }
+.rk-card { position: relative; background: var(--rk-card); border: 2px solid var(--line); border-radius: 12px; padding: .55rem .4rem; display: flex; flex-direction: column; align-items: center; gap: .1rem; min-height: 88px; cursor: pointer; box-shadow: var(--shadow); }
+.rk-card:disabled { cursor: default; opacity: 1; }
+.rk-card .ico { font-size: 1.5rem; line-height: 1.1; }
+.rk-card b { font-size: .85rem; }
+.rk-card small { font-size: .72rem; color: var(--muted); text-align: center; line-height: 1.15; }
+.rk-card em { position: absolute; top: .25rem; right: .35rem; font-style: normal; font-size: .7rem; font-weight: 700; color: var(--rk-good); }
+.rk-card.k3 { border-color: var(--rk-hl); }
+.rk-card.on { border-color: var(--me); background: var(--pill-bg); transform: translateY(-3px); }
+.rk-hand p { margin: 0; }
