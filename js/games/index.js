@@ -13,12 +13,13 @@
 // (see rust/core/src/lib.rs); js/logic.js loads it for host.js.
 
 import battleship from './battleship.js';
+import triominos from './triominos.js';
 
-export const GAMES = [battleship];
+export const GAMES = [battleship, triominos];
 
 // Shown greyed out in the lobby until they are ported.
 export const COMING_SOON = [
-  'Stratego', 'Picture Poker', 'Monopoly', 'Catan', 'Risk', 'Triominos',
+  'Stratego', 'Picture Poker', 'Monopoly', 'Catan', 'Risk',
   'Dominoes', 'Rolit', 'Chess', 'Xiangqi', 'Go', 'Snakes & Ladders',
 ];
 
