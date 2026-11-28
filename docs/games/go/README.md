@@ -32,6 +32,10 @@ The big board with coordinates, the last stone ringed and the ko point marked. B
 - Area (Chinese) scoring: your living stones plus the empty points only you surround. White gets 7.5 komi, so there are no draws. Either player may resign at any time.
 - In a rematch the colours swap.
 
+## Bots
+
+Add a bot in the lobby to play alone. You still pick the board and tap **Start**; the bot takes the other colour. It reads the board one move ahead: it captures when it can, rescues its groups in atari, avoids self-atari, never fills its own eyes, and otherwise plays near the last move on good lines, with a little randomness. It passes once only pointless moves inside settled territory are left, or when you pass and it is ahead, and it accepts the count at once (it accepts again if you change the dead stones). The rematch is yours to start. The bot also takes over the seat of a player who leaves.
+
 ## Code
 
 | Part | Where |

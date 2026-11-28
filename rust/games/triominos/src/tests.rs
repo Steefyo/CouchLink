@@ -484,3 +484,167 @@ fn json_bridge_round_trip() {
     let me: Value = serde_json::from_str(&json_private_view::<Triominos>(&st, "b").unwrap()).unwrap();
     assert!(me["rack"].is_array());
 }
+
+// ------------------------------------------------------------------ bots
+
+fn bot_table(n: usize) -> Vec<Player> {
+    let mut ps = players(n);
+    for p in &mut ps {
+        p.bot = true;
+    }
+    ps
+}
+
+/// Plays bots until nobody acts, checking every bot action changes
+/// something and every placement is the best one the rack offers.
+fn checked_playout(s: &mut State, max: usize) -> (usize, [usize; 3]) {
+    let pids = s.order.clone();
+    let mut steps = 0;
+    let mut kinds = [0; 3]; // places, draws, passes
+    loop {
+        let mut acted = false;
+        for pid in &pids {
+            let Some(a) = Triominos::bot(s, pid) else { continue };
+            if let Action::Place { tile, x, y, rot } = a {
+                let t = s.hands[pid][tile];
+                let got = fit(s, &t, x, y, rot).expect("the bot places legally").points;
+                let spots = open_spots(s);
+                let top = s.hands[pid].iter().flat_map(|t| moves_for(s, t, &spots)).map(|m| m.4.points).max();
+                assert_eq!(Some(got), top, "the bot plays its best placement");
+                kinds[0] += 1;
+            }
+            if matches!(a, Action::Draw) {
+                assert!(!can_move(s, pid), "draws only when nothing fits");
+                kinds[1] += 1;
+            }
+            if matches!(a, Action::Pass) {
+                assert!(!can_move(s, pid), "passes only when nothing fits");
+                kinds[2] += 1;
+            }
+            let before = serde_json::to_string(&*s).unwrap();
+            Triominos::action(s, pid, a);
+            assert_ne!(serde_json::to_string(&*s).unwrap(), before, "bot {pid} stalled");
+            assert_eq!(tiles_in_play(s), 56);
+            steps += 1;
+            acted = true;
+        }
+        if !acted || steps >= max {
+            return (steps, kinds);
+        }
+    }
+}
+
+#[test]
+fn bots_play_whole_games() {
+    let mut total = [0; 3];
+    for n in 2..=4 {
+        for seed in 0..4 {
+            let mut s = Triominos::setup(&bot_table(n), seed);
+            let mut other = s.clone();
+            let (steps, kinds) = checked_playout(&mut s, 20_000);
+            assert_eq!(s.phase, Phase::Over, "{n} players seed {seed}");
+            assert!(steps < 20_000);
+            assert!(!s.winners.is_empty());
+            assert!(s.scores.values().any(|&v| v >= TARGET));
+            for k in 0..3 {
+                total[k] += kinds[k];
+            }
+            let pids = other.order.clone();
+            couchlink_core::bot_playout::<Triominos>(&mut other, &pids, 20_000);
+            assert_eq!(other.phase, Phase::Over);
+        }
+    }
+    assert!(total.iter().all(|&k| k > 0), "bots placed, drew and passed: {total:?}");
+}
+
+#[test]
+fn bot_waits_for_its_turn() {
+    let mut s = fresh(3);
+    let cur = s.order[s.turn].clone();
+    for p in s.order.clone() {
+        let json = serde_json::to_string(&s).unwrap();
+        let step = couchlink_core::json_bot_step::<Triominos>(&json, &p).unwrap();
+        assert_eq!(step.is_some(), p == cur, "{p}");
+    }
+    assert!(Triominos::bot(&mut s, "zz").is_none());
+    // Between rounds the people tap Next; at game over they pick the rematch.
+    s.phase = Phase::Round;
+    assert!(s.order.clone().iter().all(|p| Triominos::bot(&mut s, p).is_none()));
+    s.phase = Phase::Over;
+    assert!(s.order.clone().iter().all(|p| Triominos::bot(&mut s, p).is_none()));
+    // A table of bots deals on by itself, once.
+    let mut s = Triominos::setup(&bot_table(2), 1);
+    s.phase = Phase::Round;
+    let first = s.order[0].clone();
+    assert!(matches!(Triominos::bot(&mut s, &first), Some(Action::Next)));
+    let second = s.order[1].clone();
+    assert!(Triominos::bot(&mut s, &second).is_none());
+}
+
+#[test]
+fn bot_picks_the_highest_scoring_move() {
+    // Opening: 0-0-0 scores 40 with its bonus, more than 5-5-5 (25) or 4-5-5 (14).
+    let mut s = table(&[("a", vec![[4, 5, 5], [5, 5, 5], [0, 0, 0]]), ("b", vec![[1, 2, 3]])]);
+    s.board.clear();
+    for seed in 0..5 {
+        s.rng = Rng::new(seed);
+        assert!(matches!(Triominos::bot(&mut s, "a"), Some(Action::Place { tile: 2, x: 0, y: 0, .. })));
+    }
+    // On a board: the tile that completes a hexagon beats a heavier one.
+    let mut s = table(&[("a", vec![]), ("b", vec![[1, 2, 3]])]);
+    let hex = [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]];
+    for &[x, y] in &hex[..5] {
+        put(&mut s, x, y);
+    }
+    let last = g_tile(2, 1);
+    let heavy: Tile = [5, 5, 5];
+    s.hands.insert("a".into(), vec![heavy, last]);
+    let spots = open_spots(&s);
+    let best = s.hands["a"].iter().flat_map(|t| moves_for(&s, t, &spots)).map(|m| m.4.points).max().unwrap();
+    assert!(best >= 50, "a hexagon is on offer");
+    for seed in 0..5 {
+        s.rng = Rng::new(seed);
+        let Some(Action::Place { tile, x, y, rot }) = Triominos::bot(&mut s, "a") else { panic!("places") };
+        assert_eq!(fit(&s, &s.hands["a"][tile], x, y, rot).unwrap().points, best);
+    }
+}
+
+#[test]
+fn bot_draws_when_nothing_fits_then_passes() {
+    let mut s = table(&[("a", vec![[5, 5, 5]]), ("b", vec![[1, 2, 3]])]);
+    s.board.push(Placed { x: 0, y: 0, v: [0, 0, 0], by: "b".into() });
+    assert!(matches!(Triominos::bot(&mut s, "a"), Some(Action::Draw)));
+    s.draws = MAX_DRAWS;
+    assert!(matches!(Triominos::bot(&mut s, "a"), Some(Action::Pass)));
+    s.draws = 0;
+    s.pool.clear();
+    assert!(matches!(Triominos::bot(&mut s, "a"), Some(Action::Pass)));
+}
+
+#[test]
+fn bot_only_looks_at_its_own_rack() {
+    for seed in 0..10 {
+        let s = Triominos::setup(&players(3), seed);
+        let me = s.order[s.turn].clone();
+        let mut t = s.clone();
+        // Shuffle everything this seat cannot see: the other racks and the pool.
+        let mut hidden: Vec<Tile> = t.pool.clone();
+        for p in &t.order {
+            if *p != me {
+                hidden.extend(t.hands[p].iter().copied());
+            }
+        }
+        hidden.reverse();
+        for p in t.order.clone() {
+            if p != me {
+                let n = t.hands[&p].len();
+                t.hands.insert(p.clone(), hidden.drain(..n).collect());
+            }
+        }
+        t.pool = hidden;
+        let (mut a, mut b) = (s.clone(), t);
+        let x = format!("{:?}", Triominos::bot(&mut a, &me));
+        let y = format!("{:?}", Triominos::bot(&mut b, &me));
+        assert_eq!(x, y, "seed {seed}");
+    }
+}

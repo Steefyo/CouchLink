@@ -185,6 +185,10 @@ pub struct State {
     pub round_end: Option<RoundEnd>,
     pub winners: Vec<String>,
     pub rng: Rng,
+    /// Seats the TV plays (from setup). Bots deal the next round themselves
+    /// only when nobody at the table is a person.
+    #[serde(default)]
+    pub bots: Vec<String>,
 }
 
 impl State {
@@ -458,6 +462,7 @@ impl Game for Triominos {
             round_end: None,
             winners: vec![],
             rng: Rng::new(seed),
+            bots: players.iter().filter(|p| p.bot).map(|p| p.pid.clone()).collect(),
         };
         deal(&mut s);
         s
@@ -535,6 +540,30 @@ impl Game for Triominos {
                 state.phase = Phase::Play;
             }
             _ => {}
+        }
+    }
+
+    const BOTS: bool = true;
+
+    /// On its turn: the highest-scoring placement from its own rack
+    /// ([`bot_place`]), else draw, else pass. Between rounds it deals the
+    /// next one only at a table of bots (people read the round's result
+    /// and tap Next); at game over the people pick the rematch.
+    fn bot(state: &mut State, pid: &str) -> Option<Action> {
+        if !state.hands.contains_key(pid) {
+            return None;
+        }
+        match state.phase {
+            Phase::Play if state.current() == pid => Some(match bot_place(state, pid) {
+                Some((tile, x, y, rot)) => Action::Place { tile, x, y, rot },
+                None if state.draws < MAX_DRAWS && !state.pool.is_empty() => Action::Draw,
+                None => Action::Pass,
+            }),
+            Phase::Round => {
+                let all_bots = state.order.iter().all(|p| state.bots.contains(p));
+                (all_bots && state.order[0] == pid).then_some(Action::Next)
+            }
+            _ => None,
         }
     }
 
@@ -705,6 +734,37 @@ pub struct Private {
     pub spectator: bool,
     #[serde(flatten)]
     pub mine: Option<Mine>,
+}
+
+// ------------------------------------------------------------------- bot
+
+/// The best placement for `pid` from its own rack and the open board:
+/// (rack index, x, y, rot) of the highest score, bonuses included, with
+/// ties broken at random. None when no tile fits.
+pub fn bot_place(state: &mut State, pid: &str) -> Option<(usize, i32, i32, u8)> {
+    let spots = open_spots(state);
+    let hand = state.hands.get(pid)?.clone();
+    let mut best: Option<(i32, (usize, i32, i32, u8))> = None;
+    let mut ties = 0;
+    for (i, t) in hand.iter().enumerate() {
+        for (_, x, y, rot, f) in moves_for(state, t, &spots) {
+            let mv = (i, x, y, rot);
+            match best {
+                Some((b, _)) if f.points < b => {}
+                Some((b, _)) if f.points == b => {
+                    ties += 1;
+                    if state.rng.below(ties + 1) == 0 {
+                        best = Some((b, mv));
+                    }
+                }
+                _ => {
+                    best = Some((f.points, mv));
+                    ties = 0;
+                }
+            }
+        }
+    }
+    best.map(|(_, mv)| mv)
 }
 
 export_game!(Triominos);

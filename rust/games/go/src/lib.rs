@@ -439,6 +439,10 @@ pub struct State {
     pub buzz: [u32; 2],
     pub round: u32,
     pub rng: Rng,
+    /// Seats the TV plays (from setup). A bot only starts the game on its
+    /// own when nobody at the table is a person.
+    #[serde(default)]
+    pub bots: Vec<String>,
 }
 
 impl State {
@@ -544,6 +548,7 @@ impl Game for Go {
             buzz: [0, 0],
             round: 1,
             rng: Rng::new(seed),
+            bots: players.iter().take(2).filter(|p| p.bot).map(|p| p.pid.clone()).collect(),
         };
         s.reset_board();
         s
@@ -645,6 +650,30 @@ impl Game for Go {
         }
     }
 
+    const BOTS: bool = true;
+
+    /// Starts a bots-only table on 9×9 (people choose the size and start
+    /// themselves), plays [`bot_move`] on its turn, accepts the count, and
+    /// leaves the rematch to the people.
+    fn bot(state: &mut State, pid: &str) -> Option<Action> {
+        let me = state.color_of(pid)?;
+        if state.order.len() < 2 {
+            return None;
+        }
+        match state.phase {
+            Phase::Setup => {
+                let all_bots = state.order.iter().all(|p| state.bots.contains(p));
+                (all_bots && state.order[0] == pid).then_some(Action::Start)
+            }
+            Phase::Play if state.to_move == me => Some(match bot_move(state, me) {
+                Some(p) => Action::Play { p },
+                None => Action::Pass,
+            }),
+            Phase::Scoring if !state.accepted[me as usize - 1] => Some(Action::Accept),
+            _ => None,
+        }
+    }
+
     fn public_view(state: &State) -> Public {
         let counting = matches!(state.phase, Phase::Scoring | Phase::Over) && state.result.as_ref().is_none_or(|r| r.score.is_some());
         Public {
@@ -741,6 +770,158 @@ pub struct Private {
     pub spectator: bool,
     #[serde(flatten)]
     pub mine: Option<Mine>,
+}
+
+// ------------------------------------------------------------------- bot
+
+/// Empty regions: who owns each point (as in [`ownership`]) and how big the
+/// region holding it is.
+fn regions(board: &[u8], n: usize) -> (Vec<u8>, Vec<usize>) {
+    let mut owner = board.to_vec();
+    let mut size = vec![0; board.len()];
+    let mut seen = vec![false; board.len()];
+    for start in 0..board.len() {
+        if board[start] != EMPTY || seen[start] {
+            continue;
+        }
+        let mut region = vec![start];
+        seen[start] = true;
+        let mut borders = 0u8;
+        let mut i = 0;
+        while i < region.len() {
+            let (ns, k) = nbrs(region[i], n);
+            for &x in &ns[..k] {
+                if board[x] == EMPTY {
+                    if !seen[x] {
+                        seen[x] = true;
+                        region.push(x);
+                    }
+                } else {
+                    borders |= board[x];
+                }
+            }
+            i += 1;
+        }
+        let who = if borders == BLACK || borders == WHITE { borders } else { EMPTY };
+        for &q in &region {
+            owner[q] = who;
+            size[q] = region.len();
+        }
+    }
+    (owner, size)
+}
+
+/// Area count with komi, from `color`'s side, without lifting dead stones.
+fn rough_lead(board: &[u8], n: usize, color: u8) -> f64 {
+    let (owner, _) = regions(board, n);
+    let black = owner.iter().filter(|&&o| o == BLACK).count() as f64;
+    let white = owner.iter().filter(|&&o| o == WHITE).count() as f64 + KOMI_X2 as f64 / 2.0;
+    if color == BLACK { black - white } else { white - black }
+}
+
+/// An opponent's empty region at least this big is worth invading.
+const INVADE: usize = 20;
+/// Moves scoring below this are pointless: the bot passes instead.
+const POINTLESS: i32 = -100;
+
+/// The bot's move for `me`, or None to pass. One-ply heuristics: never fill
+/// its own eyes, capture, rescue groups in atari, avoid self-atari, play
+/// near the last move on good lines, a little randomness; pointless moves
+/// inside settled territory are skipped so games end.
+pub fn bot_move(state: &mut State, me: u8) -> Option<usize> {
+    let n = state.size;
+    let opp = 3 - me;
+    // Ahead after the opponent passed: pass too and count.
+    let opp_passed = state.passes == 1 && state.last.as_ref().is_some_and(|l| l.kind == Kind::Pass && l.color == opp);
+    if opp_passed && rough_lead(&state.board, n, me) > 0.0 {
+        return None;
+    }
+    // A safety net against endless games.
+    if state.moves as usize > n * n * 3 {
+        return None;
+    }
+    let (owner, rsize) = regions(&state.board, n);
+    let last = state.last.as_ref().and_then(|l| l.p);
+    let stones = state.board.iter().filter(|&&c| c != EMPTY).count();
+    let mut pos = state.pos();
+    let mut best: Option<(i32, usize)> = None;
+    for p in 0..n * n {
+        if !pos.is_legal(p) || pos.is_eye(p, me) {
+            continue;
+        }
+        let (ns, k) = nbrs(p, n);
+        // My groups next to p that are in atari now.
+        let mut rescue = 0usize;
+        let mut counted: Vec<usize> = Vec::new();
+        for &x in &ns[..k] {
+            if pos.board[x] == me && !counted.contains(&x) && pos.liberties(x, 2) == 1 {
+                let g = group(&pos.board, n, x);
+                rescue += g.len();
+                counted.extend(g);
+            }
+        }
+        let mut after = pos.clone();
+        let Some(cap) = after.play(p) else { continue };
+        let libs = after.liberties(p, 4);
+        let mut score: i32 = 120 * cap.len().min(10) as i32;
+        if rescue > 0 {
+            if libs >= 3 {
+                score += 100 + 30 * rescue.min(10) as i32;
+            } else if libs == 2 {
+                score += 40 + 10 * rescue.min(10) as i32;
+            }
+        }
+        if libs == 1 && cap.is_empty() {
+            score -= 300; // self-atari
+        } else if libs == 2 && cap.is_empty() {
+            score -= 8;
+        }
+        // Ataris on the opponent, when not itself short of liberties.
+        if libs >= 2 {
+            for &x in &ns[..k] {
+                if after.board[x] == opp && after.liberties(x, 2) == 1 {
+                    score += 25;
+                }
+            }
+        }
+        // Settled territory: nothing to gain there.
+        let urgent = !cap.is_empty() || rescue > 0;
+        if !urgent {
+            if owner[p] == me {
+                score -= 1000;
+            } else if owner[p] == opp {
+                score -= if rsize[p] >= INVADE { 30 } else { 1000 };
+            }
+            // Filling a point whose neighbours are all mine is slack.
+            if ns[..k].iter().all(|&x| pos.board[x] == me) {
+                score -= 40;
+            }
+        }
+        // Near the last move.
+        let (x, y) = ((p % n) as i32, (p / n) as i32);
+        if let Some(l) = last {
+            let d = (x - (l % n) as i32).abs().max((y - (l / n) as i32).abs());
+            if d <= 2 {
+                score += 14 - 4 * d;
+            }
+        }
+        // Lines: the edge is poor, the third and fourth lines are good early.
+        let line = x.min(y).min(n as i32 - 1 - x).min(n as i32 - 1 - y);
+        let early = stones < n * n / 4;
+        score += match (line, early) {
+            (0, _) => -15,
+            (1, true) => -6,
+            (2 | 3, true) => 8,
+            (_, true) => 4,
+            (2 | 3, false) => 2,
+            _ => 0,
+        };
+        score += state.rng.below(12) as i32;
+        if best.is_none_or(|(b, _)| score > b) {
+            best = Some((score, p));
+        }
+    }
+    best.filter(|&(s, _)| s > POINTLESS).map(|(_, p)| p)
 }
 
 export_game!(Go);
@@ -1209,5 +1390,148 @@ mod tests {
         assert_eq!(me["legal"].as_array().unwrap().len(), 168);
         let back: State = serde_json::from_str(&st).unwrap();
         assert_eq!(serde_json::to_string(&back).unwrap(), st);
+    }
+
+    // ---------------------------------------------------------------- bots
+
+    fn bot_table() -> Vec<Player> {
+        let mut ps = players(2);
+        for p in &mut ps {
+            p.bot = true;
+        }
+        ps
+    }
+
+    /// Plays bots until nobody acts, checking every bot action changes something.
+    fn checked_playout(s: &mut State, max: usize) -> usize {
+        let pids = s.order.clone();
+        let mut steps = 0;
+        loop {
+            let mut acted = false;
+            for pid in &pids {
+                if let Some(a) = Go::bot(s, pid) {
+                    let before = serde_json::to_string(&*s).unwrap();
+                    Go::action(s, pid, a);
+                    assert_ne!(serde_json::to_string(&*s).unwrap(), before, "bot {pid} stalled");
+                    steps += 1;
+                    acted = true;
+                }
+            }
+            if !acted || steps >= max {
+                return steps;
+            }
+        }
+    }
+
+    #[test]
+    fn bots_play_whole_games() {
+        for size in [9, 13] {
+            for seed in 0..4 {
+                let mut s = Go::setup(&bot_table(), seed);
+                if size != 9 {
+                    act(&mut s, "a", json!({"type": "size", "size": size}));
+                }
+                let mut other = s.clone();
+                let steps = checked_playout(&mut s, 5000);
+                assert_eq!(s.phase, Phase::Over, "size {size} seed {seed}");
+                assert_eq!(s.result.as_ref().unwrap().by, "points");
+                assert!(s.moves as usize <= size * size * 2, "size {size} seed {seed}: {} moves", s.moves);
+                assert!(steps < 5000);
+                let pids = other.order.clone();
+                couchlink_core::bot_playout::<Go>(&mut other, &pids, 5000);
+                assert_eq!(other.phase, Phase::Over);
+            }
+        }
+    }
+
+    #[test]
+    fn a_bot_game_on_19x19_ends() {
+        let mut s = Go::setup(&bot_table(), 3);
+        act(&mut s, "b", json!({"type": "size", "size": 19}));
+        checked_playout(&mut s, 5000);
+        assert_eq!(s.phase, Phase::Over);
+    }
+
+    #[test]
+    fn bot_waits_for_its_turn() {
+        // With a person at the table, the person picks the size and starts.
+        let mut s = Go::setup(&players(2), 1);
+        assert!(Go::bot(&mut s, "a").is_none());
+        assert!(Go::bot(&mut s, "b").is_none());
+        act(&mut s, "a", json!({"type": "start"}));
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(couchlink_core::json_bot_step::<Go>(&json, "b").unwrap().is_none(), "White waits");
+        assert!(Go::bot(&mut s, "zz").is_none(), "spectators never act");
+        assert!(matches!(Go::bot(&mut s, "a"), Some(Action::Play { .. })));
+        // Counting: the bot accepts, once.
+        act(&mut s, "a", json!({"type": "pass"}));
+        act(&mut s, "b", json!({"type": "pass"}));
+        assert!(matches!(Go::bot(&mut s, "b"), Some(Action::Accept)));
+        act(&mut s, "b", json!({"type": "accept"}));
+        assert!(Go::bot(&mut s, "b").is_none());
+        act(&mut s, "a", json!({"type": "accept"}));
+        assert_eq!(s.phase, Phase::Over);
+        assert!(Go::bot(&mut s, "a").is_none() && Go::bot(&mut s, "b").is_none(), "people pick the rematch");
+    }
+
+    #[test]
+    fn bot_captures_a_stone_in_atari() {
+        for seed in 0..10 {
+            let mut s = board_from(
+                &[".........", ".........", ".........", "....X....", "...XO....", "....X....", ".........", ".........", "........."],
+                BLACK,
+            );
+            s.rng = Rng::new(seed);
+            let want = pt(&s, 5, 4);
+            assert_eq!(bot_move(&mut s, BLACK), Some(want));
+        }
+    }
+
+    #[test]
+    fn bot_saves_its_group_in_atari() {
+        for seed in 0..10 {
+            let mut s = board_from(
+                &[".........", ".........", ".........", "....O....", "...OXO...", ".........", ".........", ".........", "........."],
+                BLACK,
+            );
+            s.rng = Rng::new(seed);
+            let want = pt(&s, 4, 5);
+            assert_eq!(bot_move(&mut s, BLACK), Some(want), "seed {seed}");
+        }
+    }
+
+    #[test]
+    fn bot_avoids_self_atari_and_eyes_and_passes_when_done() {
+        // Black owns the whole board with two eyes: nothing left to do.
+        let mut rows = vec!["XXXXXXXXX".to_string(); 9];
+        rows[1] = "X.XXXXXXX".into();
+        rows[7] = "XXXXXXX.X".into();
+        let r: Vec<&str> = rows.iter().map(|x| x.as_str()).collect();
+        let mut s = board_from(&r, BLACK);
+        assert_eq!(bot_move(&mut s, BLACK), None, "never fills its own eyes");
+        s.to_move = WHITE;
+        assert_eq!(bot_move(&mut s, WHITE), None, "no legal move for White");
+        // E5 would be a stone in atari, with nothing captured.
+        let mut s = board_from(
+            &[".........", ".........", ".........", "....O....", "...O.O...", ".........", ".........", ".........", "........."],
+            BLACK,
+        );
+        for seed in 0..10 {
+            s.rng = Rng::new(seed);
+            let p = bot_move(&mut s, BLACK).unwrap();
+            assert_ne!(p, pt(&s, 4, 4), "E5 would be self-atari");
+        }
+    }
+
+    #[test]
+    fn bot_passes_back_when_ahead() {
+        let mut s = board_from(
+            &["...X.O...", "...X.O...", "...X.O...", "...X.O...", "...X.O...", "...X.O...", "...X.O...", "...X.O...", "...X.O..."],
+            BLACK,
+        );
+        // White is ahead (3 columns + 7.5 komi against 4) after Black passes.
+        act(&mut s, "a", json!({"type": "pass"}));
+        assert_eq!(s.to_move, WHITE);
+        assert_eq!(bot_move(&mut s, WHITE), None);
     }
 }

@@ -305,6 +305,18 @@ impl Game for Rolit {
         }
     }
 
+    const BOTS: bool = true;
+
+    /// On its turn, places the ball [`bot_square`] picks; otherwise (and
+    /// once the tray is full) it waits, so people pick the rematch.
+    fn bot(state: &mut State, pid: &str) -> Option<Action> {
+        let seat = state.seat(pid)?;
+        if state.phase != Phase::Play || seat != state.turn {
+            return None;
+        }
+        bot_square(state).map(|at| Action::Place { at: at as i64 })
+    }
+
     fn public_view(state: &State) -> Public {
         let n = counts(&state.board);
         let seats = state
@@ -393,6 +405,66 @@ pub struct Private {
     pub spectator: bool,
     #[serde(flatten)]
     pub mine: Option<Mine>,
+}
+
+// ------------------------------------------------------------------- bot
+
+const CORNERS: [usize; 4] = [0, 7, 56, 63];
+
+fn is_corner(i: usize) -> bool {
+    CORNERS.contains(&i)
+}
+
+/// For a square diagonally next to a corner, that corner.
+fn x_square_corner(i: usize) -> Option<usize> {
+    match i {
+        9 => Some(0),
+        14 => Some(7),
+        49 => Some(56),
+        54 => Some(63),
+        _ => None,
+    }
+}
+
+/// The square the player to move should take: the most balls rolled, a big
+/// bonus for a corner, a penalty for handing any opponent a corner on their
+/// next turn or for sitting diagonally next to an empty corner, and a coin
+/// toss between equal moves.
+pub fn bot_square(state: &mut State) -> Option<u8> {
+    let color = state.turn_color();
+    let others: Vec<i8> = state.colors.iter().map(|&c| c as i8).filter(|&c| c != color).collect();
+    let (moves, _) = legal_moves(&state.board, color);
+    let mut best: Option<(i32, u8)> = None;
+    for m in &moves {
+        let at = m.at as usize;
+        let mut score = 10 * m.flips.len() as i32;
+        let edge = at % 8 == 0 || at % 8 == 7 || at < 8 || at >= 56;
+        if is_corner(at) {
+            score += 60;
+        } else if edge {
+            score += 4;
+        }
+        if x_square_corner(at).is_some_and(|c| state.board[c] == EMPTY) {
+            score -= 15;
+        }
+        let mut board = state.board.clone();
+        board[at] = color;
+        for &j in &m.flips {
+            board[j as usize] = color;
+        }
+        let gives_corner = others.iter().any(|&c| {
+            let (theirs, capture) = legal_moves(&board, c);
+            capture && theirs.iter().any(|t| is_corner(t.at as usize))
+        });
+        if gives_corner {
+            score -= 45;
+        }
+        let score = score * 4 + state.rng.below(4) as i32;
+        if best.is_none_or(|(b, _)| score > b) {
+            best = Some((score, m.at));
+        }
+    }
+    best.map(|(_, at)| at)
 }
 
 export_game!(Rolit);
@@ -772,5 +844,109 @@ mod tests {
         assert_eq!(me["color"], 2);
         let back: State = serde_json::from_str(&st).unwrap();
         assert_eq!(serde_json::to_string(&back).unwrap(), st);
+    }
+
+    // ---------------------------------------------------------------- bots
+
+    /// Plays bots until nobody acts, checking every bot action changes something.
+    fn checked_playout(s: &mut State, max: usize) -> usize {
+        let pids = s.order.clone();
+        let mut steps = 0;
+        loop {
+            let mut acted = false;
+            for pid in &pids {
+                if let Some(a) = Rolit::bot(s, pid) {
+                    let before = serde_json::to_string(&*s).unwrap();
+                    Rolit::action(s, pid, a);
+                    assert_ne!(serde_json::to_string(&*s).unwrap(), before, "bot {pid} stalled");
+                    steps += 1;
+                    acted = true;
+                }
+            }
+            if !acted || steps >= max {
+                return steps;
+            }
+        }
+    }
+
+    #[test]
+    fn bots_play_whole_games() {
+        for n in 2..=4 {
+            for seed in 0..6 {
+                let mut s = Rolit::setup(&players(n), seed);
+                let mut other = s.clone();
+                let steps = checked_playout(&mut s, 200);
+                assert_eq!(s.phase, Phase::Over, "{n} players seed {seed}");
+                assert_eq!(steps, 60, "one ball per empty square");
+                assert!(!s.winners.is_empty());
+                let pids = other.order.clone();
+                couchlink_core::bot_playout::<Rolit>(&mut other, &pids, 200);
+                assert_eq!(other.phase, Phase::Over);
+            }
+        }
+    }
+
+    #[test]
+    fn bot_waits_for_its_turn() {
+        let mut s = fresh(3);
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(couchlink_core::json_bot_step::<Rolit>(&json, "b").unwrap().is_none());
+        assert!(Rolit::bot(&mut s, "c").is_none());
+        assert!(Rolit::bot(&mut s, "zz").is_none());
+        assert!(matches!(Rolit::bot(&mut s, "a"), Some(Action::Place { .. })));
+        // A full tray: the people pick the rematch.
+        let pids = s.order.clone();
+        couchlink_core::bot_playout::<Rolit>(&mut s, &pids, 200);
+        assert_eq!(s.phase, Phase::Over);
+        assert!(pids.iter().all(|p| Rolit::bot(&mut s, p).is_none()));
+    }
+
+    /// A two-player tray with only the given balls; Red ("a") to move.
+    fn tray(red: &[&str], green: &[&str]) -> State {
+        let mut s = fresh(2);
+        s.board = vec![EMPTY; CELLS];
+        for c in red {
+            s.board[sq(c) as usize] = s.colors[0] as i8;
+        }
+        for c in green {
+            s.board[sq(c) as usize] = s.colors[1] as i8;
+        }
+        s
+    }
+
+    #[test]
+    fn bot_takes_a_corner() {
+        // a1 rolls one ball (b2); c5 would roll three (d5 e5 f5).
+        let mut s = tray(&["c3", "g5"], &["b2", "d5", "e5", "f5"]);
+        let (moves, _) = legal_moves(&s.board, s.colors[0] as i8);
+        assert!(moves.iter().any(|m| m.at as i64 == sq("c5") && m.flips.len() == 3));
+        for seed in 0..10 {
+            s.rng = Rng::new(seed);
+            assert_eq!(bot_square(&mut s), Some(sq("a1") as u8), "seed {seed}");
+        }
+    }
+
+    #[test]
+    fn bot_rolls_the_most_balls() {
+        // c4 rolls d4; c5 rolls d5 e5 f5.
+        let mut s = tray(&["e4", "g5"], &["d4", "d5", "e5", "f5"]);
+        for seed in 0..10 {
+            s.rng = Rng::new(seed);
+            assert_eq!(bot_square(&mut s), Some(sq("c5") as u8), "seed {seed}");
+        }
+    }
+
+    #[test]
+    fn bot_does_not_hand_out_corners() {
+        // c3 rolls d3, but then b2 c3 are red next to green d4 and Green
+        // takes a1. g6 rolls f6 just as well and gives nothing away.
+        let mut s = tray(&["b2", "e3", "e6"], &["d3", "d4", "f6"]);
+        let (moves, _) = legal_moves(&s.board, s.colors[0] as i8);
+        assert!(moves.iter().any(|m| m.at as i64 == sq("c3")));
+        assert!(moves.iter().any(|m| m.at as i64 == sq("g6")));
+        for seed in 0..10 {
+            s.rng = Rng::new(seed);
+            assert_ne!(bot_square(&mut s).map(|x| x as i64), Some(sq("c3")), "seed {seed}");
+        }
     }
 }
