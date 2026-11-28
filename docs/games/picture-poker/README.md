@@ -31,6 +31,10 @@ The dealer's five cards across the top of the felt and a seat for every player b
 - Beat the dealer and you win bet × multiplier plus your bet back: One Pair ×2, Two Pair ×3, Three of a Kind ×4, Full House ×6, Four of a Kind ×8, Five of a Kind ×16. A tie returns your bet; a loss keeps it. Everyone starts with 10 coins, and a purse holds at most 99.
 - With friends: each player plays the dealer on their own, all from one shuffled shoe (one deck per three hands at the table, so a solo game uses exactly the original deck). A hand starts once every player with coins has tapped Deal; a player who is out of coins sits out until they start a new game.
 
+## Bots
+
+Add bots in the lobby to fill seats, and a bot takes over the seat of anyone who leaves or whose phone is gone for a while, so the table never waits on an empty chair: the bot deals in, starts a new game when it is broke, and plays its hand in one go. It keeps any pair or better and swaps the rest; with junk it keeps a lone Star or Crown, like the dealer. It raises on strong hands: to 5 with a Full House or better, 4 with Three of a Kind, 3 with Two Pair and 2 with a pair of Crowns or Stars. A seat that a bot takes over mid-hand keeps any raise already made.
+
 ## Code
 
 | Part | Where |
@@ -38,5 +42,6 @@ The dealer's five cards across the top of the felt and a seat for every player b
 | Rules (Rust → wasm) | [rust/games/picture-poker](../../../rust/games/picture-poker/src/lib.rs) |
 | TV and phone renderers | [js/games/picture-poker.js](../../../js/games/picture-poker.js) |
 | Play-through | [tests/e2e/picture-poker.mjs](../../../tests/e2e/picture-poker.mjs) |
+| Play-through with bots | [tests/e2e/bots-picture-poker.mjs](../../../tests/e2e/bots-picture-poker.mjs) |
 
 Refresh the screenshots with `node tests/e2e/picture-poker.mjs --screenshots`.

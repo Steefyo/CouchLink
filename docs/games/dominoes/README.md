@@ -32,6 +32,10 @@ The line of play on the felt, laid out as a snake when it gets long, with crossw
 - **Blocked:** when the boneyard is empty and nobody can play, the lightest hand scores the difference to each other hand. A tie for the lightest hand scores nothing.
 - Scores carry over from hand to hand, and the next player in turn opens the next hand.
 
+## Bots
+
+Add bots in the lobby to fill seats, and a bot takes over the seat of anyone who leaves or whose phone is gone for a while. A bot plays its heaviest playable tile, puts a double down first when two tiles weigh the same, and of two ways to lay a tile picks the one that leaves ends it can still match. It draws and passes only when it has to. It sees only its own tiles, the line and the size of the boneyard. When a hand ends the people at the table tap Next hand, so nobody misses the revealed hands; only a table of bots deals on by itself.
+
 ## Code
 
 | Part | Where |
@@ -39,5 +43,6 @@ The line of play on the felt, laid out as a snake when it gets long, with crossw
 | Rules (Rust → wasm) | [rust/games/dominoes](../../../rust/games/dominoes/src/lib.rs) |
 | TV and phone renderers | [js/games/dominoes.js](../../../js/games/dominoes.js) |
 | Play-through | [tests/e2e/dominoes.mjs](../../../tests/e2e/dominoes.mjs) |
+| Play-through with bots | [tests/e2e/bots-dominoes.mjs](../../../tests/e2e/bots-dominoes.mjs) |
 
 Refresh the screenshots with `node tests/e2e/dominoes.mjs --screenshots`.

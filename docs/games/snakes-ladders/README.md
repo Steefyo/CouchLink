@@ -32,6 +32,10 @@ The board with every snake, ladder and token, and a start lane underneath. The s
 - Scramble tokens (0–3 each, default 1): before your roll, spend one to regenerate every snake and ladder, then roll. With auto-scramble on, the board also reshuffles after every 2, 3 or 5 full rounds.
 - First to land exactly on 100 wins.
 
+## Bots
+
+Add bots in the lobby to fill seats, and a bot takes over the seat of anyone who leaves or whose phone is gone for a while. A bot rolls on its turn and spends a scramble token only when the leader is 30 or more squares ahead. If it holds the host seat it starts the game with the options as they are. After the game the people pick Rematch or the options.
+
 ## Code
 
 | Part | Where |
@@ -39,5 +43,6 @@ The board with every snake, ladder and token, and a start lane underneath. The s
 | Rules (Rust → wasm) | [rust/games/snakes-ladders](../../../rust/games/snakes-ladders/src/lib.rs) |
 | TV and phone renderers | [js/games/snakes-ladders.js](../../../js/games/snakes-ladders.js) |
 | Play-through | [tests/e2e/snakes-ladders.mjs](../../../tests/e2e/snakes-ladders.mjs) |
+| Play-through with bots | [tests/e2e/bots-snakes-ladders.mjs](../../../tests/e2e/bots-snakes-ladders.mjs) |
 
 Refresh the screenshots with `node tests/e2e/snakes-ladders.mjs --screenshots`.
