@@ -286,6 +286,9 @@ pub struct State {
     pub events: Vec<Event>,
     pub log: Vec<String>,
     pub last_card: Option<(Deck, String)>,
+    /// Who last proposed a trade, and in which turn (bots offer once a turn).
+    #[serde(default)]
+    pub last_offer: Option<(usize, u32)>,
     pub rng: Rng,
 }
 
@@ -338,6 +341,7 @@ fn new_state(players: Vec<(String, String)>, rng: Rng, round: u32) -> State {
         events: vec![],
         log: vec![],
         last_card: None,
+        last_offer: None,
         rng,
     };
     let first = s.players[0].name.clone();
@@ -1231,6 +1235,7 @@ fn act(s: &mut State, p: usize, a: Action) {
             let (a, b) = (s.nm(p), s.nm(t));
             s.say(format!("{a} is negotiating with {b}…"));
             let after = s.phase == Phase::After;
+            s.last_offer = Some((p, s.turn));
             s.phase = Phase::Offer { trade, after };
         }
         Action::Accept | Action::Reject => {
@@ -1274,6 +1279,12 @@ impl Game for Monopoly {
     type Action = Action;
     type Public = Public;
     type Private = Private;
+
+    const BOTS: bool = true;
+
+    fn bot(state: &mut State, pid: &str) -> Option<Action> {
+        bot::step(state, pid)
+    }
 
     fn setup(players: &[Player], seed: u64) -> State {
         let seats = players
@@ -1603,6 +1614,8 @@ pub struct Private {
 }
 
 export_game!(Monopoly);
+
+mod bot;
 
 #[cfg(test)]
 mod tests;
