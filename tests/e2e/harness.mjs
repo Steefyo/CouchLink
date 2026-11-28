@@ -8,6 +8,7 @@
 //   await s.tv.shot('out/tv.png');
 //   console.log(await s.phones[1].eval('document.body.innerText'));
 //   await s.theme('night');   // or 'day': switches every tab
+//   const late = await s.openPhone({ join: false });   // a phone still on the join form
 //   await s.close();
 //
 // Also a CLI that starts a game and screenshots every screen:
@@ -173,26 +174,34 @@ export async function startSession({ players = 2, game = null, names } = {}) {
     tabs.push(tv);
     const room = await tv.until(`document.querySelector('.code')?.textContent`, 10000);
     const phones = [];
-    for (let i = 0; i < players; i++) {
-      const name = names?.[i] || ['Ann', 'Ben', 'Cas', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal'][i];
+    const NAMES = ['Ann', 'Ben', 'Cas', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal'];
+    // Opens one more phone tab; with join: false it stays on the join form.
+    const openPhone = async ({ join = true, name } = {}) => {
+      const i = tabs.length - 1;
       const p = await Tab.open(port, `${base}/play.html?local=1&room=${room}`, `phone${i + 1}`, { width: 390, height: 844, mobile: true });
       tabs.push(p);
       await p.until(`document.querySelector('form [name=name]')`);
-      await p.eval(`(() => { const f = document.querySelector('form'); f.name.value = ${JSON.stringify(name)}; f.requestSubmit(); })()`);
+      await p.eval(`window.couchlinkTheme.set(${JSON.stringify(currentTheme)})`);
+      if (!join) return p;
+      await p.eval(`(() => { const f = document.querySelector('form'); f.name.value = ${JSON.stringify(name || NAMES[i] || 'P' + (i + 1))}; f.requestSubmit(); })()`);
       await p.until(`document.querySelector('.ph-head')`);
       phones.push(p);
-    }
-    await tv.until(`document.querySelectorAll('.player:not(.off)').length === ${players}`);
+      return p;
+    };
+    let currentTheme = 'day';
+    for (let i = 0; i < players; i++) await openPhone({ name: names?.[i] });
+    await tv.until(`document.querySelectorAll('.lb-seat:not(.off):not(.empty)').length === ${players}`);
     if (game) {
       await phones[0].click(`[data-start="${game}"]:not([disabled])`);
       await tv.until(`document.getElementById('table')`);
     }
     const theme = async (t) => {
+      currentTheme = t;
       for (const tab of tabs) await tab.eval(`window.couchlinkTheme.set(${JSON.stringify(t)})`);
       await sleep(250);
     };
     await theme('day');
-    return { base, room, tv, phones, tabs, close, sleep, theme, logs: () => tabs.map((t) => `--- ${t.label}\n${t.logs.join('\n')}`).join('\n') };
+    return { base, room, tv, phones, tabs, close, sleep, theme, openPhone, logs: () => tabs.map((t) => `--- ${t.label}\n${t.logs.join('\n')}`).join('\n') };
   } catch (e) {
     await close();
     throw e;

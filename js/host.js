@@ -2,9 +2,9 @@
 // public table and sends each phone its private view.
 
 import { hostRoom, randomRoomCode, useLocalTransport } from './net.js';
-import { GAMES, COMING_SOON, gameById } from './games/index.js';
+import { GAMES, COMING_SOON, gameById, iconFor } from './games/index.js';
 import { loadAll, logicFor } from './logic.js';
-import { esc, onTap, PLAYER_COLORS, colorById } from './ui.js';
+import { esc, onTap, PLAYER_COLORS, colorById, avatar } from './ui.js';
 
 const SAVE_KEY = 'couchlink-host';
 const app = document.getElementById('app');
@@ -145,7 +145,7 @@ function update() {
     } else {
       conn.send({
         t: 'state', screen: 'lobby', room: S.room, me, players,
-        games: GAMES.map((x) => ({ id: x.id, name: x.name, blurb: x.blurb, min: x.players[0], max: x.players[1], ok: n >= x.players[0] && playable(x) })),
+        games: GAMES.map((x) => ({ id: x.id, icon: iconFor(x.id), name: x.name, blurb: x.blurb, min: x.players[0], max: x.players[1], ok: n >= x.players[0] && playable(x) })),
       });
     }
   }
@@ -168,51 +168,65 @@ function qrSvg(text) {
   return qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
 }
 
+const range = (g) => (g.players[0] === g.players[1] ? `${g.players[0]} players` : `${g.players[0]}–${g.players[1]} players`);
+
 function renderTV() {
   if (S.screen === 'game') return renderGameTV();
-  const ps = S.players;
   const n = connected().length;
   const url = joinUrl();
   const shortUrl = url.replace(/^https?:\/\//, '').replace(/\?.*$/, '');
+  const leader = lead();
 
-  app.innerHTML = `<div class="tv-lobby">
+  // Seats: everyone who joined, then a few open seats to invite more.
+  const open = Math.max(0, Math.min(8, Math.max(4, S.players.length + 1)) - S.players.length);
+  const seats = S.players.map((p) => {
+    const on = links.has(p.pid);
+    const tag = !on ? 'Reconnecting…' : leader?.pid === p.pid ? 'Picks the game' : 'Ready';
+    return `<div class="lb-seat ${on ? '' : 'off'}" style="--pc:${colorById(p.color).hex}">
+      ${avatar(p.name, p.color)}
+      <div class="lb-seat-text"><b>${esc(p.name)}</b><small>${tag}</small></div>
+      ${on ? '' : `<button class="lb-kick" data-kick="${p.pid}" title="Remove ${esc(p.name)}">×</button>`}
+    </div>`;
+  }).join('') + '<div class="lb-seat empty"><span class="av"></span><div class="lb-seat-text"><small>Open seat</small></div></div>'.repeat(open);
+
+  const tiles = GAMES.map((g) => {
+    const loaded = playable(g);
+    const need = g.players[0] - n;
+    const ok = loaded && need <= 0;
+    const note = !loaded ? 'Rules did not load' : need > 0 ? `Needs ${need} more` : n > g.players[1] ? `First ${g.players[1]} play` : 'Ready to play';
+    return `<button class="lb-tile ${ok ? 'ok' : 'wait'}" data-start="${g.id}" ${ok ? '' : 'disabled'}>
+      <span class="lb-icon">${iconFor(g.id)}</span>
+      <b>${esc(g.name)}</b>
+      <span class="lb-blurb">${esc(g.blurb)}</span>
+      <span class="lb-meta"><span class="lb-chip">${range(g)}</span><span class="lb-note">${note}</span></span>
+    </button>`;
+  }).join('');
+
+  app.innerHTML = `<div class="lb">
     <header class="tv-head">
       <div class="brand">Couch<b>Link</b></div>
       <div class="muted">${n ? `${n} phone${n === 1 ? '' : 's'} linked` : 'Waiting for phones'}</div>
       <button class="theme-btn" data-theme-toggle aria-label="Switch day or night mode"></button>
     </header>
-    <section class="join">
-      <div class="qr">${qrSvg(url)}</div>
-      <div>
-        <div class="muted">Scan with your phone, or open</div>
-        <div class="url">${esc(shortUrl)}</div>
-        <div class="muted">and enter the code</div>
-        <div class="code">${esc(S.room)}</div>
-      </div>
-    </section>
-    <section>
-      <h3>Players</h3>
-      <div class="players">${ps.length ? ps.map((p) => {
-        const c = colorById(p.color);
-        const on = links.has(p.pid);
-        return `<div class="player ${on ? '' : 'off'}" style="--pc:${c.hex}">
-          <span class="dot"></span><span>${esc(p.name)}</span>
-          ${lead()?.pid === p.pid ? '<span class="tag">picks the game</span>' : ''}
-          ${on ? '' : `<button class="x" data-kick="${p.pid}" title="Remove">×</button>`}
-        </div>`;
-      }).join('') : '<div class="muted">Nobody yet. Grab a phone!</div>'}</div>
-    </section>
-    <section>
-      <h3>Games</h3>
-      <div class="games">
-        ${GAMES.map((g) => {
-          const ok = n >= g.players[0] && playable(g);
-          const range = g.players[0] === g.players[1] ? `${g.players[0]} players` : `${g.players[0]}–${g.players[1]} players`;
-          return `<button class="game ${ok ? '' : 'wait'}" data-start="${g.id}" ${ok ? '' : 'disabled'}>
-            <b>${esc(g.name)}</b><span>${esc(g.blurb)}</span><small>${playable(g) ? range : 'Rules did not load'}</small></button>`;
-        }).join('')}
-        ${COMING_SOON.map((name) => `<div class="game soon"><b>${esc(name)}</b><small>Coming soon</small></div>`).join('')}
-      </div>
+    <aside class="lb-left">
+      <section class="lb-join">
+        <div class="qr">${qrSvg(url)}</div>
+        <div class="lb-join-text">
+          <div class="lb-kicker">Scan to join, or go to</div>
+          <div class="url">${esc(shortUrl)}</div>
+          <div class="lb-kicker">and enter</div>
+          <div class="code">${esc(S.room)}</div>
+        </div>
+      </section>
+      <section class="lb-table">
+        <h3>At the table <span>${S.players.length} / 8</span></h3>
+        <div class="lb-seats">${seats}</div>
+      </section>
+    </aside>
+    <section class="lb-games">
+      <h3>${leader ? `<b>${esc(leader.name)}</b> picks a game on their phone` : 'Games'}</h3>
+      <div class="lb-grid">${tiles}</div>
+      ${COMING_SOON.length ? `<div class="lb-soon"><span>Coming soon</span>${COMING_SOON.map((name) => `<i>${iconFor(name)} ${esc(name)}</i>`).join('')}</div>` : ''}
     </section>
   </div>`;
 }

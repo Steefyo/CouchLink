@@ -43,3 +43,10 @@ export function useGameCss(id) {
   l.href = href;
   document.head.append(l);
 }
+
+/** A round avatar with the player's initial in their colour. */
+export function avatar(name, colorId, cls = '') {
+  const c = colorById(colorId);
+  const initial = esc((String(name || '?').trim()[0] || '?').toUpperCase());
+  return `<span class="av ${cls}" style="--pc:${c.hex}">${initial}</span>`;
+}

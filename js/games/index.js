@@ -22,3 +22,21 @@ export const GAMES = [battleship, chess, xiangqi];
 export const COMING_SOON = ['Stratego', 'Picture Poker', 'Monopoly', 'Catan', 'Risk', 'Triominos', 'Dominoes', 'Rolit', 'Go', 'Snakes & Ladders'];
 
 export const gameById = (id) => GAMES.find((g) => g.id === id);
+
+export const ICONS = {
+  'battleship': '🚢',
+  'stratego': '🎖️',
+  'picture-poker': '🃏',
+  'monopoly': '🎩',
+  'catan': '🌾',
+  'risk': '🌍',
+  'triominos': '🔺',
+  'dominoes': '🁣',
+  'rolit': '🔴',
+  'chess': '♞',
+  'xiangqi': '帥',
+  'go': '⚫',
+  'snakes-ladders': '🐍',
+};
+export const iconFor = (idOrName) => ICONS[idOrName] || ICONS[NAME_TO_ID[idOrName]] || '🎲';
+const NAME_TO_ID = { 'Battleship': 'battleship', 'Stratego': 'stratego', 'Picture Poker': 'picture-poker', 'Monopoly': 'monopoly', 'Catan': 'catan', 'Risk': 'risk', 'Triominos': 'triominos', 'Dominoes': 'dominoes', 'Rolit': 'rolit', 'Chess': 'chess', 'Xiangqi': 'xiangqi', 'Go': 'go', 'Snakes & Ladders': 'snakes-ladders' };

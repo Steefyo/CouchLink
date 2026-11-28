@@ -2,7 +2,7 @@
 
 import { joinRoom, normalizeRoomCode, useLocalTransport } from './net.js';
 import { gameById } from './games/index.js';
-import { esc, onTap, PLAYER_COLORS, colorById } from './ui.js';
+import { esc, onTap, PLAYER_COLORS, colorById, avatar } from './ui.js';
 
 const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
@@ -26,15 +26,29 @@ let wantOnline = false;
 
 function showJoin(error) {
   wantOnline = false;
-  app.innerHTML = `<form class="ph-join">
-    <div class="brand big">Couch<b>Link</b></div>
-    <label>Room code<input name="room" value="${esc(room)}" maxlength="4" autocapitalize="characters"
-      autocomplete="off" inputmode="text" placeholder="ABCD" required></label>
-    <label>Your name<input name="name" value="${esc(name)}" maxlength="16" placeholder="Name" required></label>
-    ${error ? `<p class="err">${esc(error)}</p>` : ''}
-    <button class="btn primary big">Join</button>
+  app.innerHTML = `<form class="ph-join" autocomplete="off">
+    <div class="pj-top">
+      <div class="brand big">Couch<b>Link</b></div>
+      <p class="muted">The TV is the table. Your phone is your hand.</p>
+    </div>
+    <div class="pj-card">
+      <label>Room code
+        <input class="pj-code" name="room" value="${esc(room)}" maxlength="4" autocapitalize="characters"
+          autocomplete="off" inputmode="text" placeholder="ABCD" spellcheck="false" required>
+      </label>
+      <label>Your name
+        <span class="pj-name">${avatar(name || '?', 'blue', 'pj-av')}
+          <input name="name" value="${esc(name)}" maxlength="16" placeholder="Your name" required></span>
+      </label>
+      ${error ? `<p class="err">${esc(error)}</p>` : ''}
+      <button class="btn primary big">Join the table</button>
+    </div>
+    <p class="muted small center">The code is on the TV. Scanning its QR code fills it in for you.</p>
   </form>`;
   const form = app.querySelector('form');
+  const av = form.querySelector('.pj-av');
+  form.name.addEventListener('input', () => { av.textContent = (form.name.value.trim()[0] || '?').toUpperCase(); });
+  form.room.addEventListener('input', () => { form.room.value = form.room.value.toUpperCase().replace(/[^A-Z]/g, ''); });
   if (!room) form.room.focus(); else if (!name) form.name.focus();
   form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -123,25 +137,64 @@ function render() {
   renderLobby();
 }
 
+let renaming = false;
+
 function renderLobby() {
   const L = last;
-  const others = L.players.filter((p) => p.pid !== L.me.pid && p.online);
-  const used = new Set(L.players.map((p) => p.color));
+  const others = L.players.filter((p) => p.pid !== L.me.pid);
+  const owner = new Map(L.players.map((p) => [p.color, p]));
+  const leader = L.players.find((p) => p.lead);
+
+  const typed = document.querySelector('.pl-rename input')?.value; // survive re-renders while typing
+  const meCard = renaming
+    ? `<form class="pl-me pl-rename">${avatar(L.me.name, L.me.color, 'big')}
+        <input name="n" value="${esc(typed ?? L.me.name)}" maxlength="16" required>
+        <button class="btn primary">Save</button></form>`
+    : `<div class="pl-me">${avatar(L.me.name, L.me.color, 'big')}
+        <div class="pl-me-text"><b>${esc(L.me.name)}</b><span class="muted small">Linked to the TV · room ${esc(room)}</span></div>
+        <button class="link" data-rename>Edit</button></div>`;
+
+  const swatches = PLAYER_COLORS.map((c) => {
+    const o = owner.get(c.id);
+    const mine = c.id === L.me.color;
+    const taken = o && !mine;
+    return `<button class="sw ${mine ? 'on' : ''} ${taken ? 'taken' : ''}" style="--c:${c.hex}" data-color="${c.id}"
+      ${taken ? 'disabled' : ''} aria-label="${c.id}${taken ? ` (${esc(o.name)})` : ''}">${taken ? esc(o.name[0]?.toUpperCase() || '') : ''}</button>`;
+  }).join('');
+
+  const people = others.length
+    ? others.map((p) => `<span class="pl-chip ${p.online ? '' : 'off'}">${avatar(p.name, p.color)}${esc(p.name)}</span>`).join('')
+    : '<span class="muted small">Nobody else yet. Get them to scan the TV.</span>';
+
+  const games = L.games.map((g) => `<button class="pl-game ${g.ok ? '' : 'wait'}" data-start="${g.id}" ${g.ok ? '' : 'disabled'}>
+      <span class="pl-icon">${g.icon || '🎲'}</span>
+      <span class="pl-game-text"><b>${esc(g.name)}</b><span>${esc(g.blurb)}</span></span>
+      <small>${g.ok ? (g.min === g.max ? `${g.min}p` : `${g.min}–${g.max}p`) : `Needs ${g.min}`}</small>
+    </button>`).join('');
+
   app.innerHTML = shell(`<div class="ph-lobby">
-    <p class="muted">You're linked to the TV.</p>
-    <div class="swatches">${PLAYER_COLORS.map((c) => `<button class="sw ${c.id === L.me.color ? 'on' : ''}"
-      style="--c:${c.hex}" data-color="${c.id}" ${used.has(c.id) && c.id !== L.me.color ? 'disabled' : ''} aria-label="${c.id}"></button>`).join('')}</div>
-    <p class="muted small">${others.length ? 'Also here: ' + others.map((p) => esc(p.name)).join(', ') : 'Waiting for more players…'}</p>
-    ${L.me.lead ? `<h3>Pick a game</h3>
-      <div class="ph-games">${L.games.map((g) => `<button class="game ${g.ok ? '' : 'wait'}" data-start="${g.id}" ${g.ok ? '' : 'disabled'}>
-        <b>${esc(g.name)}</b><span>${esc(g.blurb)}</span>
-        <small>${g.ok ? 'Tap to start' : `Needs ${g.min} players`}</small></button>`).join('')}</div>`
-      : `<div class="pill">${esc(L.players.find((p) => p.lead)?.name || 'The first player')} picks the game</div>`}
+    ${meCard}
+    <section><h3 class="pl-h">Your colour</h3><div class="swatches">${swatches}</div></section>
+    <section><h3 class="pl-h">At the table</h3><div class="pl-people">${people}</div></section>
+    ${L.me.lead
+      ? `<section><h3 class="pl-h">Pick a game</h3><div class="ph-games">${games}</div></section>`
+      : `<div class="pl-wait"><span class="pl-dots"><i></i><i></i><i></i></span>
+          <b>${esc(leader?.name || 'The first player')} is picking a game</b>
+          <span class="muted small">Keep an eye on the TV</span></div>`}
   </div>`);
   bindShell();
   const scr = document.getElementById('screen');
   onTap(scr, '[data-start]', (b) => send({ t: 'start', gameId: b.dataset.start }));
   onTap(scr, '[data-color]', (b) => send({ t: 'color', color: b.dataset.color }));
+  onTap(scr, '[data-rename]', () => { renaming = true; renderLobby(); document.querySelector('.pl-rename input')?.select(); });
+  if (renaming && typed !== undefined) document.querySelector('.pl-rename input')?.focus();
+  scr.querySelector('.pl-rename')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const n = e.target.n.value.trim().slice(0, 16);
+    renaming = false;
+    if (n) { name = n; idStore.setItem('couchlink-name', name); send({ t: 'rename', name }); }
+    renderLobby();
+  });
 }
 
 function renderGame() {
