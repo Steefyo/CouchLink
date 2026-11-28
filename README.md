@@ -41,12 +41,13 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | 🟥 | **[UNO](docs/games/uno/README.md)** | 2–8 | <img src="docs/games/uno/tv-night.png" width="220" alt="UNO on the TV"> |
 | ♠️ | **[Texas Hold'em](docs/games/texas-holdem/README.md)** | 2–8 | <img src="docs/games/texas-holdem/tv-night.png" width="220" alt="Texas Hold'em on the TV"> |
 | 🂡 | **[Blackjack](docs/games/blackjack/README.md)** | 1–7 | <img src="docs/games/blackjack/tv-night.png" width="220" alt="Blackjack on the TV"> |
+| 💎 | **[Baccarat](docs/games/baccarat/README.md)** | 1–8 | <img src="docs/games/baccarat/tv-night.png" width="220" alt="Baccarat on the TV"> |
 | 🎲 | **[Yahtzee](docs/games/yahtzee/README.md)** | 1–8 | <img src="docs/games/yahtzee/tv-night.png" width="220" alt="Yahtzee on the TV"> |
 | 🏠 | **[Ludo](docs/games/ludo/README.md)** | 2–4 | <img src="docs/games/ludo/tv-night.png" width="220" alt="Ludo on the TV"> |
 | ⚖️ | **[Backgammon](docs/games/backgammon/README.md)** | 2 | <img src="docs/games/backgammon/tv-night.png" width="220" alt="Backgammon on the TV"> |
 | 🤥 | **[Liar's Dice](docs/games/liars-dice/README.md)** | 2–8 | <img src="docs/games/liars-dice/tv-night.png" width="220" alt="Liar's Dice on the TV"> |
 | 🕵️ | **[Word Spies](docs/games/word-spies/README.md)** | 4–8 | <img src="docs/games/word-spies/tv-night.png" width="220" alt="Word Spies on the TV"> |
-| | Baccarat, Roulette, Bingo, Rock Paper Scissors, Trivia, Game Show, Werewolf, Scrabble, Rummikub, Card Draft, Spell Duel | | Coming soon |
+| | Roulette, Bingo, Rock Paper Scissors, Trivia, Game Show, Werewolf, Scrabble, Rummikub, Card Draft, Spell Duel | | Coming soon |
 <!-- /games -->
 
 ## Hosting on GitHub Pages
