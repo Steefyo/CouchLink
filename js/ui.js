@@ -33,3 +33,13 @@ export const PLAYER_COLORS = [
 ];
 
 export const colorById = (id) => PLAYER_COLORS.find((c) => c.id === id) || PLAYER_COLORS[0];
+
+/** Loads css/games/<id>.css once, so each game can keep its own styles. */
+export function useGameCss(id) {
+  const href = new URL(`../css/games/${id}.css`, import.meta.url).href;
+  if (document.querySelector(`link[href="${href}"]`)) return;
+  const l = document.createElement('link');
+  l.rel = 'stylesheet';
+  l.href = href;
+  document.head.append(l);
+}
