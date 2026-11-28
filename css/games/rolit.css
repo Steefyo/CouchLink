@@ -17,7 +17,7 @@
   --rl-hl: rgba(255, 255, 255, .85);
   --rl-shade: rgba(0, 0, 0, .28);
   --rl-panel: var(--surface);
-  --rl-veil: rgba(251, 248, 242, .9);
+  --rl-veil: rgba(251, 248, 242, .8);
 }
 
 [data-theme=night] {
@@ -37,7 +37,7 @@
   --rl-hl: rgba(255, 255, 255, .7);
   --rl-shade: rgba(0, 0, 0, .45);
   --rl-panel: var(--surface);
-  --rl-veil: rgba(26, 26, 30, .9);
+  --rl-veil: rgba(26, 26, 30, .78);
 }
 
 /* ------------------------------------------------------------------ ball */
@@ -117,7 +117,7 @@
 }
 
 .rl-over {
-  position: absolute; inset: 0; border-radius: 1.6em; background: var(--rl-veil); backdrop-filter: blur(3px);
+  position: absolute; inset: 0; border-radius: 1.6em; background: var(--rl-veil); backdrop-filter: blur(1.5px);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1em; text-align: center;
   color: var(--text); z-index: 4; animation: rl-in .5s ease-out both;
 }

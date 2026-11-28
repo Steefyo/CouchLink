@@ -8,7 +8,7 @@ const DOCS = process.argv.includes('--screenshots') ? 'docs/games/rolit' : null;
 const TURNS = 14;
 const s = await startSession({ players: 3, game: 'rolit' });
 
-const tvBalls = () => s.tv.eval(`document.querySelectorAll('.rl-tray.tv .rl-ball').length`);
+const tvBalls = () => s.tv.eval(`document.querySelectorAll('.rl-tray.tv .rl-board .rl-ball').length`);
 
 /** The phone whose turn it is (its tray has tappable squares). */
 async function mover() {
@@ -60,7 +60,7 @@ try {
     // Confirm alternately with a second tap and with the button.
     if (t % 2) await p.click(`.rl-cell.sel[data-i="${i}"]`);
     else await p.click('[data-a="place"]');
-    await s.tv.until(`document.querySelectorAll('.rl-tray.tv .rl-ball').length === ${before + 1}`);
+    await s.tv.until(`document.querySelectorAll('.rl-tray.tv .rl-board .rl-ball').length === ${before + 1}`);
     await s.tv.until(`document.querySelector('.rl-tray.tv .rl-cell.last[data-i="${i}"]')`);
     if (rolls >= 3 && t >= 8 && !big) big = { t, rolls };
     await assertTvClean();
@@ -77,7 +77,7 @@ try {
       const rolls = await p.eval(`document.querySelectorAll('.rl-cell.will-roll').length`);
       const before = await tvBalls();
       await p.click('[data-a="place"]');
-      await s.tv.until(`document.querySelectorAll('.rl-tray.tv .rl-ball').length === ${before + 1}`);
+      await s.tv.until(`document.querySelectorAll('.rl-tray.tv .rl-board .rl-ball').length === ${before + 1}`);
       if (rolls >= 3) break;
     }
     await s.tv.eval(`(() => {
