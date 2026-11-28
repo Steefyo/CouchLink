@@ -64,6 +64,17 @@ function seatsFor(g) {
   return botsOk(g.id) ? seated().length : connected().length;
 }
 
+/** Why a game can't start right now, or '' when it can. Bots beyond the
+ *  game's maximum simply sit out; too many people means it can't start. */
+function blockedReason(g) {
+  if (!playable(g)) return 'Rules did not load';
+  const people = connected().length;
+  if (people > g.players[1]) return `Too many players (max ${g.players[1]})`;
+  const need = g.players[0] - Math.min(seatsFor(g), g.players[1]);
+  if (need > 0) return `Needs ${need} more`;
+  return '';
+}
+
 // ---------------------------------------------------------------- players
 
 function addBot() {
@@ -237,8 +248,8 @@ function startGame(id) {
   const g = gameById(id);
   const L = logicFor(id);
   if (!g || !L) return;
+  if (blockedReason(g)) return;
   const pool = botsOk(id) ? seated() : connected();
-  if (pool.length < g.players[0]) return;
   // People first, then bots, up to the game's maximum.
   const ordered = [...pool.filter((p) => !p.bot), ...pool.filter((p) => p.bot)].slice(0, g.players[1]);
   const seats = ordered.map(({ pid, name, color, bot }) => ({ pid, name, color, bot: !!bot }));
@@ -364,7 +375,7 @@ function update() {
         t: 'state', screen: 'lobby', room: S.room, me, players, notice: S.notice?.text, canAddBot: S.players.length < MAX_SEATS,
         games: GAMES.map((x) => ({
           id: x.id, icon: iconFor(x.id), name: x.name, blurb: x.blurb, min: x.players[0], max: x.players[1],
-          bots: botsOk(x.id), ok: seatsFor(x) >= x.players[0] && playable(x),
+          bots: botsOk(x.id), ok: !blockedReason(x), why: blockedReason(x),
         })),
       });
     }
@@ -418,11 +429,9 @@ function renderTV() {
   const compact = GAMES.length + COMING_SOON.length > 15;
   const cols = compact ? 4 : 3;
   const tiles = GAMES.map((g) => {
-    const loaded = playable(g);
-    const have = seatsFor(g);
-    const need = g.players[0] - have;
-    const ok = loaded && need <= 0;
-    const note = !loaded ? 'Rules did not load' : need > 0 ? `Needs ${need} more` : have > g.players[1] ? `First ${g.players[1]} play` : 'Ready to play';
+    const why = blockedReason(g);
+    const ok = !why;
+    const note = why || (seatsFor(g) > g.players[1] ? `${g.players[1]} play, extra bots sit out` : 'Ready to play');
     return `<button class="lb-tile ${ok ? 'ok' : 'wait'}" data-start="${g.id}" ${ok ? '' : 'disabled'}>
       <span class="lb-icon">${iconFor(g.id)}</span>
       <b>${esc(g.name)}</b>

@@ -16,20 +16,26 @@ ORDER = [
     ('guess-who', 'Guess Who'), ('hangman', 'Hangman'), ('mastermind', 'Mastermind'), ('clue', 'Clue'),
     ('checkers', 'Checkers'), ('hitster', 'Hitster'), ('horse-race', 'Horse Race'), ('labyrinth', 'Labyrinth'),
     ('bridge', 'Bridge'), ('rummy', 'Rummy'), ('crazy-eights', 'Crazy Eights'), ('old-maid', 'Old Maid'),
+    ('lingo', 'Lingo'), ('wordle', 'Wordle'), ('wheel-of-fortune', 'Wheel of Fortune'),
+    ('millionaire', 'Who Wants to Be a Millionaire'), ('family-feud', 'Family Feud'),
 ]
+# The lobby and the README list games A to Z ("The" doesn't count).
+sort_key = lambda n: re.sub(r'^the ', '', n.lower())
+ORDER.sort(key=lambda x: sort_key(x[1]))
 
 # Lobby icon per game id (shown on the TV and phones).
 ICONS = {
     'battleship': '🚢', 'stratego': '🎖️', 'picture-poker': '🃏', 'monopoly': '🎩', 'catan': '🌾',
-    'risk': '🌍', 'triominos': '🔺', 'dominoes': '🁣', 'rolit': '🔴', 'chess': '♞', 'xiangqi': '帥',
+    'risk': '🌍', 'triominos': '🔺', 'dominoes': '🁣', 'rolit': '🟠', 'chess': '♞', 'xiangqi': '帥',
     'go': '⚫', 'snakes-ladders': '🐍',
-    'uno': '🟥', 'texas-holdem': '♠️', 'blackjack': '🂡', 'baccarat': '💎', 'roulette': '🎡', 'bingo': '🔢',
+    'uno': '🟥', 'texas-holdem': '♠️', 'blackjack': '🂡', 'baccarat': '💎', 'roulette': '🔴', 'bingo': '🔢',
     'yahtzee': '🎲', 'ludo': '🏠', 'backgammon': '⚖️', 'liars-dice': '🤥', 'rps': '✂️', 'trivia': '❓',
     'game-show': '🎤', 'word-spies': '🕵️', 'werewolf': '🐺', 'scrabble': '🔤', 'rummikub': '🀄',
     'card-draft': '🍣', 'spell-duel': '🪄',
     'game-of-life': '🚗', 'ganzenbord': '🪿', 'connect-four': '🟡', 'guess-who': '🧑', 'hangman': '🪢',
     'mastermind': '🧠', 'clue': '🔎', 'checkers': '⛀', 'hitster': '🎵', 'horse-race': '🏇', 'labyrinth': '🧭',
     'bridge': '🌉', 'rummy': '🃑', 'crazy-eights': '8️⃣', 'old-maid': '👵', 'codenames': '🕵️',
+    'lingo': '🟩', 'wordle': '🔠', 'wheel-of-fortune': '🎡', 'millionaire': '💰', 'family-feud': '👪',
 }
 
 p = 'js/games/index.js'

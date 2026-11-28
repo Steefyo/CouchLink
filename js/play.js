@@ -224,7 +224,7 @@ function renderLobby() {
   const games = L.games.map((g) => `<button class="pl-game ${g.ok ? '' : 'wait'}" data-start="${g.id}" ${g.ok ? '' : 'disabled'}>
       <span class="pl-icon">${g.icon || '🎲'}</span>
       <span class="pl-game-text"><b>${esc(g.name)}</b><span>${esc(g.blurb)}</span></span>
-      <small>${g.ok ? (g.min === g.max ? `${g.min}p` : `${g.min}–${g.max}p`) : `Needs ${g.min}`}${g.bots ? ' · 🤖' : ''}</small>
+      <small>${g.ok ? (g.min === g.max ? `${g.min}p` : `${g.min}–${g.max}p`) : esc(g.why || `Needs ${g.min}`)}${g.bots ? ' · 🤖' : ''}</small>
     </button>`).join('');
 
   app.innerHTML = shell(`<div class="ph-lobby">
