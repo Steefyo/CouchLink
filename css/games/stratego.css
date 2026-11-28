@@ -1,0 +1,166 @@
+/* Stratego — blind board. Loaded by js/games/stratego.js via useGameCss.
+ * Piece tiles use the player's colour (--pc) with white ink, which reads in
+ * both modes; everything else comes from the theme tokens below. */
+
+:root, [data-theme=day] {
+  --st-frame: #C9D6CC;
+  --st-sq: #EDF2EC;
+  --st-sq-alt: #E4ECE5;
+  --st-lake: #7FAFCB;
+  --st-lake-hi: #A9CCE0;
+  --st-hl: #C48C00;
+  --st-hl-soft: rgba(196, 140, 0, .45);
+  --st-sel: #C48C00;
+  --st-ok: #E1F3E8;
+  --st-ok-ink: #1B6B3C;
+  --st-veil: rgba(244, 242, 238, .72);
+}
+
+[data-theme=night] {
+  --st-frame: #17221D;
+  --st-sq: #26352E;
+  --st-sq-alt: #22302A;
+  --st-lake: #1D4760;
+  --st-lake-hi: #2D6587;
+  --st-hl: #FFD54A;
+  --st-hl-soft: rgba(255, 213, 74, .4);
+  --st-sel: #FFD54A;
+  --st-ok: #1E3A2A;
+  --st-ok-ink: #9BE0B5;
+  --st-veil: rgba(10, 12, 11, .62);
+}
+
+/* ------------------------------------------------------------- the board */
+
+.st-board { display: grid; grid-template-columns: repeat(10, var(--cs)); grid-template-rows: repeat(10, var(--cs)); gap: 3px; }
+.st-board.tv { --cs: min(6.7vh, 4.6vw); }
+.st-sq { position: relative; background: var(--st-sq); border-radius: calc(var(--cs) * .12); display: flex; align-items: center; justify-content: center; }
+.st-sq.alt { background: var(--st-sq-alt); }
+.st-lake {
+  border-radius: calc(var(--cs) * .35);
+  background: radial-gradient(circle at 32% 30%, var(--st-lake-hi), var(--st-lake) 70%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08);
+}
+.st-sq.from { box-shadow: inset 0 0 0 2px var(--st-hl-soft); }
+.st-sq.to, .st-sq.clash { box-shadow: inset 0 0 0 3px var(--st-hl); }
+
+.st-pc {
+  width: 84%; height: 84%; border-radius: 18%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  color: #fff; position: relative;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pc) 88%, white), color-mix(in srgb, var(--pc) 86%, black));
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--pc) 55%, black), inset 0 1px 0 rgba(255, 255, 255, .28);
+}
+.st-pc b { font-family: var(--display); font-weight: 700; font-size: calc(var(--cs) * .42); line-height: 1; display: flex; }
+.st-pc small { font-size: calc(var(--cs) * .14); font-weight: 600; text-transform: uppercase; letter-spacing: .02em; opacity: .9; margin-top: .1em; white-space: nowrap; }
+.st-ico { width: 1em; height: 1em; display: block; }
+.st-back { width: 52%; height: 52%; opacity: .42; }
+/* Known to both players: a light ring. */
+.st-pc.rev { box-shadow: 0 2px 0 color-mix(in srgb, var(--pc) 55%, black), inset 0 0 0 2px rgba(255, 255, 255, .6); }
+
+/* The loser of a fresh battle fades out on its square. */
+.st-pc.ghost { position: absolute; width: 84%; height: 84%; animation: st-vanish 2.8s ease-in forwards; z-index: 1; }
+.st-pc.ghost b { font-size: calc(var(--cs) * .46); }
+@keyframes st-vanish { 0%, 62% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(.4) rotate(-12deg); } }
+.st-sq.clash { animation: st-pulse 1s ease-out 2; }
+@keyframes st-pulse { 0% { box-shadow: inset 0 0 0 3px var(--st-hl), 0 0 0 0 var(--st-hl-soft); } 100% { box-shadow: inset 0 0 0 3px var(--st-hl), 0 0 0 calc(var(--cs) * .3) transparent; } }
+
+/* -------------------------------------------------------------------- TV */
+
+.st-tv { height: 100%; display: flex; align-items: center; justify-content: center; gap: 2.6rem; padding: 1rem 2rem; }
+.st-table { display: flex; flex-direction: column; align-items: center; gap: .5rem; }
+.st-frame { position: relative; background: var(--st-frame); padding: .8rem; border-radius: 18px; box-shadow: var(--shadow); }
+.st-strip { display: flex; align-items: center; gap: .55rem; font-weight: 600; font-size: 1.05rem; color: var(--muted); min-height: 2rem; }
+.st-strip i { width: .85rem; height: .85rem; border-radius: 50%; background: var(--pc); }
+.st-strip.turn { color: var(--text); }
+.st-strip span { background: var(--pc); color: #fff; border-radius: 999px; padding: .15rem .65rem; font-size: .8rem; }
+
+.st-side { width: 25rem; display: flex; flex-direction: column; gap: 1rem; }
+.st-status h2 { font-size: 1.9rem; display: flex; align-items: center; gap: .6rem; }
+.st-status h2 i { width: 1rem; height: 1rem; border-radius: 50%; background: var(--pc); }
+.st-status h2 b { color: var(--pc); }
+.st-status p { margin: .3rem 0 0; }
+.st-status.over h2 { font-size: 2.6rem; }
+.st-panel { background: var(--surface); border-radius: 16px; padding: 1rem 1.2rem; box-shadow: var(--shadow); }
+.st-side-cap { color: var(--muted); font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; margin-bottom: .7rem; }
+
+.st-duel { display: flex; align-items: stretch; gap: .7rem; perspective: 600px; }
+.st-vs { align-self: center; color: var(--muted); font-size: .95rem; }
+.st-card {
+  flex: 1; border-radius: 12px; padding: .7rem .5rem; text-align: center; color: #fff;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pc) 90%, white), color-mix(in srgb, var(--pc) 88%, black));
+  display: flex; flex-direction: column; align-items: center; gap: .1rem; min-height: 6.4rem; justify-content: center;
+}
+.st-card b { font-family: var(--display); font-size: 2.8rem; line-height: 1; display: flex; }
+.st-card span { font-weight: 600; }
+.st-card small { opacity: .85; font-size: .8rem; }
+.st-card.lost { opacity: .45; filter: saturate(.4); }
+.st-card.blank { background: var(--surface-2); }
+.st-verdict { font-size: 1.15rem; font-weight: 600; margin-top: .8rem; }
+.st-duel.fresh .st-card { animation: st-flip .55s ease-out both; }
+.st-duel.fresh .st-card:last-child { animation-delay: .25s; }
+.st-verdict.fresh { animation: st-rise .4s ease-out 1s both; }
+@keyframes st-flip { from { transform: rotateY(90deg) scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes st-rise { from { transform: translateY(.4rem); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.st-army + .st-army { margin-top: .9rem; padding-top: .9rem; border-top: 1px solid var(--line); }
+.st-army-head { display: flex; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+.st-army-head i { width: .75rem; height: .75rem; border-radius: 50%; }
+.st-army-head .muted { margin-left: auto; font-size: .85rem; }
+.st-chips { display: flex; flex-wrap: wrap; gap: .3rem; }
+.st-chip { background: var(--pc); color: #fff; border-radius: 6px; min-width: 1.75rem; height: 1.75rem; padding: 0 .3rem; font-family: var(--display); font-weight: 700; font-size: .95rem; display: inline-flex; align-items: center; justify-content: center; }
+.st-chip .st-ico { width: .95em; height: .95em; }
+.st-ready { background: var(--surface-2); color: var(--muted); border-radius: 999px; padding: .25rem .8rem; font-weight: 600; font-size: .9rem; }
+.st-ready.on { background: var(--st-ok); color: var(--st-ok-ink); }
+
+/* The moment: both ranks flip big over the board, then the loser drops. */
+.st-moment { position: absolute; inset: 0; border-radius: 18px; background: var(--st-veil); display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 3; animation: st-moment 3.8s ease forwards; }
+.st-moment-card { width: 78%; background: var(--surface); border-radius: 20px; padding: 1.4rem; box-shadow: var(--shadow); text-align: center; }
+.st-duel.big { gap: 1rem; }
+.st-duel.big .st-card { min-height: 10rem; animation: st-flip .55s ease-out .15s both; }
+.st-duel.big .st-card:last-child { animation-delay: .45s; }
+.st-duel.big .st-card.lost { opacity: 1; filter: none; animation: st-flip .55s ease-out .15s both, st-fall .6s ease-in 1.6s forwards; }
+.st-duel.big .st-card:last-child.lost { animation-delay: .45s, 1.6s; }
+.st-duel.big .st-card b { font-size: 4.6rem; }
+.st-duel.big .st-card span { font-size: 1.15rem; }
+.st-moment .st-verdict { font-size: 1.45rem; animation: st-rise .4s ease-out 1.2s both; }
+@keyframes st-fall { to { opacity: .3; filter: saturate(.3); transform: scale(.9) translateY(.5rem); } }
+@keyframes st-moment { 0% { opacity: 0; } 6%, 82% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+
+/* ----------------------------------------------------------------- phone */
+
+.st-phone { display: flex; flex-direction: column; gap: .5rem; text-align: center; }
+.st-phone h2 { font-size: 1.3rem; }
+.st-phone > .muted { margin: 0; font-size: .95rem; }
+.st-board.phone {
+  --cs: calc((min(100vw, 520px) - 1rem - 30px) / 10);
+  gap: 2px; padding: 6px; margin: .2rem -.5rem; background: var(--st-frame); border-radius: 12px; justify-content: center;
+}
+.st-board.phone .st-pc b { font-size: calc(var(--cs) * .5); }
+.st-board.phone .st-sq.can, .st-board.phone .st-sq.dest { cursor: pointer; }
+.st-board.setup .st-pc.foe, .st-board.phone .st-pc.foe.back { opacity: .8; }
+.st-board.setup .st-pc.foe { opacity: .5; }
+.st-board.locked .st-pc.mine { filter: saturate(.75); }
+.st-sq.sel .st-pc { outline: 3px solid var(--st-sel); outline-offset: 1px; transform: translateY(-2px); }
+.st-sq.swap .st-pc { outline: 2px dashed var(--st-hl-soft); outline-offset: 1px; }
+.st-sq.dest::after { content: ''; width: 30%; height: 30%; border-radius: 50%; background: var(--st-sel); opacity: .85; }
+.st-sq.dest.hit::after { position: absolute; inset: 4%; width: auto; height: auto; background: none; border: 3px solid var(--st-sel); border-radius: 22%; opacity: 1; }
+
+.st-mini { display: flex; align-items: center; justify-content: center; gap: .5rem; background: var(--surface-2); border-radius: 12px; padding: .4rem .7rem; font-size: .9rem; }
+.st-mini .st-pc { --cs: 2.3rem; width: 2rem; height: 2rem; flex: none; }
+.st-mini .st-pc.out { opacity: .4; }
+.st-mini .st-x { color: var(--muted); font-size: .8rem; }
+.st-mini > .muted { margin-right: auto; text-align: left; }
+.st-mini > b { margin-left: auto; }
+.st-mini.good > b { color: var(--st-ok-ink); }
+.st-mini.bad > b { color: var(--danger); }
+
+.st-legend { display: flex; flex-wrap: wrap; gap: .3rem; justify-content: center; font-size: .75rem; color: var(--muted); }
+.st-leg { display: inline-flex; align-items: center; gap: .3rem; background: var(--surface-2); border-radius: 999px; padding: .15rem .5rem .15rem .2rem; }
+.st-leg i { font-style: normal; font-family: var(--display); font-weight: 700; color: #fff; background: var(--pc); width: 1.35rem; height: 1.35rem; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; font-size: .8rem; }
+.st-leg .st-ico { width: .95em; height: .95em; }
+
+.st-phone .row { display: flex; gap: .6rem; }
+.st-phone .row .btn { flex: 1; }
+.st-phone .foot { margin-top: .3rem; display: flex; flex-direction: column; }
+.st-phone .foot .btn { width: 100%; min-height: 52px; font-size: 1.05rem; }
