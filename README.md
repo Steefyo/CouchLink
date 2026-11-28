@@ -41,7 +41,8 @@ Phones that drop out (screen lock, refresh) rejoin as the same player automatica
 | 🏠 | **[Ludo](docs/games/ludo/README.md)** | 2–4 | <img src="docs/games/ludo/tv-night.png" width="220" alt="Ludo on the TV"> |
 | 🤥 | **[Liar's Dice](docs/games/liars-dice/README.md)** | 2–8 | <img src="docs/games/liars-dice/tv-night.png" width="220" alt="Liar's Dice on the TV"> |
 | 🕵️ | **[Word Spies](docs/games/word-spies/README.md)** | 4–8 | <img src="docs/games/word-spies/tv-night.png" width="220" alt="Word Spies on the TV"> |
-| | UNO, Texas Hold'em, Baccarat, Roulette, Bingo, Backgammon, Rock Paper Scissors, Trivia, Game Show, Werewolf, Scrabble, Rummikub, Card Draft, Spell Duel | | Coming soon |
+| 🐺 | **Werewolf** | 5–8 |  |
+| | UNO, Texas Hold'em, Baccarat, Roulette, Bingo, Backgammon, Rock Paper Scissors, Trivia, Game Show, Scrabble, Rummikub, Card Draft, Spell Duel | | Coming soon |
 <!-- /games -->
 
 ## Hosting on GitHub Pages
