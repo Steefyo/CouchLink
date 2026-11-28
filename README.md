@@ -4,9 +4,15 @@ Party and board games where **the TV is the table and your phone is your hand**.
 
 Open CouchLink on a TV or laptop, scan the QR code with your phones, and play. Phones link straight to the TV over WebRTC (via [PeerJS](https://peerjs.com)), so it runs as a plain static site with no server and no installs.
 
+| The TV | Your phone |
+| --- | --- |
+| <img src="docs/lobby/tv-night.png" alt="The TV lobby: join code, seats and games" width="560"> | <img src="docs/lobby/phone-join-day.png" alt="Joining from a phone" width="150"> <img src="docs/lobby/phone-lead-day.png" alt="The phone lobby, picking a game" width="150"> |
+
+Every screen has a Day and a Night mode.
+
 ## Play
 
-1. On the TV: open the site and pick **Host on this screen**.
+1. On the TV: open [steefyo.github.io/CouchLink](https://steefyo.github.io/CouchLink/) and pick **Host on this screen**.
 2. On each phone: scan the QR code, or open the site and type the 4-letter room code.
 3. The first phone to join picks the game.
 
