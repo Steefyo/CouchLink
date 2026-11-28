@@ -96,6 +96,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "couchlink-game-show"
+version = "0.1.0"
+dependencies = [
+ "couchlink-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "couchlink-go"
 version = "0.1.0"
 dependencies = [

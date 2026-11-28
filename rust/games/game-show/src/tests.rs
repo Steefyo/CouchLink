@@ -1,0 +1,726 @@
+use super::*;
+use couchlink_core::{bot_playout, json_bot_step, players, Game};
+use serde_json::Value;
+use std::collections::HashSet;
+
+type G = GameShow;
+
+fn new(n: usize, seed: u64) -> State {
+    G::setup(&players(n), seed)
+}
+
+fn act(s: &mut State, pid: &str, a: Action) {
+    G::action(s, pid, a);
+}
+
+fn json(s: &State) -> String {
+    serde_json::to_string(s).unwrap()
+}
+
+/// Asserts the action changes nothing.
+fn illegal(s: &mut State, pid: &str, a: Action) {
+    let before = json(s);
+    act(s, pid, a.clone());
+    assert_eq!(before, json(s), "{a:?} by {pid} should change nothing");
+}
+
+/// A free cell that is (or is not) the Jackpot.
+fn cell(s: &State, jackpot: bool) -> (usize, usize) {
+    for c in 0..COLS {
+        for r in 0..ROWS {
+            if s.board.free(c, r) && (s.board.jackpot == (c, r)) == jackpot {
+                return (c, r);
+            }
+        }
+    }
+    panic!("no such cell");
+}
+
+fn ctrl(s: &State) -> String {
+    s.controller().to_string()
+}
+
+fn pick(s: &mut State, jackpot: bool) -> (usize, usize) {
+    let (col, row) = cell(s, jackpot);
+    let c = ctrl(s);
+    act(s, &c, Action::Pick { col, row });
+    (col, row)
+}
+
+fn correct(s: &State) -> usize {
+    s.open.as_ref().unwrap().correct
+}
+
+fn wrong_opt(s: &State) -> usize {
+    let o = s.open.as_ref().unwrap();
+    (0..4).find(|&i| i != o.correct && !o.struck.iter().any(|x| x.pick == i)).unwrap()
+}
+
+/// Clears the board of this round: every clue is closed with "Nobody
+/// knows", the Jackpot is skipped by the host.
+fn clear_board(s: &mut State) {
+    let round = s.round;
+    while s.phase == Phase::Pick && s.round == round && s.board.left() > 0 {
+        let jp = s.board.left() == 1 && s.board.free(s.board.jackpot.0, s.board.jackpot.1);
+        pick(s, jp);
+        let host = s.host.clone();
+        let c = ctrl(s);
+        if s.phase == Phase::Wager {
+            act(s, &host, Action::Reveal);
+        } else {
+            act(s, &c, Action::Reveal);
+        }
+    }
+}
+
+// ------------------------------------------------------------ the bank
+
+#[test]
+fn clue_bank_is_sane() {
+    assert!(BANK.len() >= 2 * COLS, "enough categories for two boards");
+    let mut names = HashSet::new();
+    let mut texts = HashSet::new();
+    for cat in BANK {
+        assert!(names.insert(cat.name), "duplicate category {}", cat.name);
+        assert_eq!(cat.clues.len(), ROWS);
+        for cl in &cat.clues {
+            assert!(texts.insert(cl.q), "duplicate clue {}", cl.q);
+            assert!(!cl.q.trim().is_empty() && !cl.a.trim().is_empty());
+            let opts: HashSet<String> = std::iter::once(cl.a).chain(cl.w).map(|x| x.trim().to_lowercase()).collect();
+            assert_eq!(opts.len(), 4, "four distinct options for {}", cl.q);
+            assert!(cl.w.iter().all(|w| !w.trim().is_empty()));
+            assert!(cl.q.len() < 120, "clue fits the TV: {}", cl.q);
+            for o in std::iter::once(cl.a).chain(cl.w) {
+                assert!(o.len() <= 24, "option fits a phone button: {o}");
+            }
+        }
+    }
+    assert!(FINALS.len() >= 4);
+    for f in FINALS {
+        assert!(texts.insert(f.clue.q));
+        let opts: HashSet<&str> = std::iter::once(f.clue.a).chain(f.clue.w).collect();
+        assert_eq!(opts.len(), 4);
+    }
+    assert!(BANK.len() * ROWS >= 60);
+}
+
+#[test]
+fn options_are_shuffled_and_hold_the_answer() {
+    let mut at = HashSet::new();
+    for seed in 0..40 {
+        let mut s = new(2, seed);
+        let (c, r) = pick(&mut s, false);
+        let o = s.open.as_ref().unwrap();
+        let clue = s.clue_of(c, r);
+        assert_eq!(o.opts[o.correct], clue.a);
+        let mut sorted = o.opts.clone();
+        sorted.sort();
+        let mut want: Vec<String> = std::iter::once(clue.a).chain(clue.w).map(String::from).collect();
+        want.sort();
+        assert_eq!(sorted, want);
+        at.insert(o.correct);
+    }
+    assert_eq!(at.len(), 4, "the right option lands in every slot");
+}
+
+// ------------------------------------------------------------- the board
+
+#[test]
+fn setup_deals_two_boards() {
+    let mut boards = HashSet::new();
+    for seed in 0..20 {
+        let s = new(3, seed);
+        assert_eq!(s.order, vec!["a", "b", "c"]);
+        assert_eq!(s.phase, Phase::Pick);
+        assert_eq!(s.board.cats.len(), COLS);
+        let all: HashSet<usize> = s.board.cats.iter().chain(&s.next_cats).copied().collect();
+        assert_eq!(all.len(), 2 * COLS, "round two gets fresh categories");
+        assert!(s.board.jackpot.1 >= 1, "the Jackpot is never a 100 clue");
+        assert_eq!(s.board.left(), COLS * ROWS);
+        assert_eq!(s.host, "a");
+        boards.insert(s.board.cats.clone());
+    }
+    assert!(boards.len() > 10, "boards vary");
+}
+
+#[test]
+fn host_is_the_first_human() {
+    let mut ps = players(3);
+    ps[0].bot = true;
+    let s = G::setup(&ps, 1);
+    assert_eq!(s.host, "b");
+    assert!(s.seats["a"].bot);
+}
+
+#[test]
+fn control_picks_and_others_cannot() {
+    let mut s = new(3, 4);
+    let c = ctrl(&s);
+    let other = s.order.iter().find(|p| **p != c && **p != s.host).cloned().unwrap();
+    let (col, row) = cell(&s, false);
+    illegal(&mut s, &other, Action::Pick { col, row });
+    illegal(&mut s, &c, Action::Pick { col: 9, row: 0 });
+    illegal(&mut s, &c, Action::Pick { col: 0, row: 7 });
+    illegal(&mut s, "zz", Action::Pick { col, row });
+    act(&mut s, &c, Action::Pick { col, row });
+    assert_eq!(s.phase, Phase::Buzz);
+    let o = s.open.as_ref().unwrap();
+    assert_eq!((o.col, o.row, o.value), (col, row, value_of(1, row)));
+    // Close it; the cell is gone.
+    act(&mut s, &c, Action::Reveal);
+    assert_eq!(s.phase, Phase::Pick);
+    assert!(s.board.used[col][row]);
+    illegal(&mut s, &c, Action::Pick { col, row });
+}
+
+#[test]
+fn the_host_can_pick_for_the_controller() {
+    let mut s = new(3, 5);
+    s.control = 1;
+    let (col, row) = cell(&s, false);
+    act(&mut s, "a", Action::Pick { col, row });
+    assert_eq!(s.phase, Phase::Buzz);
+    assert_eq!(ctrl(&s), "b", "control does not move");
+}
+
+// --------------------------------------------------------------- buzzing
+
+#[test]
+fn first_buzz_wins_and_late_buzzes_queue() {
+    let mut s = new(4, 6);
+    pick(&mut s, false);
+    act(&mut s, "c", Action::Buzz);
+    assert_eq!(s.phase, Phase::Answer);
+    assert_eq!(s.open.as_ref().unwrap().answerer.as_deref(), Some("c"));
+    assert_eq!(s.seats["c"].won, 1);
+    assert_eq!(s.buzz_seq, 1);
+    act(&mut s, "a", Action::Buzz);
+    act(&mut s, "d", Action::Buzz);
+    illegal(&mut s, "a", Action::Buzz);
+    assert_eq!(s.open.as_ref().unwrap().buzzes, vec!["c", "a", "d"]);
+    // Only the buzz winner answers.
+    let k = correct(&s);
+    illegal(&mut s, "a", Action::Answer { opt: k });
+    illegal(&mut s, "c", Action::Answer { opt: 4 });
+    assert_eq!(s.seats["a"].won, 0);
+}
+
+#[test]
+fn right_answer_scores_and_takes_control() {
+    let mut s = new(3, 7);
+    s.control = 0;
+    let (col, row) = pick(&mut s, false);
+    act(&mut s, "b", Action::Buzz);
+    let k = correct(&s);
+    act(&mut s, "b", Action::Answer { opt: k });
+    assert_eq!(s.seats["b"].score, value_of(1, row));
+    assert_eq!(s.seats["b"].right, 1);
+    assert_eq!(ctrl(&s), "b");
+    assert_eq!(s.phase, Phase::Pick);
+    assert!(s.board.used[col][row]);
+    let l = s.last.as_ref().unwrap();
+    assert_eq!(l.how, How::Right);
+    assert_eq!(l.by.as_deref(), Some("b"));
+    assert_eq!(l.answer, l.opts[l.correct]);
+    assert!(s.open.is_none());
+}
+
+#[test]
+fn wrong_answer_costs_and_lets_others_buzz_again() {
+    let mut s = new(3, 8);
+    s.control = 0;
+    let (_, row) = pick(&mut s, false);
+    let v = value_of(1, row);
+    act(&mut s, "b", Action::Buzz);
+    let w = wrong_opt(&s);
+    act(&mut s, "b", Action::Answer { opt: w });
+    assert_eq!(s.seats["b"].score, -v);
+    assert_eq!(s.seats["b"].wrong, 1);
+    assert_eq!(s.phase, Phase::Buzz, "the others may buzz again");
+    let o = s.open.as_ref().unwrap();
+    assert_eq!(o.struck, vec![Strike { pid: "b".into(), pick: w }]);
+    assert!(o.answerer.is_none() && o.buzzes.is_empty());
+    illegal(&mut s, "b", Action::Buzz);
+    illegal(&mut s, "b", Action::Pass);
+    act(&mut s, "c", Action::Buzz);
+    // The struck option can't be picked again.
+    illegal(&mut s, "c", Action::Answer { opt: w });
+    let k = correct(&s);
+    act(&mut s, "c", Action::Answer { opt: k });
+    assert_eq!(s.seats["c"].score, v);
+    assert_eq!(ctrl(&s), "c");
+    let l = s.last.as_ref().unwrap();
+    assert_eq!(l.struck.len(), 1);
+}
+
+#[test]
+fn everyone_wrong_reveals_the_answer() {
+    let mut s = new(2, 9);
+    s.control = 0;
+    pick(&mut s, false);
+    act(&mut s, "a", Action::Buzz);
+    let w = wrong_opt(&s);
+    act(&mut s, "a", Action::Answer { opt: w });
+    act(&mut s, "b", Action::Buzz);
+    let w = wrong_opt(&s);
+    act(&mut s, "b", Action::Answer { opt: w });
+    assert_eq!(s.phase, Phase::Pick);
+    assert_eq!(s.last.as_ref().unwrap().how, How::Nobody);
+    assert_eq!(ctrl(&s), "a", "control stays");
+}
+
+#[test]
+fn no_free_points_for_the_last_option() {
+    let mut s = new(5, 10);
+    pick(&mut s, false);
+    for p in ["a", "b", "c"] {
+        act(&mut s, p, Action::Buzz);
+        let w = wrong_opt(&s);
+        act(&mut s, p, Action::Answer { opt: w });
+    }
+    assert_eq!(s.phase, Phase::Pick, "only the answer was left");
+    assert_eq!(s.last.as_ref().unwrap().struck.len(), 3);
+}
+
+#[test]
+fn nobody_knows() {
+    // Everyone passes.
+    let mut s = new(3, 11);
+    pick(&mut s, false);
+    act(&mut s, "a", Action::Pass);
+    illegal(&mut s, "a", Action::Pass);
+    illegal(&mut s, "a", Action::Buzz);
+    act(&mut s, "b", Action::Pass);
+    assert_eq!(s.phase, Phase::Buzz);
+    act(&mut s, "c", Action::Pass);
+    assert_eq!(s.phase, Phase::Pick);
+    assert_eq!(s.last.as_ref().unwrap().how, How::Nobody);
+    assert!(s.seats.values().all(|x| x.score == 0));
+
+    // The controller says "Nobody knows"; someone else can't.
+    let mut s = new(3, 12);
+    s.control = 1;
+    pick(&mut s, false);
+    illegal(&mut s, "c", Action::Reveal);
+    act(&mut s, "b", Action::Reveal);
+    assert_eq!(s.phase, Phase::Pick);
+
+    // The host closes a stalled answer, without a penalty.
+    let mut s = new(3, 13);
+    pick(&mut s, false);
+    act(&mut s, "b", Action::Buzz);
+    illegal(&mut s, "c", Action::Reveal);
+    illegal(&mut s, "b", Action::Reveal);
+    act(&mut s, "a", Action::Reveal);
+    assert_eq!(s.phase, Phase::Pick);
+    assert_eq!(s.seats["b"].score, 0);
+
+    // But the host can't dodge their own answer.
+    let mut s = new(3, 14);
+    pick(&mut s, false);
+    act(&mut s, "a", Action::Buzz);
+    illegal(&mut s, "a", Action::Reveal);
+}
+
+// --------------------------------------------------------------- jackpot
+
+#[test]
+fn jackpot_wager_limits_and_scoring() {
+    let mut s = new(3, 15);
+    s.control = 1;
+    let (_, row) = pick(&mut s, true);
+    assert_eq!(s.phase, Phase::Wager);
+    let v = G::public_view(&s);
+    let clue = v.clue.as_ref().unwrap();
+    assert!(clue.jackpot && clue.text.is_empty() && clue.opts.is_empty(), "the clue waits for the wager");
+    illegal(&mut s, "b", Action::Buzz);
+    illegal(&mut s, "c", Action::Wager { amount: 100 });
+    illegal(&mut s, "b", Action::Wager { amount: 4 });
+    illegal(&mut s, "b", Action::Wager { amount: 501 });
+    act(&mut s, "b", Action::Wager { amount: 500 });
+    assert_eq!(s.phase, Phase::Answer);
+    illegal(&mut s, "c", Action::Buzz);
+    let k = correct(&s);
+    act(&mut s, "b", Action::Answer { opt: k });
+    assert_eq!(s.seats["b"].score, 500);
+    assert!(s.last.as_ref().unwrap().jackpot);
+    let _ = row;
+
+    // With a big score you may wager it all; wrong loses the wager.
+    let mut s = new(2, 16);
+    s.control = 0;
+    s.seats.get_mut("a").unwrap().score = 1200;
+    pick(&mut s, true);
+    illegal(&mut s, "a", Action::Wager { amount: 1201 });
+    act(&mut s, "a", Action::Wager { amount: 1200 });
+    let w = wrong_opt(&s);
+    act(&mut s, "a", Action::Answer { opt: w });
+    assert_eq!(s.seats["a"].score, 0);
+    assert_eq!(s.phase, Phase::Pick, "nobody else buzzes on a Jackpot");
+    assert_eq!(s.last.as_ref().unwrap().how, How::Wrong);
+
+    // The host can skip a stalled wager.
+    let mut s = new(2, 17);
+    s.control = 1;
+    pick(&mut s, true);
+    illegal(&mut s, "b", Action::Reveal);
+    act(&mut s, "a", Action::Reveal);
+    assert_eq!(s.phase, Phase::Pick);
+    assert_eq!(s.last.as_ref().unwrap().how, How::Skipped);
+}
+
+// ----------------------------------------------------------------- final
+
+#[test]
+fn final_wagers_and_answers_stay_secret() {
+    let mut s = new(3, 18);
+    clear_board(&mut s);
+    assert_eq!(s.phase, Phase::FinalWager);
+    s.seats.get_mut("a").unwrap().score = 1000;
+    s.seats.get_mut("b").unwrap().score = 600;
+    s.seats.get_mut("c").unwrap().score = -200;
+
+    let v = G::public_view(&s);
+    let f = v.fin.as_ref().unwrap();
+    assert!(!f.cat.is_empty() && f.text.is_empty() && f.opts.is_empty(), "only the category before the wagers");
+
+    illegal(&mut s, "a", Action::Wager { amount: 1001 });
+    illegal(&mut s, "a", Action::Wager { amount: -1 });
+    illegal(&mut s, "c", Action::Wager { amount: 1 });
+    act(&mut s, "a", Action::Wager { amount: 777 });
+    illegal(&mut s, "a", Action::Wager { amount: 5 });
+    act(&mut s, "c", Action::Wager { amount: 0 });
+
+    let pub_json = serde_json::to_string(&G::public_view(&s)).unwrap();
+    assert!(!pub_json.contains("777"), "wagers are secret");
+    let b_json = serde_json::to_string(&G::private_view(&s, "b")).unwrap();
+    assert!(!b_json.contains("777"), "another phone can't see a wager");
+    let a_view = G::private_view(&s, "a");
+    assert_eq!(a_view.mine.as_ref().unwrap().my_wager, Some(777));
+    assert_eq!(G::public_view(&s).fin.unwrap().wagered, vec!["a", "c"]);
+
+    act(&mut s, "b", Action::Wager { amount: 600 });
+    assert_eq!(s.phase, Phase::FinalAnswer);
+    let v = G::public_view(&s);
+    assert!(!v.fin.as_ref().unwrap().text.is_empty());
+    assert_eq!(v.fin.as_ref().unwrap().opts.len(), 4);
+
+    let k = s.fin.as_ref().unwrap().correct;
+    let w = (k + 1) % 4;
+    act(&mut s, "a", Action::Answer { opt: w });
+    illegal(&mut s, "a", Action::Answer { opt: k });
+    act(&mut s, "b", Action::Answer { opt: k });
+    let pv = G::private_view(&s, "c");
+    assert_eq!(pv.mine.as_ref().unwrap().my_pick, None);
+    let c_json = serde_json::to_value(&pv).unwrap();
+    assert!(c_json["fin"].get("picks").is_none() && c_json["fin"].get("correct").is_none());
+    assert_eq!(G::private_view(&s, "b").mine.unwrap().my_pick, Some(k));
+
+    act(&mut s, "c", Action::Answer { opt: k });
+    assert_eq!(s.phase, Phase::Over);
+    assert_eq!(s.seats["a"].score, 1000 - 777);
+    assert_eq!(s.seats["b"].score, 1200);
+    assert_eq!(s.seats["c"].score, -200);
+    assert_eq!(s.winners, vec!["b"]);
+    let r = s.result.as_ref().unwrap();
+    assert_eq!(r.correct, k);
+    assert_eq!(r.rows.len(), 3);
+    assert!(r.rows.iter().any(|x| x.pid == "a" && x.wager == 777 && !x.right && x.after == 223));
+}
+
+#[test]
+fn host_closes_a_stalled_final() {
+    let mut s = new(3, 19);
+    clear_board(&mut s);
+    s.seats.get_mut("b").unwrap().score = 400;
+    act(&mut s, "b", Action::Wager { amount: 400 });
+    illegal(&mut s, "b", Action::Reveal);
+    act(&mut s, "a", Action::Reveal);
+    assert_eq!(s.phase, Phase::FinalAnswer);
+    let k = s.fin.as_ref().unwrap().correct;
+    act(&mut s, "b", Action::Answer { opt: k });
+    act(&mut s, "a", Action::Reveal);
+    assert_eq!(s.phase, Phase::Over);
+    assert_eq!(s.seats["b"].score, 800);
+    assert_eq!(s.winners, vec!["b"]);
+    let r = s.result.as_ref().unwrap();
+    assert!(r.rows.iter().any(|x| x.pid == "c" && x.pick.is_none() && x.wager == 0));
+}
+
+#[test]
+fn ties_share_the_win() {
+    let mut s = new(2, 20);
+    clear_board(&mut s);
+    act(&mut s, "a", Action::Reveal);
+    act(&mut s, "a", Action::Reveal);
+    assert_eq!(s.phase, Phase::Over);
+    assert_eq!(s.winners, vec!["a", "b"]);
+}
+
+#[test]
+fn second_round_doubles_and_trailing_player_picks() {
+    let mut s = new(3, 21);
+    act(&mut s, "b", Action::Rule { second: true });
+    assert_eq!(s.rounds, 2);
+    let next = s.next_cats.clone();
+    pick(&mut s, false);
+    let c = ctrl(&s);
+    act(&mut s, &c, Action::Reveal);
+    illegal(&mut s, "a", Action::Rule { second: false });
+    clear_board(&mut s);
+    // clear_board stops at the round change.
+    assert_eq!(s.round, 2);
+    assert_eq!(s.phase, Phase::Pick);
+    assert!(s.last.as_ref().unwrap().round_over);
+    assert_eq!(s.board.cats, next);
+    assert_eq!(s.board.left(), COLS * ROWS);
+    assert_eq!(G::public_view(&s).board[0].cells[4].value, 1000);
+    s.seats.get_mut("a").unwrap().score = 300;
+    s.seats.get_mut("b").unwrap().score = -100;
+    s.seats.get_mut("c").unwrap().score = 50;
+    let (_, row) = pick(&mut s, false);
+    assert_eq!(s.open.as_ref().unwrap().value, value_of(2, row));
+    act(&mut s, "a", Action::Buzz);
+    let k = correct(&s);
+    act(&mut s, "a", Action::Answer { opt: k });
+    assert_eq!(s.seats["a"].score, 300 + value_of(2, row));
+    clear_board(&mut s);
+    assert_eq!(s.phase, Phase::FinalWager);
+}
+
+#[test]
+fn second_round_starts_with_the_lowest_score() {
+    let mut s = new(3, 22);
+    act(&mut s, "a", Action::Rule { second: true });
+    s.seats.get_mut("c").unwrap().score = -500;
+    clear_board(&mut s);
+    assert_eq!(s.round, 2);
+    assert_eq!(ctrl(&s), "c");
+}
+
+#[test]
+fn rematch_deals_a_new_board() {
+    let mut s = new(2, 23);
+    clear_board(&mut s);
+    act(&mut s, "a", Action::Reveal);
+    illegal(&mut s, "a", Action::Rematch);
+    act(&mut s, "a", Action::Reveal);
+    let old = s.board.cats.clone();
+    s.seats.get_mut("b").unwrap().score = 50;
+    act(&mut s, "b", Action::Rematch);
+    assert_eq!(s.phase, Phase::Pick);
+    assert_eq!(s.game, 2);
+    assert!(s.seats.values().all(|x| x.score == 0));
+    assert_eq!(s.board.left(), COLS * ROWS);
+    assert_ne!(s.board.cats, old);
+    assert!(s.last.is_none() && s.result.is_none() && s.winners.is_empty());
+}
+
+#[test]
+fn illegal_actions_change_nothing() {
+    let mut s = new(3, 24);
+    illegal(&mut s, "a", Action::Buzz);
+    illegal(&mut s, "a", Action::Answer { opt: 0 });
+    illegal(&mut s, "a", Action::Wager { amount: 100 });
+    illegal(&mut s, "a", Action::Rematch);
+    illegal(&mut s, "a", Action::Pass);
+    illegal(&mut s, "zz", Action::Wait);
+    pick(&mut s, false);
+    illegal(&mut s, "a", Action::Pick { col: 0, row: 0 });
+    illegal(&mut s, "a", Action::Wager { amount: 100 });
+    illegal(&mut s, "a", Action::Answer { opt: 0 });
+    illegal(&mut s, "a", Action::Rule { second: true });
+}
+
+// ------------------------------------------------------------------ bots
+
+#[test]
+fn bots_finish_games_for_every_table_size() {
+    for n in 1..=8 {
+        for seed in 0..4 {
+            let mut s = new(n, 100 + seed);
+            if seed % 2 == 1 {
+                act(&mut s, "a", Action::Rule { second: true });
+            }
+            let pids = s.order.clone();
+            bot_playout::<G>(&mut s, &pids, 20000);
+            assert_eq!(s.phase, Phase::Over, "{n} bots, seed {seed}");
+            assert_eq!(s.played, 30 * s.rounds);
+            assert!(!s.winners.is_empty());
+            let right: u32 = s.seats.values().map(|x| x.right).sum();
+            assert!(right > 5, "bots get some right");
+            // And a rematch plays out too.
+            act(&mut s, "a", Action::Rematch);
+            bot_playout::<G>(&mut s, &pids, 20000);
+            assert_eq!(s.phase, Phase::Over);
+            assert_eq!(s.game, 2);
+        }
+    }
+}
+
+#[test]
+fn bots_never_buzz_the_moment_a_clue_opens() {
+    for seed in 0..30 {
+        let mut s = new(4, 200 + seed);
+        pick(&mut s, false);
+        let before = json(&s);
+        for p in s.order.clone() {
+            let mut t: State = serde_json::from_str(&before).unwrap();
+            let a = G::bot(&mut t, &p);
+            assert!(matches!(a, Some(Action::Wait)), "{p}: {a:?}");
+        }
+        // One bot step later still nobody has buzzed.
+        let next = json_bot_step::<G>(&before, "a").unwrap().unwrap();
+        let t: State = serde_json::from_str(&next).unwrap();
+        assert_eq!(t.phase, Phase::Buzz);
+        assert_eq!(t.clock, 1);
+    }
+}
+
+#[test]
+fn bots_wait_for_a_human() {
+    // a is a person; bots decide but the clue stays open for a.
+    let mut ps = players(3);
+    ps[1].bot = true;
+    ps[2].bot = true;
+    let mut s = G::setup(&ps, 300);
+    s.control = 0;
+    pick(&mut s, false);
+    let bots = vec!["b".to_string(), "c".to_string()];
+    bot_playout::<G>(&mut s, &bots, 200);
+    // Either a bot buzzed in (and answered), or both passed and a still may buzz.
+    if s.phase == Phase::Buzz {
+        assert_eq!(s.eligible(), vec!["a"]);
+        act(&mut s, "a", Action::Pass);
+        assert_eq!(s.phase, Phase::Pick);
+    } else {
+        assert_eq!(s.phase, Phase::Pick);
+    }
+    // A human controller is never picked for.
+    if ctrl(&s) == "a" {
+        let before = json(&s);
+        bot_playout::<G>(&mut s, &bots, 200);
+        assert_eq!(before, json(&s));
+    }
+}
+
+#[test]
+fn bot_final_wagers_are_sensible() {
+    let mut s = new(3, 400);
+    clear_board(&mut s);
+    s.seats.get_mut("a").unwrap().score = 2000;
+    s.seats.get_mut("b").unwrap().score = 800;
+    s.seats.get_mut("c").unwrap().score = -300;
+    let wager = |s: &mut State, p: &str| match G::bot(s, p) {
+        Some(Action::Wager { amount }) => amount,
+        x => panic!("{x:?}"),
+    };
+    assert_eq!(wager(&mut s, "a"), 0, "a runaway leader risks nothing");
+    assert_eq!(wager(&mut s, "b"), 800, "trailing goes all in");
+    assert_eq!(wager(&mut s, "c"), 0);
+    s.seats.get_mut("a").unwrap().score = 1000;
+    assert_eq!(wager(&mut s, "a"), 601, "the leader covers a doubled second place");
+}
+
+// ----------------------------------------------------------------- views
+
+#[test]
+fn json_round_trip() {
+    let mut s = new(4, 500);
+    pick(&mut s, false);
+    act(&mut s, "b", Action::Buzz);
+    let j = json(&s);
+    let back: State = serde_json::from_str(&j).unwrap();
+    assert_eq!(j, json(&back));
+    let next = couchlink_core::json_action::<G>(&j, "b", r#"{"type":"answer","opt":2}"#).unwrap();
+    assert_ne!(next, j);
+    assert!(couchlink_core::json_action::<G>(&j, "b", r#"{"type":"nope"}"#).is_err());
+    couchlink_core::json_public_view::<G>(&j).unwrap();
+    couchlink_core::json_private_view::<G>(&j, "zz").unwrap();
+}
+
+#[test]
+fn spectators_get_a_view() {
+    let s = new(2, 501);
+    let v = serde_json::to_value(G::private_view(&s, "zz")).unwrap();
+    assert_eq!(v["spectator"], true);
+    assert!(v.get("me").is_none());
+    assert!(v["board"].is_array());
+}
+
+/// Every object in a view: no key may hold the answer of an open clue.
+fn keys(v: &Value, path: &str, out: &mut Vec<String>) {
+    match v {
+        Value::Object(m) => {
+            for (k, x) in m {
+                let p = format!("{path}.{k}");
+                out.push(p.clone());
+                keys(x, &p, out);
+            }
+        }
+        Value::Array(a) => a.iter().for_each(|x| keys(x, &format!("{path}[]"), out)),
+        _ => {}
+    }
+}
+
+#[test]
+fn views_never_leak_the_answer() {
+    for n in [1, 3, 6] {
+        let mut s = new(n, 600 + n as u64);
+        act(&mut s, "a", Action::Rule { second: n == 3 });
+        let pids = s.order.clone();
+        let mut steps = 0;
+        let mut seen_open = 0;
+        while s.phase != Phase::Over && steps < 20000 {
+            let mut acted = false;
+            for p in &pids {
+                let j = json(&s);
+                if let Ok(Some(next)) = json_bot_step::<G>(&j, p) {
+                    s = serde_json::from_str(&next).unwrap();
+                    acted = true;
+                    steps += 1;
+                    check_views(&s, &pids);
+                    if s.open.is_some() {
+                        seen_open += 1;
+                    }
+                }
+            }
+            assert!(acted);
+        }
+        assert_eq!(s.phase, Phase::Over);
+        assert!(seen_open > 30);
+    }
+}
+
+fn check_views(s: &State, pids: &[String]) {
+    let mut views = vec![serde_json::to_value(G::public_view(s)).unwrap()];
+    for p in pids.iter().map(|p| p.as_str()).chain(["zz"]) {
+        views.push(serde_json::to_value(G::private_view(s, p)).unwrap());
+    }
+    for v in &views {
+        let mut ks = vec![];
+        keys(v, "", &mut ks);
+        for k in &ks {
+            assert!(!k.starts_with(".clue.") || !k.contains("correct"), "open clue leaks {k}");
+            assert!(!k.starts_with(".fin.") || !(k.contains("correct") || k.contains("picks") || k.contains("wagers")), "final leaks {k}");
+            assert!(!k.contains("knows") && !k.contains("acc") && !k.contains("rng") && !k.contains("jackpot_cell"), "leaks {k}");
+        }
+        // The Jackpot cell is never marked before it is found.
+        assert!(v.get("board").unwrap().to_string().find("jackpot").is_none());
+        if let Some(o) = &s.open {
+            if let Some(l) = v.get("last").filter(|l| !l.is_null()) {
+                assert_ne!(l["seq"].as_u64(), Some(o.seq as u64), "the open clue's answer is not in last");
+            }
+        }
+        if s.phase != Phase::Over {
+            assert!(v["result"].is_null());
+        }
+    }
+    // Others' final wagers and picks only on their own phone.
+    if let Some(f) = &s.fin {
+        for p in pids {
+            let v = serde_json::to_value(G::private_view(s, p)).unwrap();
+            assert_eq!(v["my_wager"].as_i64(), f.wagers.get(p).copied());
+        }
+    }
+}
