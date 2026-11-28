@@ -41,9 +41,14 @@ try {
         await p.click('[data-bid="10"]');
         await p.click('[data-bid="10"]');
         await p.click('[data-a="bid"]');
-        await p.until(`document.body.innerText.includes('Your sealed bid: $20')`);
-        const tv = await s.tv.eval(`document.querySelector('.mo-status')?.innerText || ''`);
-        assert.ok(!tv.includes('$'), `the TV never shows a sealed bid: ${tv}`);
+        // If Ann bid last the auction closes at once (and the TV reveals every
+        // bid, as it should); otherwise her bid stays sealed.
+        const open = await p.until(`document.body.innerText.includes('Your sealed bid: $20') ? 'open'
+          : !document.querySelector('[data-a="bid"]') ? 'closed' : ''`);
+        if (open === 'open') {
+          const tv = await s.tv.eval(`document.querySelector('.mo-status')?.innerText || ''`);
+          assert.ok(!tv.includes('$'), `the TV never shows a sealed bid: ${tv}`);
+        }
         bids++;
         log('sealed bid placed');
         acted = true;
