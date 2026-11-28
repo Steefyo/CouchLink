@@ -1,161 +1,10 @@
-// Battleship — TV shows both oceans with shots only; ships appear once sunk.
+// Battleship renderers. The rules live in rust/games/battleship (wasm).
+// TV shows both oceans with shots only; ships appear once sunk.
 // Each phone shows your own fleet and a targeting grid.
 
 import { esc, onTap, vibrate, cellName, COLS, colorById } from '../ui.js';
 
 const SIZE = 10;
-const FLEET = [
-  { id: 'carrier', name: 'Carrier', len: 5 },
-  { id: 'battleship', name: 'Battleship', len: 4 },
-  { id: 'cruiser', name: 'Cruiser', len: 3 },
-  { id: 'submarine', name: 'Submarine', len: 3 },
-  { id: 'destroyer', name: 'Destroyer', len: 2 },
-];
-
-// ------------------------------------------------------------------ rules
-
-export function shipCells(s) {
-  const out = [];
-  for (let i = 0; i < s.len; i++) out.push(s.dir === 'h' ? [s.r, s.c + i] : [s.r + i, s.c]);
-  return out;
-}
-
-export function fleetValid(ships) {
-  const seen = new Set();
-  for (const s of ships) {
-    for (const [r, c] of shipCells(s)) {
-      if (r < 0 || c < 0 || r >= SIZE || c >= SIZE) return false;
-      const k = r * SIZE + c;
-      if (seen.has(k)) return false;
-      seen.add(k);
-    }
-  }
-  return true;
-}
-
-export function randomFleet(rand = Math.random) {
-  for (;;) {
-    const ships = [];
-    let ok = true;
-    for (const f of FLEET) {
-      let placed = false;
-      for (let tries = 0; tries < 200 && !placed; tries++) {
-        const dir = rand() < 0.5 ? 'h' : 'v';
-        const r = Math.floor(rand() * (dir === 'v' ? SIZE - f.len + 1 : SIZE));
-        const c = Math.floor(rand() * (dir === 'h' ? SIZE - f.len + 1 : SIZE));
-        const s = { ...f, r, c, dir };
-        if (fleetValid([...ships, s])) { ships.push(s); placed = true; }
-      }
-      if (!placed) { ok = false; break; }
-    }
-    if (ok) return ships;
-  }
-}
-
-const isHit = (side, r, c) => side.shots.some((s) => s.r === r && s.c === c);
-const shipSunk = (side, ship) => shipCells(ship).every(([r, c]) => isHit(side, r, c));
-const afloat = (side) => side.ships.filter((s) => !shipSunk(side, s)).length;
-
-function freshSides(order) {
-  const sides = {};
-  for (const pid of order) sides[pid] = { ships: randomFleet(), shots: [], ready: false, buzz: 0 };
-  return sides;
-}
-
-function setup(players) {
-  const order = players.map((p) => p.pid);
-  return { phase: 'place', order, turn: 0, sides: freshSides(order), last: null, seq: 0, winner: null, round: 1 };
-}
-
-function other(state, pid) {
-  return state.order.find((p) => p !== pid);
-}
-
-function action(state, pid, a) {
-  const me = state.sides[pid];
-  if (!me || !a) return;
-
-  if (state.phase === 'place') {
-    if (a.type === 'shuffle' && !me.ready) me.ships = randomFleet();
-    if (a.type === 'move' && !me.ready) {
-      const idx = me.ships.findIndex((s) => s.id === a.ship);
-      if (idx < 0) return;
-      const moved = { ...me.ships[idx], r: a.r | 0, c: a.c | 0, dir: a.dir === 'v' ? 'v' : 'h' };
-      const next = me.ships.map((s, i) => (i === idx ? moved : s));
-      if (fleetValid(next)) me.ships = next;
-    }
-    if (a.type === 'ready') me.ready = !me.ready;
-    if (state.order.every((p) => state.sides[p].ready)) state.phase = 'fire';
-    return;
-  }
-
-  if (state.phase === 'fire' && a.type === 'fire') {
-    if (state.order[state.turn] !== pid) return;
-    const r = a.r | 0, c = a.c | 0;
-    if (r < 0 || c < 0 || r >= SIZE || c >= SIZE) return;
-    const target = state.sides[other(state, pid)];
-    if (isHit(target, r, c)) return; // already shot there
-    const ship = target.ships.find((s) => shipCells(s).some(([sr, sc]) => sr === r && sc === c));
-    target.shots.push({ r, c, hit: !!ship });
-    const sunk = ship && shipSunk(target, ship) ? ship.name : null;
-    if (ship) target.buzz++;
-    state.seq++;
-    state.last = { seq: state.seq, by: pid, target: other(state, pid), r, c, hit: !!ship, sunk };
-    if (afloat(target) === 0) {
-      state.phase = 'over';
-      state.winner = pid;
-    } else {
-      state.turn = 1 - state.turn;
-    }
-    return;
-  }
-
-  if (state.phase === 'over' && a.type === 'rematch') {
-    state.order.reverse(); // the other captain fires first next round
-    Object.assign(state, {
-      phase: 'place', turn: 0, sides: freshSides(state.order), last: null, winner: null, round: state.round + 1,
-    });
-  }
-}
-
-// ------------------------------------------------------------------ views
-
-function publicBoard(state, pid) {
-  const side = state.sides[pid];
-  const reveal = state.phase === 'over';
-  return {
-    shots: side.shots,
-    sunk: side.ships.filter((s) => reveal || shipSunk(side, s)).map((s) => ({
-      name: s.name, cells: shipCells(s), sunk: shipSunk(side, s),
-    })),
-    afloat: afloat(side),
-    ready: side.ready,
-  };
-}
-
-function publicView(state) {
-  const boards = {};
-  for (const pid of state.order) boards[pid] = publicBoard(state, pid);
-  return {
-    phase: state.phase, order: state.order, turn: state.order[state.turn],
-    boards, last: state.last, winner: state.winner, round: state.round,
-  };
-}
-
-function privateView(state, pid) {
-  const pub = publicView(state);
-  const side = state.sides[pid];
-  if (!side) return { ...pub, spectator: true };
-  return {
-    ...pub,
-    me: pid,
-    opp: other(state, pid),
-    fleet: side.ships.map((s) => ({ ...s, cells: shipCells(s), sunk: shipSunk(side, s) })),
-    incoming: side.shots,
-    ready: side.ready,
-    buzz: side.buzz,
-  };
-}
 
 // ---------------------------------------------------------------- shared UI
 
@@ -362,10 +211,6 @@ export default {
   name: 'Battleship',
   blurb: 'Hide your fleet on your phone. Shots land on the TV.',
   players: [2, 2],
-  setup,
-  action,
-  publicView,
-  privateView,
   renderTV,
   renderPhone,
 };

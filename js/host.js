@@ -3,6 +3,7 @@
 
 import { hostRoom, randomRoomCode, useLocalTransport } from './net.js';
 import { GAMES, COMING_SOON, gameById } from './games/index.js';
+import { loadAll, logicFor } from './logic.js';
 import { esc, onTap, PLAYER_COLORS, colorById } from './ui.js';
 
 const SAVE_KEY = 'couchlink-host';
@@ -79,7 +80,13 @@ function handle(pid, m) {
       if (isLead) toLobby();
       break;
     case 'act':
-      if (S.screen === 'game') gameById(S.gameId)?.action(S.game, pid, m.a);
+      if (S.screen === 'game') {
+        try {
+          S.game = logicFor(S.gameId).action(S.game, pid, m.a);
+        } catch (e) {
+          console.warn('[couchlink] action rejected', m.a, e);
+        }
+      }
       break;
     default: return;
   }
@@ -88,12 +95,13 @@ function handle(pid, m) {
 
 function startGame(id) {
   const g = gameById(id);
+  const L = logicFor(id);
   const ps = connected();
-  if (!g || ps.length < g.players[0]) return;
+  if (!g || !L || ps.length < g.players[0]) return;
   const seats = ps.slice(0, g.players[1]).map(({ pid, name, color }) => ({ pid, name, color }));
   S.screen = 'game';
   S.gameId = id;
-  S.game = g.setup(seats);
+  S.game = L.setup(seats);
 }
 
 function toLobby() {
@@ -104,7 +112,25 @@ function toLobby() {
 
 // ----------------------------------------------------------------- update
 
+// Runs a view function; if the saved state no longer fits the rules (e.g.
+// after an update), the game ends instead of breaking the TV.
+function view(fn) {
+  try {
+    return fn(logicFor(S.gameId));
+  } catch (e) {
+    console.warn('[couchlink] game state unusable, back to the lobby', e);
+    toLobby();
+    return null;
+  }
+}
+
+const playable = (g) => !!logicFor(g.id);
+
 function update() {
+  if (S.screen === 'game') {
+    view((L) => L.publicView(S.game));
+    if (!gameById(S.gameId)) toLobby();
+  }
   save();
   renderTV();
   const g = S.screen === 'game' ? gameById(S.gameId) : null;
@@ -115,11 +141,11 @@ function update() {
     const p = S.players.find((x) => x.pid === pid);
     const me = { pid, name: p.name, color: p.color, lead: pid === leadPid };
     if (g) {
-      conn.send({ t: 'state', screen: 'game', gameId: g.id, gameName: g.name, me, players, view: g.privateView(S.game, pid) });
+      conn.send({ t: 'state', screen: 'game', gameId: g.id, gameName: g.name, me, players, view: view((L) => L.privateView(S.game, pid)) });
     } else {
       conn.send({
         t: 'state', screen: 'lobby', room: S.room, me, players,
-        games: GAMES.map((x) => ({ id: x.id, name: x.name, blurb: x.blurb, min: x.players[0], max: x.players[1], ok: n >= x.players[0] })),
+        games: GAMES.map((x) => ({ id: x.id, name: x.name, blurb: x.blurb, min: x.players[0], max: x.players[1], ok: n >= x.players[0] && playable(x) })),
       });
     }
   }
@@ -179,10 +205,10 @@ function renderTV() {
       <h3>Games</h3>
       <div class="games">
         ${GAMES.map((g) => {
-          const ok = n >= g.players[0];
+          const ok = n >= g.players[0] && playable(g);
           const range = g.players[0] === g.players[1] ? `${g.players[0]} players` : `${g.players[0]}–${g.players[1]} players`;
           return `<button class="game ${ok ? '' : 'wait'}" data-start="${g.id}" ${ok ? '' : 'disabled'}>
-            <b>${esc(g.name)}</b><span>${esc(g.blurb)}</span><small>${range}</small></button>`;
+            <b>${esc(g.name)}</b><span>${esc(g.blurb)}</span><small>${playable(g) ? range : 'Rules did not load'}</small></button>`;
         }).join('')}
         ${COMING_SOON.map((name) => `<div class="game soon"><b>${esc(name)}</b><small>Coming soon</small></div>`).join('')}
       </div>
@@ -200,7 +226,7 @@ function renderGameTV() {
     </header>
     <div id="table"></div>
   </div>`;
-  g.renderTV(document.getElementById('table'), g.publicView(S.game), { players: playerMap() });
+  g.renderTV(document.getElementById('table'), logicFor(S.gameId).publicView(S.game), { players: playerMap() });
   const offline = S.players.filter((p) => !links.has(p.pid) && S.game?.order?.includes(p.pid));
   if (offline.length) {
     app.insertAdjacentHTML('beforeend', `<div class="toast">Waiting for ${offline.map((p) => esc(p.name)).join(', ')} to reconnect…</div>`);
@@ -219,6 +245,7 @@ onTap(app, '[data-kick]', (b) => {
 
 async function open() {
   app.innerHTML = '<div class="center-screen"><div class="brand big">Couch<b>Link</b></div><p class="muted">Opening a room…</p></div>';
+  await loadAll(GAMES.map((g) => g.id));
   const saved = S.room;
   for (let attempt = 0; attempt < 6; attempt++) {
     // After a TV refresh the broker may hold the old code for a few seconds,

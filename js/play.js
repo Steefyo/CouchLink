@@ -1,6 +1,6 @@
 // The phone: links to a TV by room code and acts as that player's controller.
 
-import { joinRoom, normalizeRoomCode } from './net.js';
+import { joinRoom, normalizeRoomCode, useLocalTransport } from './net.js';
 import { gameById } from './games/index.js';
 import { esc, onTap, PLAYER_COLORS, colorById } from './ui.js';
 
@@ -8,11 +8,13 @@ const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
 
 let room = normalizeRoomCode(params.get('room'));
-let name = localStorage.getItem('couchlink-name') || '';
-let token = localStorage.getItem('couchlink-token');
+// With ?local=1 every tab is its own phone, so the identity lives per tab.
+const idStore = useLocalTransport() ? sessionStorage : localStorage;
+let name = idStore.getItem('couchlink-name') || '';
+let token = idStore.getItem('couchlink-token');
 if (!token) {
   token = (crypto.randomUUID?.() || Math.random().toString(36).slice(2) + Date.now().toString(36));
-  localStorage.setItem('couchlink-token', token);
+  idStore.setItem('couchlink-token', token);
 }
 
 let link = null;       // { send, close }
@@ -39,7 +41,7 @@ function showJoin(error) {
     room = normalizeRoomCode(form.room.value);
     name = form.name.value.trim().slice(0, 16);
     if (room.length !== 4) return showJoin('Room codes are 4 letters.');
-    localStorage.setItem('couchlink-name', name);
+    idStore.setItem('couchlink-name', name);
     const u = new URL(location.href);
     u.searchParams.set('room', room);
     history.replaceState(null, '', u);
@@ -170,7 +172,7 @@ function openMenu() {
     sheet.remove();
     if (m === 'rename') {
       const n = prompt('Your name', name);
-      if (n && n.trim()) { name = n.trim().slice(0, 16); localStorage.setItem('couchlink-name', name); send({ t: 'rename', name }); }
+      if (n && n.trim()) { name = n.trim().slice(0, 16); idStore.setItem('couchlink-name', name); send({ t: 'rename', name }); }
     }
     if (m === 'lobby') send({ t: 'lobby' });
     if (m === 'leave') { wantOnline = false; last = null; link?.close(); link = null; showJoin(); }

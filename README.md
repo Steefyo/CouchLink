@@ -19,36 +19,56 @@ Phones that drop out (screen lock, refresh) rejoin as the same player automatica
 | Battleship | 2 | Playable |
 | Stratego, Picture Poker, Monopoly, Catan, Risk, Triominos, Dominoes, Rolit, Chess, Xiangqi, Go, Snakes & Ladders | – | Coming soon |
 
-## Hosting on GitHub Pages
-
-Settings → Pages → *Deploy from a branch* → `main` / root. The site will be at `https://<user>.github.io/CouchLink/`.
-
 ## Developing
 
-Any static file server works:
+The rules of every game are written in Rust and compiled to WebAssembly; the pages, rendering and networking are plain HTML/CSS/JS. Only the TV runs the rules. Phones just draw the views the TV sends them.
+
+Build the wasm into `pkg/` (not committed), then serve the folder with any static server:
 
 ```sh
+scripts/build.sh            # needs Rust, the wasm32-unknown-unknown target and wasm-bindgen-cli 0.2.130
+scripts/build-docker.sh     # the same, inside a Rust container
 python3 -m http.server 8000
 ```
 
-Add `?local=1` to the URL (e.g. `http://localhost:8000/host.html?local=1`) to link tabs of one browser through `BroadcastChannel` instead of the network — handy for testing with a TV tab and several phone tabs side by side.
+Add `?local=1` to the URL (e.g. `http://localhost:8000/host.html?local=1`) to link tabs of one browser through `BroadcastChannel` instead of the network. Each tab is then its own phone, so a TV tab and several phone tabs side by side make a full table.
 
-Rules tests: `node tests/battleship.test.mjs`
+Tests:
+
+```sh
+cargo test --manifest-path rust/Cargo.toml --workspace   # rules
+node tests/e2e/battleship.mjs                            # TV + phones in headless Chrome/Edge (build first)
+node tests/e2e/harness.mjs <game-id> <players>           # screenshot every screen of a fresh game
+```
 
 ### Layout
 
 ```
-index.html          landing page (host or join)
-host.html           the TV
-play.html           the phone controller
-js/net.js           PeerJS + local transports
-js/host.js          rooms, players, lobby, game state (the TV is authoritative)
-js/play.js          phone shell: join, reconnect, lobby, menu
-js/games/index.js   game registry and the game module contract
-js/games/*.js       one file per game
-vendor/             PeerJS and qrcode-generator (MIT)
+index.html            landing page (host or join)
+host.html             the TV
+play.html             the phone controller
+js/net.js             PeerJS + local transports
+js/host.js            rooms, players, lobby; keeps the game state (the TV is authoritative)
+js/logic.js           loads each game's wasm rules for the TV
+js/play.js            phone shell: join, reconnect, lobby, menu
+js/games/index.js     game registry
+js/games/<id>.js      a game's TV and phone renderers
+rust/core             the Game trait, JSON bridge, wasm export macro, seeded RNG
+rust/games/<id>       a game's rules, one crate per game, with cargo tests
+scripts/              wasm build
+tests/e2e/            headless browser harness and play-throughs
+vendor/               PeerJS and qrcode-generator (MIT)
+reference/            the original games and the TV + phone design sketches (not part of the site)
 ```
 
 ### Adding a game
 
-A game is one module exporting `setup`, `action`, `publicView`, `privateView`, `renderTV` and `renderPhone` (see `js/games/index.js`). The TV keeps the state and runs `action` for every phone input; the TV only ever renders the public view, and each phone gets only its own private view, so hidden information never leaves the TV.
+1. **Rules**: a crate in `rust/games/<id>` named `couchlink-<id>` (`crate-type = ["cdylib", "rlib"]`) that implements `couchlink_core::Game` and ends with `export_game!(MyGame);`. The workspace picks it up automatically. See `rust/core/src/lib.rs` for the contract and `rust/games/battleship` for a full example:
+   - `setup(players, seed)` builds the state. It must have a top-level `order` with the seated pids, and keep an `Rng` for any randomness.
+   - `action(state, pid, action)` applies one phone action. Illegal or out-of-turn actions change nothing.
+   - `public_view(state)` is the TV. It never holds hidden information.
+   - `private_view(state, pid)` is one phone: the table plus that player's secrets and whatever its buttons need, such as legal moves. Unseated pids get a spectator view.
+2. **Renderers**: `js/games/<id>.js` exporting `{ id, name, blurb, players: [min, max], renderTV, renderPhone }`, registered in `js/games/index.js`.
+3. **Tests**: cargo tests for the rules, including that `public_view` leaks nothing.
+
+Design rules: the TV is the public table and the phone is your hand. Where a game has dice, the phone is the dice (tap to roll). Big moments play out on the TV, and the affected player's phone vibrates.
