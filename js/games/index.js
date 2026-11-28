@@ -18,11 +18,12 @@ import picturePoker from './picture-poker.js';
 import triominos from './triominos.js';
 import chess from './chess.js';
 import xiangqi from './xiangqi.js';
+import snakesLadders from './snakes-ladders.js';
 
-export const GAMES = [battleship, stratego, picturePoker, triominos, chess, xiangqi];
+export const GAMES = [battleship, stratego, picturePoker, triominos, chess, xiangqi, snakesLadders];
 
 // Shown greyed out in the lobby until they are ported.
-export const COMING_SOON = ['Monopoly', 'Catan', 'Risk', 'Dominoes', 'Rolit', 'Go', 'Snakes & Ladders'];
+export const COMING_SOON = ['Monopoly', 'Catan', 'Risk', 'Dominoes', 'Rolit', 'Go'];
 
 export const gameById = (id) => GAMES.find((g) => g.id === id);
 
