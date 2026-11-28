@@ -505,7 +505,7 @@ function choiceHTML(m, name, colorOf) {
   else if (m.kind === 'home') tag = '<span class="tag safe">into the home column</span>';
   else if (m.kind === 'up') tag = '<span class="tag safe">up the home column</span>';
   else if (m.kind === 'out') tag = '<span class="tag">onto your start square</span>';
-  else tag = `<span class="tag">${m.to - m.from} spaces · ${40 - m.to} to go</span>`;
+  else tag = `<span class="tag">${m.to - m.from} space${m.to - m.from === 1 ? '' : 's'} · ${40 - m.to} to go</span>`;
   return `<button class="ld-choice ${m.capture ? 'cap' : ''}" data-move="${m.pawn}">
     <span class="ico">${icon}</span><span class="txt"><b>${title}</b>${tag}</span></button>`;
 }
@@ -581,7 +581,6 @@ function renderPhone(el, v, ctx) {
       ${dieHTML(dieN, tumbling ? 'tumble' : canRoll ? 'ready' : '')}</button>` : `<div class="ld-rolled">${dieHTML(v.phase === 'over' ? null : v.rolled, 'mini')}</div>`}
     <p class="ld-note">${caption}</p>
     ${body}
-    <div class="ld-mini ${choosing ? 'live' : ''}">${boardSVG(v, colorOf, { targets, movable, mine: v.me, small: true })}</div>
     <div class="ld-stats">
       <div><b>${homeN}<small>/4</small></b><span>home</span></div>
       <div><b>${me.pawns.filter((p) => p >= 0 && p < 40).length}</b><span>on the board</span></div>
@@ -607,11 +606,6 @@ function renderPhone(el, v, ctx) {
     send({ type: 'move', pawn });
   };
   onTap(el, '[data-move]', (b) => pick(+b.dataset.move));
-  onTap(el, '.ld-mini .ld-pawn.can, .ld-mini .ld-target', (g) => {
-    const i = +g.dataset.pawn;
-    const m = v.my_moves.find((x) => x.pawn === i) || (me.pawns[i] < 0 ? outMove : null);
-    if (m) pick(m.pawn);
-  });
   onTap(el, '[data-a]', (b) => {
     const a = b.dataset.a;
     if (a === 'roll' && canRoll) sendRoll(send);
