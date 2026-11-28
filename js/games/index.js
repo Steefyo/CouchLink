@@ -12,90 +12,96 @@
 // The wasm side exports setup / action / public_view / private_view
 // (see rust/core/src/lib.rs); js/logic.js loads it for host.js.
 
-import battleship from './battleship.js';
-import stratego from './stratego.js';
-import picturePoker from './picture-poker.js';
-import monopoly from './monopoly.js';
-import catan from './catan.js';
-import risk from './risk.js';
-import triominos from './triominos.js';
-import dominoes from './dominoes.js';
-import rolit from './rolit.js';
-import chess from './chess.js';
-import xiangqi from './xiangqi.js';
-import go from './go.js';
-import snakesLadders from './snakes-ladders.js';
-import uno from './uno.js';
-import texasHoldem from './texas-holdem.js';
-import blackjack from './blackjack.js';
 import baccarat from './baccarat.js';
-import roulette from './roulette.js';
-import bingo from './bingo.js';
-import yahtzee from './yahtzee.js';
-import ludo from './ludo.js';
 import backgammon from './backgammon.js';
-import liarsDice from './liars-dice.js';
-import rps from './rps.js';
-import trivia from './trivia.js';
+import battleship from './battleship.js';
+import bingo from './bingo.js';
+import blackjack from './blackjack.js';
+import catan from './catan.js';
+import chess from './chess.js';
+import dominoes from './dominoes.js';
 import gameShow from './game-show.js';
-import wordSpies from './word-spies.js';
+import go from './go.js';
+import liarsDice from './liars-dice.js';
+import ludo from './ludo.js';
+import monopoly from './monopoly.js';
+import picturePoker from './picture-poker.js';
+import risk from './risk.js';
+import rps from './rps.js';
+import rolit from './rolit.js';
+import roulette from './roulette.js';
+import scrabble from './scrabble.js';
+import snakesLadders from './snakes-ladders.js';
+import stratego from './stratego.js';
+import texasHoldem from './texas-holdem.js';
+import triominos from './triominos.js';
+import trivia from './trivia.js';
+import uno from './uno.js';
 import werewolf from './werewolf.js';
+import wordSpies from './word-spies.js';
+import xiangqi from './xiangqi.js';
+import yahtzee from './yahtzee.js';
 
-export const GAMES = [battleship, stratego, picturePoker, monopoly, catan, risk, triominos, dominoes, rolit, chess, xiangqi, go, snakesLadders, uno, texasHoldem, blackjack, baccarat, roulette, bingo, yahtzee, ludo, backgammon, liarsDice, rps, trivia, gameShow, wordSpies, werewolf];
+export const GAMES = [baccarat, backgammon, battleship, bingo, blackjack, catan, chess, dominoes, gameShow, go, liarsDice, ludo, monopoly, picturePoker, risk, rps, rolit, roulette, scrabble, snakesLadders, stratego, texasHoldem, triominos, trivia, uno, werewolf, wordSpies, xiangqi, yahtzee];
 
 // Shown greyed out in the lobby until they are ported.
-export const COMING_SOON = ["Scrabble", "Rummikub", "Card Draft", "Spell Duel", "The Game of Life", "Ganzenbord", "Connect 4", "Guess Who", "Hangman", "Mastermind", "Clue", "Checkers", "Hitster", "Horse Race", "Labyrinth", "Bridge", "Rummy", "Crazy Eights", "Old Maid"];
+export const COMING_SOON = ["Bridge", "Card Draft", "Checkers", "Clue", "Connect 4", "Crazy Eights", "Family Feud", "The Game of Life", "Ganzenbord", "Guess Who", "Hangman", "Hitster", "Horse Race", "Labyrinth", "Lingo", "Mastermind", "Old Maid", "Rummikub", "Rummy", "Spell Duel", "Wheel of Fortune", "Who Wants to Be a Millionaire", "Wordle"];
 
 export const gameById = (id) => GAMES.find((g) => g.id === id);
 
 export const ICONS = {
-  'battleship': '🚢',
-  'stratego': '🎖️',
-  'picture-poker': '🃏',
-  'monopoly': '🎩',
-  'catan': '🌾',
-  'risk': '🌍',
-  'triominos': '🔺',
-  'dominoes': '🁣',
-  'rolit': '🔴',
-  'chess': '♞',
-  'xiangqi': '帥',
-  'go': '⚫',
-  'snakes-ladders': '🐍',
-  'uno': '🟥',
-  'texas-holdem': '♠️',
-  'blackjack': '🂡',
   'baccarat': '💎',
-  'roulette': '🎡',
-  'bingo': '🔢',
-  'yahtzee': '🎲',
-  'ludo': '🏠',
   'backgammon': '⚖️',
-  'liars-dice': '🤥',
-  'rps': '✂️',
-  'trivia': '❓',
-  'game-show': '🎤',
-  'word-spies': '🕵️',
-  'werewolf': '🐺',
-  'scrabble': '🔤',
-  'rummikub': '🀄',
+  'battleship': '🚢',
+  'bingo': '🔢',
+  'blackjack': '🂡',
+  'bridge': '🌉',
   'card-draft': '🍣',
-  'spell-duel': '🪄',
-  'game-of-life': '🚗',
-  'ganzenbord': '🪿',
+  'catan': '🌾',
+  'checkers': '⛀',
+  'chess': '♞',
+  'clue': '🔎',
   'connect-four': '🟡',
+  'crazy-eights': '8️⃣',
+  'dominoes': '🁣',
+  'family-feud': '👪',
+  'game-of-life': '🚗',
+  'game-show': '🎤',
+  'ganzenbord': '🪿',
+  'go': '⚫',
   'guess-who': '🧑',
   'hangman': '🪢',
-  'mastermind': '🧠',
-  'clue': '🔎',
-  'checkers': '⛀',
   'hitster': '🎵',
   'horse-race': '🏇',
   'labyrinth': '🧭',
-  'bridge': '🌉',
-  'rummy': '🃑',
-  'crazy-eights': '8️⃣',
+  'liars-dice': '🤥',
+  'lingo': '🟩',
+  'ludo': '🏠',
+  'mastermind': '🧠',
+  'monopoly': '🎩',
   'old-maid': '👵',
+  'picture-poker': '🃏',
+  'risk': '🌍',
+  'rps': '✂️',
+  'rolit': '🟠',
+  'roulette': '🔴',
+  'rummikub': '🀄',
+  'rummy': '🃑',
+  'scrabble': '🔤',
+  'snakes-ladders': '🐍',
+  'spell-duel': '🪄',
+  'stratego': '🎖️',
+  'texas-holdem': '♠️',
+  'triominos': '🔺',
+  'trivia': '❓',
+  'uno': '🟥',
+  'werewolf': '🐺',
+  'wheel-of-fortune': '🎡',
+  'millionaire': '💰',
+  'word-spies': '🕵️',
+  'wordle': '🔠',
+  'xiangqi': '帥',
+  'yahtzee': '🎲',
 };
 export const iconFor = (idOrName) => ICONS[idOrName] || ICONS[NAME_TO_ID[idOrName]] || '🎲';
-const NAME_TO_ID = { "Battleship": 'battleship', "Stratego": 'stratego', "Picture Poker": 'picture-poker', "Monopoly": 'monopoly', "Catan": 'catan', "Risk": 'risk', "Triominos": 'triominos', "Dominoes": 'dominoes', "Rolit": 'rolit', "Chess": 'chess', "Xiangqi": 'xiangqi', "Go": 'go', "Snakes & Ladders": 'snakes-ladders', "UNO": 'uno', "Texas Hold'em": 'texas-holdem', "Blackjack": 'blackjack', "Baccarat": 'baccarat', "Roulette": 'roulette', "Bingo": 'bingo', "Yahtzee": 'yahtzee', "Ludo": 'ludo', "Backgammon": 'backgammon', "Liar's Dice": 'liars-dice', "Rock Paper Scissors": 'rps', "Trivia": 'trivia', "Game Show": 'game-show', "Word Spies": 'word-spies', "Werewolf": 'werewolf', "Scrabble": 'scrabble', "Rummikub": 'rummikub', "Card Draft": 'card-draft', "Spell Duel": 'spell-duel', "The Game of Life": 'game-of-life', "Ganzenbord": 'ganzenbord', "Connect 4": 'connect-four', "Guess Who": 'guess-who', "Hangman": 'hangman', "Mastermind": 'mastermind', "Clue": 'clue', "Checkers": 'checkers', "Hitster": 'hitster', "Horse Race": 'horse-race', "Labyrinth": 'labyrinth', "Bridge": 'bridge', "Rummy": 'rummy', "Crazy Eights": 'crazy-eights', "Old Maid": 'old-maid' };
+const NAME_TO_ID = { "Baccarat": 'baccarat', "Backgammon": 'backgammon', "Battleship": 'battleship', "Bingo": 'bingo', "Blackjack": 'blackjack', "Bridge": 'bridge', "Card Draft": 'card-draft', "Catan": 'catan', "Checkers": 'checkers', "Chess": 'chess', "Clue": 'clue', "Connect 4": 'connect-four', "Crazy Eights": 'crazy-eights', "Dominoes": 'dominoes', "Family Feud": 'family-feud', "The Game of Life": 'game-of-life', "Game Show": 'game-show', "Ganzenbord": 'ganzenbord', "Go": 'go', "Guess Who": 'guess-who', "Hangman": 'hangman', "Hitster": 'hitster', "Horse Race": 'horse-race', "Labyrinth": 'labyrinth', "Liar's Dice": 'liars-dice', "Lingo": 'lingo', "Ludo": 'ludo', "Mastermind": 'mastermind', "Monopoly": 'monopoly', "Old Maid": 'old-maid', "Picture Poker": 'picture-poker', "Risk": 'risk', "Rock Paper Scissors": 'rps', "Rolit": 'rolit', "Roulette": 'roulette', "Rummikub": 'rummikub', "Rummy": 'rummy', "Scrabble": 'scrabble', "Snakes & Ladders": 'snakes-ladders', "Spell Duel": 'spell-duel', "Stratego": 'stratego', "Texas Hold'em": 'texas-holdem', "Triominos": 'triominos', "Trivia": 'trivia', "UNO": 'uno', "Werewolf": 'werewolf', "Wheel of Fortune": 'wheel-of-fortune', "Who Wants to Be a Millionaire": 'millionaire', "Word Spies": 'word-spies', "Wordle": 'wordle', "Xiangqi": 'xiangqi', "Yahtzee": 'yahtzee' };
