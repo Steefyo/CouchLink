@@ -25,11 +25,12 @@ import chess from './chess.js';
 import xiangqi from './xiangqi.js';
 import go from './go.js';
 import snakesLadders from './snakes-ladders.js';
+import ludo from './ludo.js';
 
-export const GAMES = [battleship, stratego, picturePoker, monopoly, catan, risk, triominos, dominoes, rolit, chess, xiangqi, go, snakesLadders];
+export const GAMES = [battleship, stratego, picturePoker, monopoly, catan, risk, triominos, dominoes, rolit, chess, xiangqi, go, snakesLadders, ludo];
 
 // Shown greyed out in the lobby until they are ported.
-export const COMING_SOON = ["UNO", "Texas Hold'em", "Blackjack", "Baccarat", "Roulette", "Bingo", "Yahtzee", "Ludo", "Backgammon", "Liar's Dice", "Rock Paper Scissors", "Trivia", "Game Show", "Word Spies", "Werewolf", "Scrabble", "Rummikub", "Card Draft", "Spell Duel"];
+export const COMING_SOON = ["UNO", "Texas Hold'em", "Blackjack", "Baccarat", "Roulette", "Bingo", "Yahtzee", "Backgammon", "Liar's Dice", "Rock Paper Scissors", "Trivia", "Game Show", "Word Spies", "Werewolf", "Scrabble", "Rummikub", "Card Draft", "Spell Duel"];
 
 export const gameById = (id) => GAMES.find((g) => g.id === id);
 
