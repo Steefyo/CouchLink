@@ -30,6 +30,7 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | 🚢 | **[Battleship](docs/games/battleship/README.md)** | 2 | <img src="docs/games/battleship/tv-night.png" width="220" alt="Battleship on the TV"> |
 | 🔢 | **[Bingo](docs/games/bingo/README.md)** | 1–8 | <img src="docs/games/bingo/tv-night.png" width="220" alt="Bingo on the TV"> |
 | 🂡 | **[Blackjack](docs/games/blackjack/README.md)** | 1–7 | <img src="docs/games/blackjack/tv-night.png" width="220" alt="Blackjack on the TV"> |
+| 🌉 | **[Bridge](docs/games/bridge/README.md)** | 4 | <img src="docs/games/bridge/tv-night.png" width="220" alt="Bridge on the TV"> |
 | 🌾 | **[Catan](docs/games/catan/README.md)** | 3–4 | <img src="docs/games/catan/tv-night.png" width="220" alt="Catan on the TV"> |
 | ⛀ | **[Checkers](docs/games/checkers/README.md)** | 2 | <img src="docs/games/checkers/tv-night.png" width="220" alt="Checkers on the TV"> |
 | ♞ | **[Chess](docs/games/chess/README.md)** | 2 | <img src="docs/games/chess/tv-night.png" width="220" alt="Chess on the TV"> |
@@ -60,7 +61,7 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | 🔠 | **[Wordle](docs/games/wordle/README.md)** | 1–8 | <img src="docs/games/wordle/tv-night.png" width="220" alt="Wordle on the TV"> |
 | 帥 | **[Xiangqi](docs/games/xiangqi/README.md)** | 2 | <img src="docs/games/xiangqi/tv-night.png" width="220" alt="Xiangqi on the TV"> |
 | 🎲 | **[Yahtzee](docs/games/yahtzee/README.md)** | 1–8 | <img src="docs/games/yahtzee/tv-night.png" width="220" alt="Yahtzee on the TV"> |
-| | Bridge, Card Draft, Clue, Family Feud, The Game of Life, Ganzenbord, Guess Who, Hitster, Horse Race, Labyrinth, Lingo, Old Maid, Rummikub, Rummy, Spell Duel, Wheel of Fortune, Who Wants to Be a Millionaire | | Coming soon |
+| | Card Draft, Clue, Family Feud, The Game of Life, Ganzenbord, Guess Who, Hitster, Horse Race, Labyrinth, Lingo, Old Maid, Rummikub, Rummy, Spell Duel, Wheel of Fortune, Who Wants to Be a Millionaire | | Coming soon |
 <!-- /games -->
 
 ## Hosting on GitHub Pages
