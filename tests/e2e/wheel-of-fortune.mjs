@@ -199,7 +199,9 @@ async function typeSolve(s, phone, answer, called) {
     await noLeak(s);
     const bp = await onTurn(s, names);
     const bans = await secretOf(s);
-    assert.ok(!(await s.tv.text()).includes(String(st.bonus.prize).replace(/\B(?=(\d{3})+(?!\d))/g, ',')), 'the envelope stays sealed');
+    assert.equal(await s.tv.eval(`document.querySelector('.wf-env b').textContent`), '?', 'the envelope stays sealed');
+    const prizeText = String(st.bonus.prize).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    for (const p of s.phones) assert.ok(!(await p.text()).includes(prizeText), `${p.label} shows the prize`);
     const pool = [...'CDMGHPBYWFKV'].filter((c) => !st.called.includes(c));
     const prefer = pool.filter((c) => bans.includes(c)).concat(pool.filter((c) => !bans.includes(c)));
     for (const l of prefer.slice(0, 3)) await bp.click(`.wf-k[data-k="${l}"]:not([disabled])`);
@@ -256,7 +258,7 @@ async function typeSolve(s, phone, answer, called) {
     }
     // The bots keep the game moving.
     const before = (await hostState(s)).seq;
-    await s.tv.until(`JSON.parse(sessionStorage.getItem('couchlink-host')).game.seq > ${before}`, 60000);
+    await s.tv.until(`JSON.parse(sessionStorage.getItem('couchlink-host')).game.seq > ${before} || JSON.parse(sessionStorage.getItem('couchlink-host')).game.phase === 'solved'`, 60000);
     await s.tv.until(`[...document.querySelectorAll('.wf-abc span')].some((x) => x.className.includes('hit') || x.className.includes('miss'))`, 90000);
     await noLeak(s);
     assert.deepEqual(errorsIn(s), [], 'no page errors');

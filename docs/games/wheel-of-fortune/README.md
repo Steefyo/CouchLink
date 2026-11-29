@@ -43,7 +43,7 @@ A bot only knows what its phone shows: the board, the letters called, the wrong 
 | --- | --- |
 | Rules (Rust → wasm) | [rust/games/wheel-of-fortune](../../../rust/games/wheel-of-fortune/src/lib.rs) |
 | Puzzle list | [rust/games/wheel-of-fortune/src/puzzles.rs](../../../rust/games/wheel-of-fortune/src/puzzles.rs) |
-| TV and phone renderers | [js/games/wheel-of-fortune.js](../../../js/games/wheel-of-fortune.js) |
+| Main screen and phone renderers | [js/games/wheel-of-fortune.js](../../../js/games/wheel-of-fortune.js) |
 | Play-through | [tests/e2e/wheel-of-fortune.mjs](../../../tests/e2e/wheel-of-fortune.mjs) |
 
 Refresh the screenshots with `node tests/e2e/wheel-of-fortune.mjs --screenshots`.

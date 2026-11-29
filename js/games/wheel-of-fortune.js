@@ -588,7 +588,7 @@ function renderPhone(el, v, ctx) {
         ${board(v, { size: 'ph' })}<p class="wf-pwait">They're picking three consonants and a vowel</p>`;
     }
   } else if (v.phase === 'bonus_solve') {
-    if (v.can_solve) body = `${head}${solveBody(v, true)}`;
+    if (v.can_solve) { ph.mode = 'solve'; body = `${head}${solveBody(v, true)}`; }
     else {
       body = `${head}<div class="wf-waiting" style="--pc:${W.color(v.bonus.pid)}">${av(players, v.bonus.pid)}<span><b>${W.name(v.bonus.pid)}</b> has one try</span></div>
         ${board(v, { size: 'ph' })}<p class="wf-pwait">Fingers crossed…</p>`;
