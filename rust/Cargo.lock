@@ -87,6 +87,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "couchlink-crazy-eights"
+version = "0.1.0"
+dependencies = [
+ "couchlink-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "couchlink-dominoes"
 version = "0.1.0"
 dependencies = [
