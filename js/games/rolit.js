@@ -4,7 +4,7 @@
 // squares and how many balls each would roll; tap to pick, tap again (or the
 // button) to place. Losing a handful of balls at once makes your phone buzz.
 
-import { esc, onTap, vibrate, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, useGameCss } from '../ui.js';
 
 const SIZE = 8;
 const COLOR_NAMES = ['Red', 'Yellow', 'Green', 'Blue'];
@@ -93,7 +93,7 @@ function winTitle(v, players) {
 
 // -------------------------------------------------------------------- TV
 
-let tvSeenSeq = 0;
+let tvSeenSeq = 0, tvOver = null;
 
 function renderTV(el, v, { players }) {
   useGameCss('rolit');
@@ -116,6 +116,9 @@ function renderTV(el, v, { players }) {
   const over = v.phase === 'over';
   const turnSeat = v.seats.find((s) => s.pid === v.turn);
   const hints = over ? null : new Set(v.moves);
+  // Sounds once per event: the result, a big roll.
+  if (over) { if (tvOver !== v.round) sound('win'); tvOver = v.round; }
+  else if (animate && L.flipped.length >= 3) sound('card');
 
   // Floating "+N" (balls gained) above the new ball when a move rolls a crowd.
   let boom = '';
@@ -197,7 +200,8 @@ function freshRoot(el) {
   return root;
 }
 
-const ui = { sel: null, seq: -1, buzz: null, turnSeen: null };
+// mine: this phone's own last move, kept while the others play theirs.
+const ui = { sel: null, seq: -1, buzz: null, turnSeen: null, mine: null, round: null, over: null };
 
 function renderPhone(el, v, ctx) {
   useGameCss('rolit');
@@ -210,8 +214,19 @@ function renderPhone(el, v, ctx) {
   }
 
   const seq = v.last?.seq ?? 0;
-  if (seq !== ui.seq) { ui.sel = null; ui.seq = seq; }
-  if (ui.buzz != null && v.buzz > ui.buzz) vibrate([120, 60, 120, 60, 260]);
+  if (ui.round !== v.round) { ui.round = v.round; ui.mine = null; }
+  if (seq !== ui.seq) {
+    ui.sel = null; ui.seq = seq;
+    if (v.last?.by === v.me) ui.mine = v.last;
+  }
+  if (v.phase === 'over') {
+    if (ui.buzz != null && ui.over !== v.round) {
+      const won = v.winners.includes(v.me);
+      vibrate(won ? 60 : [120, 60, 260], { silent: true });
+      sound(won ? 'win' : 'lose');
+    }
+    ui.over = v.round;
+  } else if (ui.buzz != null && v.buzz > ui.buzz) vibrate([120, 60, 120, 60, 260]);
   ui.buzz = v.buzz;
   if (v.my_turn && ui.turnSeen !== seq) vibrate(40);
   ui.turnSeen = v.my_turn ? seq : null;
@@ -247,7 +262,13 @@ function renderPhone(el, v, ctx) {
     const took = L && L.by !== v.me ? L.lost[v.me] || 0 : 0;
     sub = took
       ? `${seatName(players, L.by)} rolled ${plural(took, 'of your balls', 'of your balls')}.`
-      : L ? `${L.by === v.me ? 'You' : seatName(players, L.by)} placed ${sqName(L.at)}${L.flipped.length ? ` and rolled ${L.flipped.length}` : ''}.` : 'Watch the TV.';
+      : L && L.by !== v.me ? `${seatName(players, L.by)} placed ${sqName(L.at)}${L.flipped.length ? ` and rolled ${L.flipped.length}` : ''}.` : '';
+    // Your own last move stays here until your next one.
+    const M = ui.mine;
+    if (M) {
+      sub += `<span class="rl-mine">${ball(v.color)}You placed <b>${sqName(M.at)}</b>${M.flipped.length ? ` · rolled <b>${plural(M.flipped.length, 'ball')}</b>` : ' · no capture'}</span>`;
+    }
+    if (!sub) sub = 'Watch the TV.';
     foot = `<div class="pill">Look at the TV</div>`;
   }
 
@@ -267,7 +288,8 @@ function renderPhone(el, v, ctx) {
       const i = +c.dataset.i;
       if (ui.sel === i) return place();
       ui.sel = i;
-      vibrate(12);
+      vibrate(12, { silent: true });
+      sound('tick');
       renderPhone(el.parentNode, v, ctx);
     });
   }

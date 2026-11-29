@@ -195,3 +195,7 @@
 
 .rl-foot { display: flex; flex-direction: column; margin-top: .2rem; }
 .rl-foot .btn { width: 100%; min-height: 52px; font-size: 1.05rem; }
+
+/* Your own last move, kept on your phone while the others play. */
+.rl-mine { display: flex; align-items: center; justify-content: center; gap: .35rem; margin-top: .3rem; color: var(--text); }
+.rl-mine .rl-ball { width: 1.1em; height: 1.1em; flex: none; }
