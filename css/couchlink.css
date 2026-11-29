@@ -227,7 +227,7 @@ body.phone { background: var(--phone-bg); min-height: 100vh; min-height: 100dvh;
 .pl-me-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .pl-me-text b { font-size: 1.25rem; font-family: var(--display); }
 .pl-rename input { flex: 1; min-width: 0; font: inherit; font-size: 1.1rem; padding: .55em .7em; border-radius: 12px; border: 1px solid var(--line); background: var(--phone-bg); color: var(--text); }
-.swatches { display: grid; grid-template-columns: repeat(8, minmax(0, 2.6rem)); gap: .4rem; }
+.swatches { display: grid; grid-template-columns: repeat(5, minmax(0, 2.6rem)); gap: .4rem; }
 .sw { width: 100%; aspect-ratio: 1; border-radius: 50%; background: var(--c); border: 3px solid var(--phone-bg); box-shadow: 0 0 0 1px var(--line); cursor: pointer;
   color: #fff; font-weight: 700; font-size: .85rem; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
 .sw.on { box-shadow: 0 0 0 3px var(--text); }

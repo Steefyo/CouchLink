@@ -9,12 +9,12 @@ import { esc, onTap, PLAYER_COLORS, colorById, avatar } from './ui.js';
 import { soundOn, setSound } from './sound.js';
 
 const SAVE_KEY = 'couchlink-host';
-const MAX_SEATS = 8;
+const MAX_SEATS = 10;
 const LOBBY_GRACE_MS = 20000; // a phone gone this long leaves the lobby
 const GAME_GRACE_MS = 45000; // …or hands its seat to a bot mid-game
 const BOT_DELAY_MS = 1100;
 const SILENT_MS = 15000; // phones ping every few seconds; silence this long means gone // pause between bot moves so people can follow
-const BOT_NAMES = ['Robo', 'Beep', 'Bolt', 'Pixel', 'Chip', 'Gizmo', 'Sparky', 'Widget'];
+const BOT_NAMES = ['Robo', 'Beep', 'Bolt', 'Pixel', 'Chip', 'Gizmo', 'Sparky', 'Widget', 'Sprocket', 'Dynamo'];
 const DEMO_IDLE_MS = 12000; // a demo game with no bot move this long is over (or stuck)
 const DEMO_MAX_MS = 180000; // and no demo game runs longer than this
 
@@ -452,7 +452,7 @@ function renderTV() {
   const shortUrl = url.replace(/^https?:\/\//, '').replace(/\?.*$/, '');
   const leader = lead();
 
-  // All eight seats: people, bots, then open seats (the first one adds a bot).
+  // Every seat: people, bots, then open seats (the first one adds a bot).
   const seats = S.players.map((p) => {
     const on = p.bot || links.has(p.pid);
     const tag = p.bot ? 'Bot' : !on ? 'Reconnecting…' : leader?.pid === p.pid ? 'Picks the game' : 'Ready';

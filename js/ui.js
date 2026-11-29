@@ -40,6 +40,8 @@ export const PLAYER_COLORS = [
   { id: 'teal', hex: '#14A3A8', soft: '#DDF4F4', ink: '#0B6A6E' },
   { id: 'yellow', hex: '#D9A21B', soft: '#FAF1D9', ink: '#7A5A08' },
   { id: 'pink', hex: '#E0569B', soft: '#FCE6F1', ink: '#9A2563' },
+  { id: 'brown', hex: '#A0673A', soft: '#F4E9DF', ink: '#6B3F1C' },
+  { id: 'slate', hex: '#64748B', soft: '#E9EDF2', ink: '#3B4657' },
 ];
 
 export const colorById = (id) => PLAYER_COLORS.find((c) => c.id === id) || PLAYER_COLORS[0];

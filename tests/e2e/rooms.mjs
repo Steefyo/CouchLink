@@ -10,7 +10,7 @@ const seatsOnTV = (s) => s.tv.eval(`[...document.querySelectorAll('.lb-seat:not(
   const s = await startSession({ players: 1 });
   try {
     const [ann] = s.phones;
-    assert.equal(await s.tv.eval(`document.querySelectorAll('.lb-seat').length`), 8, 'all eight seats show');
+    assert.equal(await s.tv.eval(`document.querySelectorAll('.lb-seat').length`), 10, 'all ten seats show');
     await ann.click('[data-addbot]');
     await s.tv.until(`document.querySelectorAll('.lb-seat.bot').length === 1`);
     await ann.click('[data-start="battleship"]:not([disabled])');
