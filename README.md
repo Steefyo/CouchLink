@@ -39,6 +39,7 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | ⚫ | **[Go](docs/games/go/README.md)** | 2 | <img src="docs/games/go/tv-night.png" width="220" alt="Go on the TV"> |
 | 🪢 | **[Hangman](docs/games/hangman/README.md)** | 1–8 | <img src="docs/games/hangman/tv-night.png" width="220" alt="Hangman on the TV"> |
 | 🤥 | **[Liar's Dice](docs/games/liars-dice/README.md)** | 2–8 | <img src="docs/games/liars-dice/tv-night.png" width="220" alt="Liar's Dice on the TV"> |
+| 🟩 | **Lingo** | 1–8 |  |
 | 🏠 | **[Ludo](docs/games/ludo/README.md)** | 2–4 | <img src="docs/games/ludo/tv-night.png" width="220" alt="Ludo on the TV"> |
 | 🎩 | **[Monopoly](docs/games/monopoly/README.md)** | 2–6 | <img src="docs/games/monopoly/tv-night.png" width="220" alt="Monopoly on the TV"> |
 | 🃏 | **[Picture Poker](docs/games/picture-poker/README.md)** | 1–6 | <img src="docs/games/picture-poker/tv-night.png" width="220" alt="Picture Poker on the TV"> |
@@ -56,7 +57,7 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | 🐺 | **[Werewolf](docs/games/werewolf/README.md)** | 5–8 | <img src="docs/games/werewolf/tv-night.png" width="220" alt="Werewolf on the TV"> |
 | 帥 | **[Xiangqi](docs/games/xiangqi/README.md)** | 2 | <img src="docs/games/xiangqi/tv-night.png" width="220" alt="Xiangqi on the TV"> |
 | 🎲 | **[Yahtzee](docs/games/yahtzee/README.md)** | 1–8 | <img src="docs/games/yahtzee/tv-night.png" width="220" alt="Yahtzee on the TV"> |
-| | Bridge, Card Draft, Checkers, Clue, Crazy Eights, Family Feud, The Game of Life, Ganzenbord, Guess Who, Hitster, Horse Race, Labyrinth, Lingo, Mastermind, Old Maid, Rummikub, Rummy, Spell Duel, Wheel of Fortune, Who Wants to Be a Millionaire, Wordle | | Coming soon |
+| | Bridge, Card Draft, Checkers, Clue, Crazy Eights, Family Feud, The Game of Life, Ganzenbord, Guess Who, Hitster, Horse Race, Labyrinth, Mastermind, Old Maid, Rummikub, Rummy, Spell Duel, Wheel of Fortune, Who Wants to Be a Millionaire, Wordle | | Coming soon |
 <!-- /games -->
 
 ## Hosting on GitHub Pages
