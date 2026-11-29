@@ -360,3 +360,8 @@ body.phone { background: var(--phone-bg); min-height: 100vh; min-height: 100dvh;
 .pl-game.voted { background: var(--pill-bg); box-shadow: 0 0 0 2px var(--me) inset; }
 .pl-votes { color: var(--me-ink); }
 [data-theme=night] .pl-votes { color: var(--link); }
+
+.bs-result-ph { display: flex; align-items: center; justify-content: center; gap: .7rem; font-family: var(--display); }
+.bs-result-ph span { font-size: 1rem; color: var(--muted); }
+.bs-result-ph b { font-size: 1.5rem; padding: .1em .6em; border-radius: 10px; background: var(--sea); color: var(--sea-ink); }
+.bs-result-ph.hit b, .bs-result-ph.sunk b { background: var(--hit); color: #fff; }

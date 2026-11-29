@@ -2,7 +2,7 @@
 // TV shows both oceans with shots only; ships appear once sunk.
 // Each phone shows your own fleet and a targeting grid.
 
-import { esc, onTap, vibrate, cellName, COLS, colorById } from '../ui.js';
+import { esc, onTap, vibrate, sound, cellName, COLS, colorById } from '../ui.js';
 
 const SIZE = 10;
 
@@ -131,9 +131,17 @@ function renderPhone(el, v, { send, players }) {
       : `<button class="btn primary" data-tab="target">Aim at ${oppName}'s waters</button>`;
   } else {
     const L = v.last;
-    head = L && L.target === v.me
-      ? `<h2>${L.sunk ? `Your ${esc(L.sunk)} was sunk` : L.hit ? `Hit at ${cellName(L.r, L.c)}` : `${oppName} missed`}</h2>`
-      : `<h2>${oppName} is aiming…</h2>`;
+    if (L && L.by === v.me) {
+      // Your own shot's result stays on your phone while they aim.
+      const res = L.sunk ? `You sank the ${esc(L.sunk)}!` : L.hit ? 'Hit!' : 'Miss';
+      head = `<div class="bs-result-ph ${L.sunk ? 'sunk' : L.hit ? 'hit' : 'miss'}" style="--hit:${myHex}">
+        <span>${cellName(L.r, L.c)}</span><b>${res}</b></div><p class="muted">${oppName} is aiming…</p>`;
+      if (ui.shotSeen !== L.seq) { ui.shotSeen = L.seq; sound(L.hit ? 'alert' : 'tick'); }
+    } else {
+      head = L && L.target === v.me
+        ? `<h2>${L.sunk ? `Your ${esc(L.sunk)} was sunk` : L.hit ? `Hit at ${cellName(L.r, L.c)}` : `${oppName} missed`}</h2>`
+        : `<h2>${oppName} is aiming…</h2>`;
+    }
     foot = `<div class="pill">Look at the TV</div>`;
   }
 
