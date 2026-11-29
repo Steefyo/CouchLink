@@ -166,6 +166,13 @@
 .rps-btns.five .rps-btn .rps-ico { width: 2.9rem; height: 2.9rem; }
 .rps-status { text-align: center; color: var(--muted); font-size: 1rem; min-height: 1.5em; }
 .rps-status b { color: var(--text); }
+.rps-last { display: flex; align-items: center; justify-content: center; gap: .6rem; padding: .55rem .9rem; border-radius: 14px; background: var(--surface-2); font-size: .95rem; color: var(--muted); }
+.rps-last .rps-ico { width: 1.8rem; height: 1.8rem; flex: none; }
+.rps-last b { color: var(--text); }
+.rps-last.won { color: var(--rps-good); }
+.rps-last.won b { color: var(--rps-good); }
+.rps-last.lost { color: var(--rps-bad); }
+.rps-last.lost b { color: var(--rps-bad); }
 
 .rps-field { display: flex; flex-direction: column; gap: .5rem; }
 .rps-field > span { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
