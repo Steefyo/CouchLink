@@ -39,13 +39,14 @@ import trivia from './trivia.js';
 import uno from './uno.js';
 import werewolf from './werewolf.js';
 import wordSpies from './word-spies.js';
+import wordle from './wordle.js';
 import xiangqi from './xiangqi.js';
 import yahtzee from './yahtzee.js';
 
-export const GAMES = [baccarat, backgammon, battleship, bingo, blackjack, catan, chess, dominoes, gameShow, go, liarsDice, ludo, monopoly, picturePoker, risk, rps, rolit, roulette, scrabble, snakesLadders, stratego, texasHoldem, triominos, trivia, uno, werewolf, wordSpies, xiangqi, yahtzee];
+export const GAMES = [baccarat, backgammon, battleship, bingo, blackjack, catan, chess, dominoes, gameShow, go, liarsDice, ludo, monopoly, picturePoker, risk, rps, rolit, roulette, scrabble, snakesLadders, stratego, texasHoldem, triominos, trivia, uno, werewolf, wordSpies, wordle, xiangqi, yahtzee];
 
 // Shown greyed out in the lobby until they are ported.
-export const COMING_SOON = ["Bridge", "Card Draft", "Checkers", "Clue", "Connect 4", "Crazy Eights", "Family Feud", "The Game of Life", "Ganzenbord", "Guess Who", "Hangman", "Hitster", "Horse Race", "Labyrinth", "Lingo", "Mastermind", "Old Maid", "Rummikub", "Rummy", "Spell Duel", "Wheel of Fortune", "Who Wants to Be a Millionaire", "Wordle"];
+export const COMING_SOON = ["Bridge", "Card Draft", "Checkers", "Clue", "Connect 4", "Crazy Eights", "Family Feud", "The Game of Life", "Ganzenbord", "Guess Who", "Hangman", "Hitster", "Horse Race", "Labyrinth", "Lingo", "Mastermind", "Old Maid", "Rummikub", "Rummy", "Spell Duel", "Wheel of Fortune", "Who Wants to Be a Millionaire"];
 
 export const gameById = (id) => GAMES.find((g) => g.id === id);
 
