@@ -64,6 +64,7 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | 🔤 | **[Scrabble](docs/games/scrabble/README.md)** | 2–4 | <img src="docs/games/scrabble/tv-night.png" width="220" alt="Scrabble on the main screen"> |
 | 🔢 | **[Skip-Bo](docs/games/skip-bo/README.md)** | 2–6 | <img src="docs/games/skip-bo/tv-night.png" width="220" alt="Skip-Bo on the main screen"> |
 | 🐍 | **[Snakes & Ladders](docs/games/snakes-ladders/README.md)** | 2–6 | <img src="docs/games/snakes-ladders/tv-night.png" width="220" alt="Snakes & Ladders on the main screen"> |
+| 🪄 | **[Spell Duel](docs/games/spell-duel/README.md)** | 2 | <img src="docs/games/spell-duel/tv-night.png" width="220" alt="Spell Duel on the main screen"> |
 | 🎖️ | **[Stratego](docs/games/stratego/README.md)** | 2 | <img src="docs/games/stratego/tv-night.png" width="220" alt="Stratego on the main screen"> |
 | ♠️ | **[Texas Hold'em](docs/games/texas-holdem/README.md)** | 2–8 | <img src="docs/games/texas-holdem/tv-night.png" width="220" alt="Texas Hold'em on the main screen"> |
 | 🔺 | **[Triominos](docs/games/triominos/README.md)** | 2–4 | <img src="docs/games/triominos/tv-night.png" width="220" alt="Triominos on the main screen"> |
@@ -75,7 +76,7 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | 🔠 | **[Wordle](docs/games/wordle/README.md)** | 1–8 | <img src="docs/games/wordle/tv-night.png" width="220" alt="Wordle on the main screen"> |
 | 帥 | **[Xiangqi](docs/games/xiangqi/README.md)** | 2 | <img src="docs/games/xiangqi/tv-night.png" width="220" alt="Xiangqi on the main screen"> |
 | 🎲 | **[Yahtzee](docs/games/yahtzee/README.md)** | 1–8 | <img src="docs/games/yahtzee/tv-night.png" width="220" alt="Yahtzee on the main screen"> |
-| | Hitster, Labyrinth, Spell Duel | | Coming soon |
+| | Hitster, Labyrinth, Punchline | | Coming soon |
 <!-- /games -->
 
 ## Hosting on GitHub Pages
