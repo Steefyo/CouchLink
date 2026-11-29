@@ -106,7 +106,8 @@
 .ww-seat.won .ww-av { box-shadow: 0 0 0 4px var(--ww-sun), 0 0 24px var(--ww-sun); }
 .ww-bot { position: absolute; left: -14%; bottom: -8%; font-size: .5em; background: var(--surface); border-radius: 50%; width: 1.5em; height: 1.5em; display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow); }
 .ww-tick { position: absolute; right: -10%; bottom: -6%; font-size: .45em; width: 1.6em; height: 1.6em; border-radius: 50%; background: #2E9E5B; color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px #fff; }
-.ww-votes { position: absolute; right: -18%; top: -12%; min-width: 1.7em; height: 1.7em; padding: 0 .3em; box-sizing: border-box; border-radius: 999px; background: var(--ww-wolf); color: #fff; font-size: .5em; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px #fff; animation: ww-pop .35s ease-out; }
+.ww-votes { position: absolute; right: -18%; top: -12%; min-width: 1.7em; height: 1.7em; padding: 0 .3em; box-sizing: border-box; border-radius: 999px; background: var(--ww-wolf); color: #fff; font-size: .5em; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px #fff; }
+.ww-votes.pop { animation: ww-pop .35s ease-out; }
 
 .ww-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 52%; text-align: center; display: flex; flex-direction: column; align-items: center; gap: .8vh; }
 .ww-orb { width: clamp(30px, 3.4vw, 80px); aspect-ratio: 1; border-radius: 50%; margin-bottom: .6vh; }
