@@ -3,7 +3,7 @@
 // it fights; battles flip both ranks big in the middle of the table.
 // Phone: your own ranks, board turned so your army is at the bottom.
 
-import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
 
 const N = 10;
 const FLAG = 0, SPY = 1, SCOUT = 2, MINER = 3, MARSHAL = 10, BOMB = 11;
@@ -67,7 +67,7 @@ const losers = (b) => b.result === 'attacker' ? ['d'] : b.result === 'defender' 
 
 // -------------------------------------------------------------------- TV
 
-let tvSeenSeq = 0;
+let tvSeenSeq = 0, tvOverSeen = null;
 
 function renderTV(el, v, { players }) {
   useGameCss('stratego');
@@ -77,6 +77,10 @@ function renderTV(el, v, { players }) {
   const fresh = !!L && L.seq !== tvSeenSeq;
   if (L) tvSeenSeq = L.seq;
   const B = L?.battle;
+  // Sounds once per event: the game's end, else a battle flipping its cards.
+  if (v.phase === 'over') {
+    if (tvOverSeen !== v.round) { tvOverSeen = v.round; sound('win'); }
+  } else if (fresh && B) sound('card');
   const LB = v.last_battle?.battle; // stays on the side panel
   const [bottom, top] = v.order;
 
@@ -84,7 +88,7 @@ function renderTV(el, v, { players }) {
     const p = v.board[i];
     let cls = '', html = '';
     if (L && L.from === i) cls += ' from';
-    if (L && L.to === i) cls += B ? ' clash' : ' to';
+    if (L && L.to === i) cls += B ? ` clash${fresh ? ' fresh' : ''}` : ' to';
     if (p) html = piece(hex(p.owner), p.rank, { cls: p.revealed ? 'rev' : '' });
     if (fresh && B && L.to === i) {
       // The loser fades out where the battle was.
@@ -167,7 +171,8 @@ function freshRoot(el) {
   return root;
 }
 
-const ui = { sel: null, seq: null, turnSeen: null, round: null };
+// drawn: the last move this phone has drawn, so its pulse plays once.
+const ui = { sel: null, seq: null, turnSeen: null, round: null, drawn: null, over: null };
 
 function renderPhone(el, v, ctx) {
   useGameCss('stratego');
@@ -178,11 +183,18 @@ function renderPhone(el, v, ctx) {
   const L = v.last, B = L?.battle;
 
   if (ui.round !== v.round) { ui.round = v.round; ui.sel = null; }
-  // Buzz: a battle involving me (long if I lost a piece), or my turn starting.
+  // Buzz: the game ending, a battle involving me (long if I lost a piece),
+  // or my turn starting.
   const seq = L?.seq ?? 0;
-  if (ui.seq !== null && seq !== ui.seq && B && (B.attacker === v.me || B.defender === v.me)) {
+  if (v.phase === 'over') {
+    if (ui.over !== v.round) {
+      if (ui.over !== null || ui.seq !== null) { vibrate(v.winner === v.me ? 60 : [90, 50, 180], { silent: true }); sound(v.winner === v.me ? 'win' : 'lose'); }
+      ui.over = v.round;
+    }
+  } else if (ui.seq !== null && seq !== ui.seq && B && (B.attacker === v.me || B.defender === v.me)) {
     const iLost = losers(B).some((k) => (k === 'a' ? B.attacker : B.defender) === v.me);
-    vibrate(iLost ? [90, 50, 180] : 60);
+    if (iLost) vibrate([90, 50, 180]);
+    else { vibrate(60, { silent: true }); sound('card'); }
   } else if (ui.seq !== null && seq !== ui.seq && v.phase === 'play' && v.turn === v.me) {
     vibrate(40);
   }
@@ -194,13 +206,17 @@ function renderPhone(el, v, ctx) {
   const movable = new Set(v.moves.map((m) => m[0]));
   if (!myTurn || !movable.has(ui.sel)) ui.sel = null;
   const dests = new Set(v.moves.filter((m) => m[0] === ui.sel).map((m) => m[1]));
+  // The last move's square pulses on the render that first shows it, not on
+  // every redraw (taps, the other player's updates).
+  const pulse = !!L && ui.drawn !== L.seq;
+  if (L) ui.drawn = L.seq;
 
   const cellFn = (i) => {
     const p = v.board[i];
     const own = v.ranks[i];
     let cls = '', html = '';
     if (p) html = piece(hex(p.owner), own ?? p.rank, { cls: (p.owner === v.me ? 'mine' : 'foe') + (p.revealed ? ' rev' : ''), name: false });
-    if (L && (L.from === i || L.to === i)) cls += L.to === i ? (B ? ' clash' : ' to') : ' from';
+    if (L && (L.from === i || L.to === i)) cls += L.to === i ? (B ? ` clash${pulse ? ' fresh' : ''}` : ' to') : ' from';
     if (myTurn && movable.has(i)) cls += ' can';
     if (ui.sel === i) cls += ' sel';
     if (dests.has(i)) cls += p ? ' dest hit' : ' dest';
@@ -226,17 +242,25 @@ function renderPhone(el, v, ctx) {
     foot = '<div class="pill">Look at the TV</div>';
   }
 
+  // The outcome of the last move that involved me stays until the next move.
   let duel = '';
   if (B && (B.attacker === v.me || B.defender === v.me)) {
     const mine = B.attacker === v.me ? 'a' : 'd', theirs = mine === 'a' ? 'd' : 'a';
     const lost = losers(B);
     const verdict = lost.length === 2 ? 'Both fell' : lost.includes(mine) ? 'You lost' : 'You won';
-    duel = `<div class="st-mini ${lost.includes(mine) ? 'bad' : 'good'}">
-      <span class="muted">${mine === 'a' ? 'You attacked' : 'You were attacked'}</span>
+    const what = mine === 'a'
+      ? `Your ${NAMES[B.a]} attacked a ${NAMES[B.d]}`
+      : `A ${NAMES[B.a]} attacked your ${NAMES[B.d]}`;
+    duel = `<div class="st-mini ${lost.length === 2 ? 'even' : lost.includes(mine) ? 'bad' : 'good'}">
+      <span class="muted">${what}</span>
       ${piece(hex(v.me), B[mine], { name: false, cls: lost.includes(mine) ? 'out' : '' })}
       <span class="st-x">vs</span>
       ${piece(hex(v.opp), B[theirs], { name: false, cls: lost.includes(theirs) ? 'out' : '' })}
-      <b>${verdict}</b></div>`;
+      <b>${verdict}</b></div><p class="st-why">${battleText(B)}</p>`;
+  } else if (L && L.by === v.me && v.ranks[L.to] != null) {
+    duel = `<div class="st-mini">
+      <span class="muted">You moved your ${NAMES[v.ranks[L.to]]}</span>
+      ${piece(hex(v.me), v.ranks[L.to], { name: false })}<b>No battle</b></div>`;
   }
 
   el = freshRoot(el);
