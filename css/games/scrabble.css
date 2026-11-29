@@ -217,3 +217,7 @@
 .sc-final li.me { outline: 2px solid var(--me); }
 .sc-final b { text-align: right; font-family: var(--display); font-size: 1.2rem; }
 .sc-end .sc-foot { grid-template-columns: 1fr; }
+
+/* Your own last move, on your phone. */
+.sc-mine { margin-top: .4rem; padding: .4rem .7rem; border-radius: 12px; background: var(--surface-2); font-size: .95rem; }
+.sc-mine .sc-pts { color: var(--sc-gold); }

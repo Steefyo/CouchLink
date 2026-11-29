@@ -6,7 +6,7 @@
 // then a square (or a square then a tile, or drag), see the score live,
 // then submit. Unknown words go to a vote on the other phones.
 
-import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
 
 const N = 15;
 const PREM = ['', 'DL', 'TL', 'DW', 'TW'];
@@ -55,7 +55,10 @@ function renderTV(el, v, { players }) {
     tv.at = Date.now();
     const L = v.last;
     tv.moment = L.eval.bingo ? 'bingo' : L.triple ? 'triple' : null;
+    sound(tv.moment ? 'win' : 'card');
   }
+  if (tv.seq !== -1 && v.phase === 'over' && tv.phase !== 'over') sound('win');
+  tv.phase = v.phase;
   if (tv.seq === -1) tv.at = 0;
   tv.seq = lastSeq;
   const since = (Date.now() - tv.at) / 1000; // seconds since the last play landed
@@ -104,7 +107,7 @@ function renderTV(el, v, { players }) {
     return `<div class="sc-seat ${turn ? 'turn' : ''} ${win ? 'win' : ''}" style="--pc:${color(p.pid)}">
       <i></i><span class="nm">${name(p.pid)}${bot(p.pid)}</span>
       <span class="ct">${plural(p.tiles, 'tile')}</span>
-      <b class="sc-score ${gained ? 'pop' : ''}">${p.score}</b></div>`;
+      <b class="sc-score ${gained ? 'pop' : ''}" ${gained ? `style="animation-delay:${(-since).toFixed(2)}s"` : ''}>${p.score}</b></div>`;
   }).join('');
 
   let now;
@@ -130,7 +133,7 @@ function renderTV(el, v, { players }) {
   if (v.last) {
     const L = v.last;
     const words = L.eval.words.map((w, i) => `<span class="${i === 0 ? 'main' : ''}">${esc(w.word)} <em>${w.score}</em></span>`).join('');
-    lastCard = `<div class="sc-lastcard ${animating ? 'fresh' : ''}" style="--pc:${color(L.by)}">
+    lastCard = `<div class="sc-lastcard ${animating ? 'fresh' : ''}" style="--pc:${color(L.by)};${animating ? `animation-delay:${(-since).toFixed(2)}s` : ''}">
       <small>${name(L.by)}${v.log.find((e) => e.seq === L.seq)?.voted ? ' · <span class="sc-tag soft">voted in</span>' : ''}</small>
       <div class="sc-lastrow"><span class="sc-w big">${esc(L.eval.words[0].word)}</span><b class="sc-total">+${L.eval.score}</b></div>
       ${L.eval.words.length > 1 || L.eval.bingo ? `<div class="sc-words">${words}${L.eval.bingo ? '<span class="bingo">Bingo <em>50</em></span>' : ''}</div>` : ''}
@@ -210,6 +213,12 @@ function renderPhone(el, v, ctx) {
   if (ui.buzz != null && v.buzz > ui.buzz) vibrate([120, 60, 120, 60, 220]);
   ui.wasTurn = v.my_turn;
   ui.buzz = v.buzz;
+  // Your own word landing clicks once; the end of the game, once.
+  const myLast = [...v.log].reverse().find((e) => e.by === v.me);
+  if (ui.mySeq !== undefined && myLast && myLast.seq !== ui.mySeq && myLast.kind === 'play') sound('card');
+  ui.mySeq = myLast?.seq ?? null;
+  if (v.phase === 'over' && ui.over === false) sound(v.winners.includes(v.me) ? 'win' : 'lose');
+  ui.over = v.phase === 'over';
 
   // A new rack (or a new game) drops the local layout.
   const key = `${v.round}|${v.rack.join('')}`;
@@ -264,6 +273,14 @@ function renderPhone(el, v, ctx) {
     head = `<h2>Your turn</h2>`;
   } else {
     head = `<h2>${name(v.turn)} is playing</h2><p class="muted">Plan ahead: lay tiles to try words.</p>`;
+  }
+  // What your last move did stays on your phone until your next one.
+  if (!v.my_turn && !mine && myLast) {
+    const t = myLast.kind === 'play'
+      ? `You played <span class="sc-w">${esc(myLast.word)}</span> <span class="sc-pts">+${myLast.score}</span>${myLast.bingo ? ' <span class="sc-tag">Bingo</span>' : ''}${myLast.voted ? ' <span class="sc-tag soft">voted in</span>' : ''}`
+      : myLast.kind === 'rejected' ? `<span class="sc-w">${esc(myLast.word)}</span> was voted down: your tiles are back`
+        : myLast.kind === 'exchange' ? `You swapped ${plural(myLast.count, 'tile')}` : 'You passed';
+    head += `<div class="sc-mine">${t}</div>`;
   }
 
   // ---- preview line
