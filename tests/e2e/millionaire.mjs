@@ -3,7 +3,7 @@
 // (50:50, Ask the Audience with the other phones voting, Phone a Friend),
 // lock in, reach the first safe haven, walk away, answer wrong, and play
 // along; the main screen never shows the right answer before the reveal.
-// Then one phone plays with two bots.
+// Then one phone plays with two bots, and a phone brings its own questions.
 //   node tests/e2e/millionaire.mjs                # check
 //   node tests/e2e/millionaire.mjs --screenshots  # also refresh docs/games/millionaire/*.png
 import assert from 'node:assert/strict';
@@ -257,6 +257,73 @@ async function lockIn(tab, i) {
     await ann.until(`document.querySelector('.mm-result.good')`);
     assert.deepEqual(errorsIn(s), [], 'no page errors');
     console.log('single player with bots: ok');
+  } finally {
+    await s.close();
+  }
+}
+// 3. Your own questions: Ben pastes fifteen (one with only three answers,
+// one bad line), picks "Mine only", and the show asks only those.
+{
+  const OWN = [
+    '# our family quiz',
+    'What is our dog called? | Rex | Max | Bo | Fido',
+    'Which street do we live on? | Elm Street | Oak Lane | Mill Road',
+    ...Array.from({ length: 12 }, (_, i) => `Family question ${i + 3}? | Right ${i + 3} | Nope ${i + 3} | Nah ${i + 3} | No ${i + 3}`),
+    '15 | Grandma\'s middle name? | Rose | Ann | May | June',
+    'this line has no answers',
+  ];
+  const MINE = new Map(OWN.filter((l) => l.includes('|')).map((l) => {
+    const f = l.split('|').map((x) => x.trim());
+    if (/^\d+$/.test(f[0])) f.shift();
+    return [f[0], f[1]];
+  }));
+  const s = await startSession({ players: 2, game: 'millionaire' });
+  try {
+    const [ann, ben] = s.phones;
+    await s.tv.until(`document.querySelector('.mm-logo')`);
+    await ben.click('[data-a="own"]');
+    await ben.until(`document.querySelector('.mm-owntext')`);
+    await ben.eval(`(() => { const t = document.querySelector('.mm-owntext'); t.value = ${JSON.stringify(OWN.join('\n'))}; t.dispatchEvent(new Event('input')); })()`);
+    await ben.until(`document.querySelector('.mm-owncount')?.textContent.includes('15 questions')`);
+    assert.match(await ben.eval(`document.querySelector('.mm-owncount').textContent`), /1 skipped/);
+    await ben.click('input[value="mine"]:not([disabled])');
+    if (DOCS) await shot(ben, `${DOCS}/phone-own.png`);
+    await ben.click('[data-o="use"]');
+    await s.tv.until(`document.querySelector('.mm-src')?.textContent.includes("Ben's questions · 15")`);
+    assert.equal(await ann.eval(`document.querySelector('.mm-plist')?.textContent.includes("Ben's questions")`), true);
+    // The main screen and the other phone never show the questions before they're asked.
+    for (const t of [s.tv, ann]) {
+      const txt = await t.eval('document.body.innerText');
+      for (const q of MINE.keys()) assert.ok(!txt.includes(q), `${t.label} shows "${q}" during setup`);
+    }
+    // The phone remembers the list.
+    await ben.click('[data-a="own"]');
+    await ben.until(`document.querySelector('.mm-owntext')?.value.includes('What is our dog called?')`);
+    await ben.click('[data-o="back"]');
+    if (DOCS) { await s.theme('night'); await shot(s.tv, 'tests/e2e/out/millionaire-own-setup.png'); await s.theme('day'); }
+
+    await ann.click('[data-a="start"]');
+    await ann.click('[data-a="begin"]');
+    let q = { text: null };
+    let three = false;
+    for (let i = 0; i < 4; i++) {
+      await s.tv.until(`document.querySelector('.mm-stage .mm-ans') && !document.querySelector('.mm-banner') && ${QTEXT} !== ${JSON.stringify(q.text ?? '')}`, 15000);
+      const text = await s.tv.eval(QTEXT);
+      assert.ok(MINE.has(text), `asked one of Ben's questions: ${text}`);
+      const answers = await s.tv.eval(ANSWERS);
+      const phoneN = await ann.eval(`document.querySelectorAll('.mm-pbtn').length`);
+      assert.equal(phoneN, answers.length, 'the phone has as many answers as the main screen');
+      if (answers.length === 3) three = true;
+      log(`own Q${i + 1}:`, text, `(${answers.length} answers)`);
+      await noLeak(s);
+      q = { text, right: answers.indexOf(MINE.get(text)) };
+      await lockIn(ann, q.right);
+      await s.tv.until(`document.querySelector('.mm-ans.right')`, 10000);
+      await ann.click('[data-a="next"]');
+    }
+    assert.ok(three, 'the three-answer question (rung 2) came up');
+    assert.deepEqual(errorsIn(s), [], 'no page errors');
+    console.log('own questions: ok');
   } finally {
     await s.close();
   }

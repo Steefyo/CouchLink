@@ -10,6 +10,7 @@
   <img src="phone-hotseat.png" alt="The hot-seat phone: the question, the audience chart, the friend's answer, four answer buttons with one picked, and Final answer" width="200">
   <img src="phone-play.png" alt="A phone playing along: its secret answer locked in" width="200">
   <img src="phone-call-night.png" alt="A phone being called by the hot-seat player, with the question and a countdown ring, in night mode" width="200">
+  <img src="phone-own.png" alt="Your own questions: pasted questions, a count with one skipped line and why, and the three modes" width="200">
 </p>
 
 ## On the main screen
@@ -20,7 +21,7 @@ Final answer turns the chosen plate amber; a few seconds later the right answer 
 
 ## On your phone
 
-- **Setup (host):** the first seat picks one, two or three climbs per player and starts the show.
+- **Setup (host):** the first seat picks one, two or three climbs per player and starts the show. Any phone can open **Your own questions** first (see below).
 - **In the hot seat:** your phone buzzes when it's your turn. You get the question and four big answer buttons: tap one, then **Final answer**. Below them the three lifelines (50:50, Audience, Friend: pick who to call) and **Walk away** with your winnings, both with a confirmation. After Final answer your phone reveals by itself after a few seconds, and buzzes for right, wrong, a safe haven or the million. Then **Next question** or **Done**.
 - **Playing along:** everyone else gets the same question and taps a secret answer, worth 10 points per question number (question 7 is worth 70). When the audience is asked, your answer is your vote.
 - **Phone a Friend:** the called phone rings and vibrates, shows the question with a 30-second ring, and offers the four answers or **No idea**.
@@ -34,6 +35,24 @@ Final answer turns the chosen plate amber; a few seconds later the right answer 
 - Play-along answers stay secret until the reveal and close at Final answer. A play-along answer on an answer taken away by 50:50 is cleared, so you can answer again.
 - Most money over all climbs wins; play-along points break ties. The host seat can move the show along if the hot seat stalls (start a climb, close the vote, hang up, reveal, next).
 - The right answer is only sent to the main screen and the phones at the reveal (or when the climber walks away). The countdowns on screen are only for pace: the rules never read a clock.
+
+## Your own questions
+
+Before the show starts, any player can tap **Your own questions** on their phone and paste or type questions, one per line:
+
+```
+Question | right answer | wrong 1 | wrong 2 | wrong 3
+Category | Question | right answer | wrong 1 | wrong 2 | wrong 3
+12 | Question | right answer | wrong 1 | wrong 2
+```
+
+- Two or three wrong answers; the answers are shuffled each time. A question with two wrong answers gets a 50:50 that takes away one of them.
+- **Difficulty:** start a line with a number from 1 to 15 to put it on that rung of the ladder. Lines without a number climb the ladder in the order you write them: the first is asked first, the last at the top (with 15 such questions, one per rung).
+- An optional leading `Category |` is allowed (it is not shown). `#` starts a comment; empty lines are ignored; spaces are tidied. Up to 500 questions or 50 kB; questions up to 160 characters, answers up to 40.
+- The phone counts the valid questions as you type and lists skipped lines with the reason (missing answers, a level outside 1–15, two equal answers, the same question twice…).
+- **Built-in only**, **Mine only** (needs at least 15, one full climb; a rung without one of yours takes the nearest level) or **Mix** (on each rung where you have an unasked question, it's asked about half the time; the rest are built-in).
+- The phone remembers the text and the mode for next time, and a rematch keeps the room's questions. The main screen only shows which list is in use and how many ("Ben's questions · 15"); a question is only seen when it is asked.
+- Bots can't know your questions the way they know the built-in ones: they get them right about 60% of the time on the first rungs and less higher up, so an all-bot table still finishes.
 
 ## Bots
 

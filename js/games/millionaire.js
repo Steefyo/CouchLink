@@ -8,6 +8,9 @@
 // other phone plays along (that answer is also their audience vote), and a
 // called friend gets the question with a countdown.
 //
+// Before the show any phone can paste the room's own questions ("Your own
+// questions"); the text and mode are remembered on that phone.
+//
 // Countdowns are only a pacing aid: the rules never read a clock. The
 // climber's phone reveals by itself a few seconds after Final answer.
 
@@ -16,6 +19,66 @@ import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
 const L = ['A', 'B', 'C', 'D'];
 const CALL_SECS = 30;
 const REVEAL_AFTER = 3200; // ms between Final answer and the reveal
+
+const MAX_CUSTOM = 500;
+const MAX_TEXT = 50000;
+const MIN_MINE = 15;
+const STORE = 'couchlink.millionaire.custom';
+
+/** Mirrors parse_questions in the Rust rules (which have the last word):
+ *  { ok: [{ lv, q, a }], bad: [{ line, why }] }. */
+export function parseQuestions(text) {
+  let t = String(text || '');
+  while (new TextEncoder().encode(t).length > MAX_TEXT) t = t.slice(0, Math.floor(t.length * 0.95));
+  const kept = [], bad = [], seen = new Set();
+  const tidy = (x) => x.trim().split(/\s+/).filter(Boolean).join(' ');
+  t.split(/\r?\n/).forEach((raw, i) => {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) return;
+    const skip = (why) => bad.push({ line: i + 1, why });
+    const f = line.split('|').map(tidy);
+    while (f.length && !f[f.length - 1]) f.pop();
+    let lv = null;
+    if (f.length && /^\d+$/.test(f[0])) {
+      const n = +f[0];
+      if (n < 1 || n > 15) return skip('the level must be 1 to 15');
+      lv = n;
+      f.shift();
+    }
+    if (f.length === 6) f.shift();
+    if (f.length < 4 || f.length > 5) return skip('needs a question, the right answer and 2 or 3 wrong ones');
+    const q = f.shift();
+    if ([...q].length < 3) return skip('the question is missing');
+    if ([...q].length > 160) return skip('the question is longer than 160 characters');
+    if (f.some((a) => !a)) return skip('an answer is empty');
+    if (f.some((a) => [...a].length > 40)) return skip('an answer is longer than 40 characters');
+    if (new Set(f.map((a) => a.toLowerCase())).size !== f.length) return skip('two answers are the same');
+    if (seen.has(q.toLowerCase())) return skip('the same question twice');
+    if (kept.length >= MAX_CUSTOM) return skip('more than 500 questions');
+    seen.add(q.toLowerCase());
+    kept.push({ lv, q, a: f });
+  });
+  const n = kept.filter((k) => k.lv == null).length;
+  let k = 0;
+  for (const e of kept) if (e.lv == null) e.lv = 1 + Math.floor((k++ * 15) / n);
+  return { ok: kept, bad };
+}
+
+const loadOwn = () => {
+  try { return JSON.parse(localStorage.getItem(STORE) || 'null') || {}; } catch { return {}; }
+};
+const saveOwn = (text, mode) => {
+  try { localStorage.setItem(STORE, JSON.stringify({ text, mode })); } catch { /* private mode */ }
+};
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+/** "Built-in · 332 questions", "Ann's questions · 40" or "Mix · 12 of Ann's + built-in". */
+function listLine(list, players) {
+  const whose = list.by ? `${esc(players[list.by]?.name || '?')}'s` : 'Own';
+  if (list.mode === 'mine') return `<b>${whose} questions</b> · ${list.custom}`;
+  if (list.mode === 'mix') return `<b>Mix</b> · ${plural(list.custom, 'question')} of ${list.by ? whose : 'yours'} + built-in`;
+  return `<b>Built-in</b> · ${plural(list.size, 'question')}`;
+}
 
 const fmt = (n) => Number(n || 0).toLocaleString('en-US');
 const cash = (n) => `${fmt(n)}`;
@@ -119,7 +182,7 @@ function plate(v, i, opts) {
 }
 
 function chart(v, cls = '') {
-  const votes = v.votes || [0, 0, 0, 0];
+  const votes = (v.votes || [0, 0, 0, 0]).slice(0, v.question.answers.length);
   const total = votes.reduce((a, b) => a + b, 0) || 1;
   const bars = votes.map((n, i) => {
     const pct = Math.round((n / total) * 100);
@@ -218,6 +281,7 @@ function renderTV(el, v, ctx) {
         <div><small>Climbs each</small><b>${v.rounds}</b></div>
         <div><small>Questions</small><b>15</b></div>
         <div><small>Safe havens</small><b>${cash(v.ladder[4])} · ${cash(v.ladder[9])}</b></div>
+        <div><small>Questions from</small><b class="mm-src">${listLine(v.list, players)}</b></div>
         <div><small>Lifelines</small><b class="mm-mini">${lifelineRow({ lifelines: { fifty: false, audience: false, phone: false, can_call: v.order.length > 1 } })}</b></div>
       </div>
       <div class="mm-chips">${seats}</div>
@@ -264,7 +328,7 @@ function renderTV(el, v, ctx) {
       <div class="mm-mid ${panel || extra ? 'with-panel' : ''}">
         <div class="mm-qwrap">
           <div class="mm-plate mm-q ${v.question.text.length > 80 ? 'long' : ''}" style="${fresh ? '' : 'animation:none;'}">${esc(v.question.text)}</div>
-          <div class="mm-grid">${[0, 1, 2, 3].map((i) => plate(v, i, { reveal, fresh, players })).join('')}</div>
+          <div class="mm-grid n${v.question.answers.length}">${v.question.answers.map((_, i) => plate(v, i, { reveal, fresh, players })).join('')}</div>
         </div>
         ${panel || extra ? `<div class="mm-panels">${panel}${extra}</div>` : ''}
       </div>
@@ -293,7 +357,7 @@ function freshRoot(el) {
   return root;
 }
 
-const ph = { sel: null, selAsk: null, menu: null, buzz: new Set(), revealFor: null, revealTimer: 0, pending: null, callAt: 0, callFor: null };
+const ph = { own: false, ownText: null, ownMode: null, ownSel: null, sel: null, selAsk: null, menu: null, buzz: new Set(), revealFor: null, revealTimer: 0, pending: null, callAt: 0, callFor: null };
 
 function buzzOnce(key, pattern, snd) {
   if (ph.buzz.has(key)) return;
@@ -308,12 +372,75 @@ function qCard(v) {
 }
 
 function answerButtons(v, { mine = null, sel = null, disabled = false, attr = 'data-ans' } = {}) {
-  return `<div class="mm-pbtns">${[0, 1, 2, 3].map((i) => {
+  return `<div class="mm-pbtns">${v.question.answers.map((_, i) => {
     const gone = v.removed.includes(i);
     const cls = gone ? 'gone' : mine === i ? 'chosen' : sel === i ? 'sel' : mine != null ? 'off' : '';
     return `<button class="mm-pbtn ${cls}" ${attr}="${i}" ${gone || disabled || mine != null ? 'disabled' : ''}>
       <span class="mm-let">${L[i]}</span><span class="mm-atext">${gone ? '' : esc(v.question.answers[i])}</span></button>`;
   }).join('')}</div>`;
+}
+
+/** "Your own questions": a textarea (remembered on this phone) and a mode. */
+function phoneOwn(el, v, ctx) {
+  const { send, players } = ctx;
+  if (ph.ownText == null) { const saved = loadOwn(); ph.ownText = saved.text || ''; ph.ownMode = saved.mode || null; }
+  const { ok, bad } = parseQuestions(ph.ownText);
+  const allowed = (m) => m === 'builtin' || (m === 'mine' ? ok.length >= MIN_MINE : ok.length >= 1);
+  let mode = ph.ownMode || (v.list.mode !== 'builtin' ? v.list.mode : ok.length >= MIN_MINE ? 'mine' : 'mix');
+  if (!allowed(mode)) mode = allowed('mix') ? 'mix' : 'builtin';
+  const opt = (m, label, sub) => `<label class="mm-mode ${allowed(m) ? '' : 'off'}">
+      <input type="radio" name="mm-mode" value="${m}" ${mode === m ? 'checked' : ''} ${allowed(m) ? '' : 'disabled'}>
+      <span><b>${label}</b><small>${sub}</small></span></label>`;
+  const count = () => {
+    const r = parseQuestions(ph.ownText);
+    const skipped = r.bad.slice(0, 3).map((b) => `<li>Line ${b.line}: ${esc(b.why)}</li>`).join('');
+    return `<b>${plural(r.ok.length, 'question')}</b>${r.bad.length ? ` · ${r.bad.length} skipped<ul>${skipped}${r.bad.length > 3 ? '<li>…</li>' : ''}</ul>` : ''}`;
+  };
+  const root = freshRoot(el);
+  root.innerHTML = `<div class="mm-phone mm-own">
+    <h2>Your own questions</h2>
+    <p class="muted small">One per line: <code>Question | right answer | wrong | wrong | wrong</code>. Two wrong answers are fine too. Start a line with a level <code>1</code>–<code>15</code> to pick its rung, or a <code>Category |</code>; without a level, questions climb the ladder in the order you write them. <code>#</code> starts a comment. The main screen only shows how many there are.</p>
+    <textarea class="mm-owntext" rows="8" maxlength="${MAX_TEXT}" spellcheck="false" placeholder="What is our dog called? | Rex | Max | Bo | Fido&#10;12 | Grandma's middle name? | Rose | Ann | May" aria-label="Your questions">${esc(ph.ownText)}</textarea>
+    <div class="mm-owncount ${bad.length ? 'bad' : ''}">${count()}</div>
+    <div class="mm-modes">
+      ${opt('builtin', 'Built-in only', 'The game\'s own 332 questions')}
+      ${opt('mine', 'Mine only', ok.length >= MIN_MINE ? `Ask only these ${ok.length}` : `Needs ${MIN_MINE}, one full climb (${ok.length} so far)`)}
+      ${opt('mix', 'Mix', 'About half of each climb from these, the rest built-in')}
+    </div>
+    <button class="btn primary big mm-go" data-o="use">Use these</button>
+    <button class="btn mm-soft" data-o="back">Back</button></div>`;
+  const ta = root.querySelector('.mm-owntext');
+  if (ph.ownSel) { ta.focus(); ta.setSelectionRange(ph.ownSel[0], ph.ownSel[1]); ta.scrollTop = ph.ownSel[2]; }
+  const rerender = () => { ph.ownSel = document.activeElement === ta ? [ta.selectionStart, ta.selectionEnd, ta.scrollTop] : null; phoneOwn(el, v, ctx); };
+  let wasMine = ok.length >= MIN_MINE, hadAny = ok.length >= 1;
+  ta.addEventListener('input', () => {
+    ph.ownText = ta.value;
+    saveOwn(ph.ownText, ph.ownMode);
+    const r = parseQuestions(ph.ownText);
+    const line = root.querySelector('.mm-owncount');
+    line.innerHTML = count();
+    line.classList.toggle('bad', r.bad.length > 0);
+    // Crossing 15 or 1 question changes which modes are allowed.
+    if ((r.ok.length >= MIN_MINE) !== wasMine || (r.ok.length >= 1) !== hadAny) rerender();
+    wasMine = r.ok.length >= MIN_MINE; hadAny = r.ok.length >= 1;
+  });
+  root.querySelectorAll('input[name="mm-mode"]').forEach((r) => r.addEventListener('change', () => {
+    ph.ownMode = r.value;
+    saveOwn(ph.ownText, ph.ownMode);
+    rerender();
+  }));
+  onTap(root, '[data-o]', (b) => {
+    if (b.dataset.o === 'use') {
+      const m = root.querySelector('input[name="mm-mode"]:checked')?.value || 'builtin';
+      ph.ownMode = m;
+      saveOwn(ph.ownText, m);
+      send({ type: 'custom', mode: m, text: m === 'builtin' ? '' : ph.ownText });
+    }
+    ph.own = false;
+    ph.ownSel = null;
+    renderPhone(el, v, ctx);
+  });
+  void players;
 }
 
 function renderPhone(el, v, ctx) {
@@ -322,6 +449,13 @@ function renderPhone(el, v, ctx) {
   if (v.spectator) {
     el.innerHTML = `<div class="mm-phone"><div class="mm-card"><h2>Watching</h2><p class="muted">This show is under way. You can join the next one from the lobby.</p></div></div>`;
     return;
+  }
+  if (v.phase !== 'setup' || !v.can_custom) ph.own = false;
+  if (ph.own) {
+    const ta = el.querySelector('.mm-owntext');
+    // Other players' updates don't rebuild the sheet while someone types.
+    if (ta) return;
+    return phoneOwn(el, v, ctx);
   }
   const W = who(players);
   if (ph.selAsk !== v.ask || v.phase !== 'question') { ph.sel = null; ph.menu = null; ph.selAsk = v.ask; }
@@ -360,10 +494,12 @@ function renderPhone(el, v, ctx) {
         <div class="mm-field"><small>Climbs per player</small><div class="mm-seg">${v.rounds_options.map((n) =>
           `<button class="${n === v.rounds ? 'on' : ''}" data-rounds="${n}">${n}</button>`).join('')}</div></div>
         <p class="muted small">Each climb is up to 15 questions, from ${cash(v.ladder[0])} to ${cash(v.ladder[14])}. Safe havens at ${cash(v.ladder[4])} and ${cash(v.ladder[9])}.</p></div>
+        <div class="mm-plist"><span>${listLine(v.list, players)}</span><button class="btn" data-a="own">Your own questions</button></div>
         <button class="btn primary big mm-go" data-a="start">Start the show</button>`;
     } else {
       body = `<div class="mm-card"><h2>Get ready</h2><p class="muted"><b>${W.name(v.host)}</b> is setting up: ${v.rounds} climb${v.rounds > 1 ? 's' : ''} each.</p>
-        <p class="muted small">When it's your turn in the hot seat, your phone holds the answers and the lifelines. The rest of the time, play along for points.</p></div>`;
+        <p class="muted small">When it's your turn in the hot seat, your phone holds the answers and the lifelines. The rest of the time, play along for points.</p></div>
+        <div class="mm-plist"><span>${listLine(v.list, players)}</span><button class="btn" data-a="own">Your own questions</button></div>`;
     }
   } else if (v.phase === 'seat') {
     if (v.is_climber) {
@@ -495,6 +631,7 @@ function renderPhone(el, v, ctx) {
     if (a === 'next') send({ type: 'next', q });
     if (a === 'walk') { ph.menu = null; send({ type: 'walk', q }); }
     if (a === 'rematch') send({ type: 'rematch' });
+    if (a === 'own') { ph.own = true; renderPhone(el, v, ctx); }
     if (a === 'phone-menu') { ph.menu = 'phone'; ph.sel = null; rerender(); }
     if (a === 'walk-menu') { ph.menu = 'walk'; ph.sel = null; rerender(); }
     if (a === 'cancel') { ph.menu = null; rerender(); }

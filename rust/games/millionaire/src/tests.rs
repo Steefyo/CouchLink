@@ -737,3 +737,195 @@ fn json_bridge_round_trip() {
     assert_eq!(mv["is_climber"], true);
     assert!(json_bot_step::<Millionaire>(&js, "c").unwrap().is_some());
 }
+
+// ------------------------------------------------------- own questions
+
+/// `n` own questions without levels; every other one has three answers.
+fn own_text(n: usize) -> String {
+    (0..n)
+        .map(|i| {
+            if i % 2 == 0 {
+                format!("Own question {i}? | Right {i} | Wrong a{i} | Wrong b{i} | Wrong c{i}")
+            } else {
+                format!("Own question {i}? | Right {i} | Wrong a{i} | Wrong b{i}")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn parsing_own_questions() {
+    let text = [
+        "# my quiz",
+        "What is our dog called? | Rex | Max | Bo | Fido",
+        "",
+        "Family | Where did we go in 2019? | Spain | Italy | France | Wales",
+        "12 | Grandma's middle name? | Rose | Ann | May",
+        "3 | Pets |  What colour is the cat? |  Grey  | Black | White | Ginger",
+        "20 | Too high? | a | b | c",
+        "Just a question | one answer",
+        "Dupes? | Same | same | other",
+        "What is our dog called? | Rex | Max | Bo | Fido",
+        &format!("Long answer? | {} | b | c", "x".repeat(41)),
+        "Trailing pipes? | yes | no | maybe |  |",
+    ]
+    .join("\n");
+    let (own, skipped) = parse_questions(&text);
+    let qs: Vec<&str> = own.iter().map(|o| o.q.as_str()).collect();
+    assert_eq!(qs, ["What is our dog called?", "Where did we go in 2019?", "Grandma's middle name?", "What colour is the cat?", "Trailing pipes?"]);
+    assert_eq!(own[1].a, ["Spain", "Italy", "France", "Wales"], "the category is dropped");
+    assert_eq!(own[2].lv, 12);
+    assert_eq!(own[2].a.len(), 3, "two wrong answers are fine");
+    assert_eq!(own[3].lv, 3);
+    assert_eq!(own[3].a[0], "Grey", "spaces are tidied");
+    assert_eq!(own[4].a, ["yes", "no", "maybe"]);
+    // Unlevelled ones are spread over the ladder in order.
+    assert_eq!((own[0].lv, own[1].lv, own[4].lv), (1, 6, 11));
+    let lines: Vec<usize> = skipped.iter().map(|s| s.line).collect();
+    assert_eq!(lines, [7, 8, 9, 10, 11]);
+    assert!(skipped[0].why.contains("1 to 15"));
+    assert!(skipped[3].why.contains("twice"));
+    assert!(skipped[4].why.contains("40"));
+}
+
+#[test]
+fn own_levels_cover_the_ladder_and_sizes_are_capped() {
+    let (own, _) = parse_questions(&own_text(15));
+    assert_eq!(own.iter().map(|o| o.lv).collect::<Vec<_>>(), (1..=15).collect::<Vec<u8>>());
+    let (own, _) = parse_questions(&own_text(600));
+    assert!(own.len() <= MAX_CUSTOM);
+    assert!(own.len() >= 400);
+    assert!(own.iter().all(|o| (1..=15).contains(&o.lv)));
+    let huge = "é".repeat(MAX_TEXT);
+    let _ = parse_questions(&huge); // cut on a char boundary, no panic
+}
+
+#[test]
+fn custom_modes_and_minimums() {
+    let mut s = fresh(3);
+    act(&mut s, "b", json!({"type": "custom", "mode": "mine", "text": own_text(14)}));
+    assert_eq!(s.mode, ListMode::Builtin, "Mine only needs 15");
+    act(&mut s, "b", json!({"type": "custom", "mode": "mix", "text": own_text(3)}));
+    assert_eq!(s.mode, ListMode::Mix, "anyone seated may set the list");
+    assert_eq!(s.list_by.as_deref(), Some("b"));
+    act(&mut s, "zz", json!({"type": "custom", "mode": "mine", "text": own_text(20)}));
+    assert_eq!(s.custom.len(), 3, "not strangers");
+    act(&mut s, "c", json!({"type": "custom", "mode": "mine", "text": own_text(20) + "\nbad line"}));
+    assert_eq!((s.mode, s.custom.len(), s.skipped), (ListMode::Mine, 20, 1));
+    let pv = serde_json::to_value(Millionaire::public_view(&s)).unwrap();
+    assert_eq!(pv["list"]["custom"], 20);
+    assert_eq!(pv["list"]["by"], "c");
+    act(&mut s, "a", json!({"type": "custom", "mode": "builtin"}));
+    assert_eq!((s.mode, s.custom.len()), (ListMode::Builtin, 0));
+    act(&mut s, "a", json!({"type": "custom", "mode": "mine", "text": own_text(15)}));
+    act(&mut s, "a", json!({"type": "start"}));
+    let before = s.clone();
+    act(&mut s, "a", json!({"type": "custom", "mode": "builtin"}));
+    assert!(!changed(&before, &s), "only during setup");
+}
+
+#[test]
+fn mine_only_asks_only_own_questions_up_the_ladder() {
+    let mut s = fresh(1);
+    act(&mut s, "a", json!({"type": "custom", "mode": "mine", "text": own_text(15)}));
+    act(&mut s, "a", json!({"type": "start"}));
+    act(&mut s, "a", json!({"type": "begin"}));
+    for lv in 1..=15u8 {
+        let cur = s.cur.clone().unwrap();
+        assert!(cur.own);
+        assert_eq!(s.custom[cur.id].lv, lv, "asked on its own rung");
+        assert_eq!(cur.answers[cur.correct as usize], s.custom[cur.id].a[0]);
+        assert_eq!(cur.answers.len(), s.custom[cur.id].a.len());
+        if cur.answers.len() == 3 {
+            let mut t = s.clone();
+            act(&mut t, "a", json!({"type": "fifty"}));
+            assert_eq!(t.removed.len(), 1, "50:50 on three answers leaves two");
+            assert!(!t.removed.contains(&cur.correct));
+            let before = t.clone();
+            act(&mut t, "a", json!({"type": "final", "choice": 3}));
+            assert!(!changed(&before, &t), "no fourth answer");
+        }
+        answer_right_and_next(&mut s);
+    }
+    assert_eq!(s.banked["a"], 1_000_000);
+}
+
+#[test]
+fn mine_fills_gaps_from_the_nearest_level_and_mix_mixes() {
+    // Fifteen questions all on level 1: every rung still gets one.
+    let text: String = (0..15).map(|i| format!("1 | Easy {i}? | yes | no | maybe\n")).collect();
+    let mut s = fresh(1);
+    act(&mut s, "a", json!({"type": "custom", "mode": "mine", "text": text}));
+    act(&mut s, "a", json!({"type": "start"}));
+    act(&mut s, "a", json!({"type": "begin"}));
+    for _ in 0..15 {
+        assert!(s.cur.as_ref().unwrap().own);
+        answer_right_and_next(&mut s);
+    }
+    // Mix: some own, some built-in, over many climbs.
+    let (mut own, mut builtin) = (0, 0);
+    for seed in 0..10 {
+        let mut s = Millionaire::setup(&players(1), seed);
+        act(&mut s, "a", json!({"type": "custom", "mode": "mix", "text": own_text(30)}));
+        act(&mut s, "a", json!({"type": "start"}));
+        act(&mut s, "a", json!({"type": "begin"}));
+        for _ in 0..15 {
+            if s.cur.as_ref().unwrap().own {
+                own += 1
+            } else {
+                builtin += 1
+            }
+            answer_right_and_next(&mut s);
+        }
+    }
+    assert!(own > 30 && builtin > 30, "{own} own, {builtin} built-in");
+}
+
+#[test]
+fn own_questions_never_leak_and_survive_a_rematch() {
+    let mut s = fresh(3);
+    act(&mut s, "b", json!({"type": "custom", "mode": "mine", "text": own_text(16)}));
+    let check = |s: &State| {
+        let asked: Vec<String> = s.cur.iter().map(|c| c.text.clone()).collect();
+        let js = serde_json::to_string(s).unwrap();
+        let mut views = vec![json_public_view::<Millionaire>(&js).unwrap()];
+        for p in ["a", "b", "c", "zz"] {
+            views.push(json_private_view::<Millionaire>(&js, p).unwrap());
+        }
+        for v in &views {
+            for o in &s.custom {
+                if !asked.contains(&o.q) {
+                    assert!(!v.contains(&format!("\"{}\"", o.q)), "unasked own question in a view");
+                }
+            }
+            assert!(!v.contains("\"correct\""));
+        }
+    };
+    check(&s);
+    act(&mut s, "a", json!({"type": "start"}));
+    check(&s);
+    act(&mut s, "a", json!({"type": "begin"}));
+    check(&s);
+    let w = wrong(&s);
+    answer(&mut s, w);
+    act(&mut s, "a", json!({"type": "next"}));
+    s.phase = Phase::Over;
+    act(&mut s, "a", json!({"type": "rematch"}));
+    assert_eq!((s.mode, s.custom.len()), (ListMode::Mine, 16), "rematch keeps the room's questions");
+}
+
+#[test]
+fn bots_finish_games_with_own_questions() {
+    for (mode, n) in [("mine", 15usize), ("mix", 4)] {
+        for players_n in [1usize, 3, 6] {
+            let mut s = Millionaire::setup(&bots(players_n), 11 + players_n as u64);
+            act(&mut s, "a", json!({"type": "custom", "mode": mode, "text": own_text(n)}));
+            assert_eq!(s.custom.len(), n);
+            let pids = s.order.clone();
+            bot_playout::<Millionaire>(&mut s, &pids, 50_000);
+            assert_eq!(s.phase, Phase::Over, "{mode} with {players_n} bots");
+        }
+    }
+    assert!(own_chance("x", 1) < knows_chance("x", 1), "bots know their own bank better");
+}

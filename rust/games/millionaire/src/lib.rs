@@ -15,10 +15,12 @@
 //! show along when a climber stalls (reveal, next, close the vote, hang up).
 
 mod bank;
+mod own;
 
 use std::collections::BTreeMap;
 
 pub use bank::{Q, BANK};
+pub use own::{parse_questions, Own, Skip, MAX_CUSTOM, MAX_TEXT};
 use couchlink_core::{export_game, Game, Player, Rng};
 use serde::{Deserialize, Serialize};
 
@@ -37,6 +39,21 @@ pub const PLAY_POINTS: u32 = 10;
 pub const MAX_PONDER: u32 = 8;
 /// Studio audience size when nobody else is in the room.
 pub const STUDIO: u32 = 100;
+/// "Mine only" needs at least one full climb of the room's own questions.
+pub const MIN_MINE: usize = 15;
+/// In Mix, the chance a rung is asked from the room's own questions when
+/// it has an unused one for that level.
+pub const MIX_OWN: f64 = 0.5;
+
+/// Where the questions come from.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ListMode {
+    #[default]
+    Builtin,
+    Mine,
+    Mix,
+}
 
 /// Money held after `level` right answers.
 pub fn money(level: usize) -> u32 {
@@ -90,8 +107,13 @@ impl Outcome {
 /// The question being asked, with its answers in the shuffled order.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Asked {
+    /// Index in [`BANK`], or in the room's own questions when `own`.
     pub id: usize,
-    pub answers: [String; 4],
+    #[serde(default)]
+    pub own: bool,
+    pub text: String,
+    /// Three or four answers (the room's own questions may have three).
+    pub answers: Vec<String>,
     pub correct: u8,
 }
 
@@ -160,6 +182,20 @@ pub struct State {
     pub game: u32,
     /// Bumped by every change.
     pub seq: u32,
+    /// The room's own questions, kept across rematches. Never in any view.
+    #[serde(default)]
+    pub custom: Vec<Own>,
+    #[serde(default)]
+    pub mode: ListMode,
+    /// Who set the list.
+    #[serde(default)]
+    pub list_by: Option<String>,
+    /// Lines dropped from the last pasted list.
+    #[serde(default)]
+    pub skipped: u32,
+    /// Own questions already asked.
+    #[serde(default)]
+    pub used_own: Vec<usize>,
     pub rng: Rng,
 }
 
@@ -194,8 +230,22 @@ impl State {
         self.audience().iter().all(|p| self.plays.contains_key(p))
     }
 
+    /// How many answers the current question has.
+    pub fn n_answers(&self) -> u8 {
+        self.cur.as_ref().map_or(4, |c| c.answers.len() as u8)
+    }
+
     fn open(&self, choice: u8) -> bool {
-        choice < 4 && !self.removed.contains(&choice)
+        choice < self.n_answers() && !self.removed.contains(&choice)
+    }
+
+    /// How many different questions the current list can ask.
+    pub fn list_size(&self) -> usize {
+        match self.mode {
+            ListMode::Builtin => BANK.len(),
+            ListMode::Mine => self.custom.len(),
+            ListMode::Mix => BANK.len() + self.custom.len(),
+        }
     }
 
     /// Final standings: most money, then most play-along points.
@@ -237,20 +287,57 @@ fn reset_question(state: &mut State) {
 fn ask(state: &mut State) {
     reset_question(state);
     let lv = state.level + 1;
-    let mut open: Vec<usize> = ids_of(lv).filter(|i| !state.used.contains(i)).collect();
-    if open.is_empty() {
-        state.used.retain(|i| BANK[*i].lv as usize != lv);
-        open = ids_of(lv).collect();
-    }
-    let id = open[state.rng.below(open.len())];
-    state.used.push(id);
-    let mut perm = [0usize, 1, 2, 3];
+    let own = match state.mode {
+        ListMode::Builtin => None,
+        ListMode::Mine => pick_own(state, lv, true),
+        ListMode::Mix => {
+            let any = state.custom.iter().enumerate().any(|(i, q)| q.lv as usize == lv && !state.used_own.contains(&i));
+            if any && state.rng.chance(MIX_OWN) { pick_own(state, lv, false) } else { None }
+        }
+    };
+    let (id, text, raw): (usize, String, Vec<String>) = match own {
+        Some(i) => {
+            state.used_own.push(i);
+            (i, state.custom[i].q.clone(), state.custom[i].a.clone())
+        }
+        None => {
+            let mut open: Vec<usize> = ids_of(lv).filter(|i| !state.used.contains(i)).collect();
+            if open.is_empty() {
+                state.used.retain(|i| BANK[*i].lv as usize != lv);
+                open = ids_of(lv).collect();
+            }
+            let id = open[state.rng.below(open.len())];
+            state.used.push(id);
+            (id, BANK[id].q.to_string(), BANK[id].a.iter().map(|a| a.to_string()).collect())
+        }
+    };
+    let mut perm: Vec<usize> = (0..raw.len()).collect();
     state.rng.shuffle(&mut perm);
-    let answers = perm.map(|i| BANK[id].a[i].to_string());
+    let answers = perm.iter().map(|&i| raw[i].clone()).collect();
     let correct = perm.iter().position(|&i| i == 0).unwrap() as u8;
-    state.cur = Some(Asked { id, answers, correct });
+    state.cur = Some(Asked { id, own: own.is_some(), text, answers, correct });
     state.ask += 1;
     state.phase = Phase::Question;
+}
+
+/// An unused own question for rung `lv`: of that level, or (`nearest`)
+/// of the closest level that has one. Starts the list over when all were
+/// asked.
+fn pick_own(state: &mut State, lv: usize, nearest: bool) -> Option<usize> {
+    if state.custom.is_empty() {
+        return None;
+    }
+    if nearest && state.used_own.len() >= state.custom.len() {
+        state.used_own.clear();
+    }
+    let open: Vec<usize> = (0..state.custom.len()).filter(|i| !state.used_own.contains(i)).collect();
+    let dist = |i: &usize| (state.custom[*i].lv as i64 - lv as i64).unsigned_abs();
+    let best = open.iter().map(dist).min()?;
+    if !nearest && best != 0 {
+        return None;
+    }
+    let pool: Vec<usize> = open.into_iter().filter(|i| dist(i) == best).collect();
+    Some(pool[state.rng.below(pool.len())])
 }
 
 fn begin_climb(state: &mut State) {
@@ -281,7 +368,7 @@ fn studio_votes(state: &mut State) {
     let lv = state.level + 1;
     let share = (0.92 - 0.045 * (lv as f64 - 1.0) + (state.rng.f64() - 0.5) * 0.2).clamp(0.22, 0.97);
     let right = (STUDIO as f64 * share).round() as u32;
-    let wrong: Vec<u8> = (0..4u8).filter(|&i| i != cur.correct && state.open(i)).collect();
+    let wrong: Vec<u8> = (0..state.n_answers()).filter(|&i| i != cur.correct && state.open(i)).collect();
     let weights: Vec<f64> = wrong.iter().map(|_| 0.2 + state.rng.f64()).collect();
     let total: f64 = weights.iter().sum();
     let mut counts = [0u32; 4];
@@ -363,6 +450,12 @@ pub enum Action {
     Config { rounds: u32 },
     /// Host, during setup.
     Start,
+    /// Anyone seated, during setup: the room's own questions.
+    Custom {
+        mode: ListMode,
+        #[serde(default)]
+        text: String,
+    },
     /// The climber (or the host) starts the climb.
     Begin,
     /// Lifeline: take away two wrong answers.
@@ -469,6 +562,11 @@ impl Game for Millionaire {
             ask: 0,
             game: 0,
             seq: 0,
+            custom: vec![],
+            mode: ListMode::Builtin,
+            list_by: None,
+            skipped: 0,
+            used_own: vec![],
             rng: Rng::new(seed),
         }
     }
@@ -489,12 +587,29 @@ impl Game for Millionaire {
                 state.rounds = rounds;
             }
             (Phase::Setup, Action::Start) if host => start(state),
+            (Phase::Setup, Action::Custom { mode, text }) => {
+                let (own, bad) = if mode == ListMode::Builtin { (vec![], vec![]) } else { parse_questions(&text) };
+                let enough = match mode {
+                    ListMode::Builtin => true,
+                    ListMode::Mine => own.len() >= MIN_MINE,
+                    ListMode::Mix => !own.is_empty(),
+                };
+                if !enough || (mode == ListMode::Builtin && state.mode == ListMode::Builtin) {
+                    return;
+                }
+                state.list_by = (mode != ListMode::Builtin).then(|| pid.to_string());
+                state.skipped = bad.len() as u32;
+                state.custom = own;
+                state.used_own.clear();
+                state.mode = mode;
+            }
             (Phase::Seat, Action::Begin) if climber || host => begin_climb(state),
             (Phase::Question, Action::Fifty { q }) if climber && here(q, ask_no) && !state.used_fifty => {
                 let correct = state.cur.as_ref().unwrap().correct;
-                let mut wrong: Vec<u8> = (0..4).filter(|&i| i != correct).collect();
+                let mut wrong: Vec<u8> = (0..state.n_answers()).filter(|&i| i != correct).collect();
                 state.rng.shuffle(&mut wrong);
-                wrong.truncate(2);
+                // Two of three wrong answers; one of two.
+                wrong.truncate(wrong.len() - 1);
                 wrong.sort();
                 state.removed = wrong;
                 state.used_fifty = true;
@@ -600,7 +715,7 @@ impl Game for Millionaire {
     fn public_view(state: &State) -> Public {
         let asking = matches!(state.phase, Phase::Question | Phase::Audience | Phase::Phone | Phase::Locked | Phase::Reveal);
         let question = state.cur.as_ref().filter(|_| asking).map(|c| PubQuestion {
-            text: BANK[c.id].q.to_string(),
+            text: c.text.clone(),
             answers: c.answers.clone(),
         });
         let reveal = match (&state.cur, state.phase) {
@@ -652,6 +767,13 @@ impl Game for Millionaire {
             winners: state.winners(),
             game: state.game,
             seq: state.seq,
+            list: ListInfo {
+                mode: state.mode,
+                size: state.list_size(),
+                custom: state.custom.len(),
+                by: state.list_by.clone(),
+                skipped: state.skipped,
+            },
         }
     }
 
@@ -688,6 +810,7 @@ impl Game for Millionaire {
                 can_next: phase == Phase::Reveal && (climber || host),
                 can_begin: phase == Phase::Seat && (climber || host),
                 can_config: phase == Phase::Setup && host,
+                can_custom: phase == Phase::Setup,
                 banked: state.banked.get(pid).copied().unwrap_or(0),
                 points: state.points.get(pid).copied().unwrap_or(0),
                 rank: state.rank(pid),
@@ -723,16 +846,24 @@ pub fn knows_chance(pid: &str, lv: usize) -> f64 {
     (0.98 - 0.048 * (lv as f64 - 1.0) + bot_skill(pid)).clamp(0.05, 0.99)
 }
 
+/// The room's own questions can be about anything (their family, their
+/// street), so a bot only sometimes knows those.
+pub fn own_chance(pid: &str, lv: usize) -> f64 {
+    (0.6 - 0.02 * (lv as f64 - 1.0) + bot_skill(pid) / 2.0).clamp(0.2, 0.7)
+}
+
 /// What this bot makes of the current question: whether it knows, and its
 /// hunch (a better-than-chance guess) if it doesn't.
 fn knowledge(state: &State, pid: &str) -> (bool, u8) {
     let cur = state.cur.as_ref().unwrap();
-    let knows = roll(pid, state, "know") < knows_chance(pid, state.level + 1);
+    let lv = state.level + 1;
+    let chance = if cur.own { own_chance(pid, lv) } else { knows_chance(pid, lv) };
+    let knows = roll(pid, state, "know") < chance;
     let hunch = if roll(pid, state, "hunch") < 0.45 {
         cur.correct
     } else {
-        let wrong: Vec<u8> = (0..4).filter(|&i| i != cur.correct).collect();
-        wrong[(roll(pid, state, "which") * 3.0) as usize % 3]
+        let wrong: Vec<u8> = (0..cur.answers.len() as u8).filter(|&i| i != cur.correct).collect();
+        wrong[(roll(pid, state, "which") * wrong.len() as f64) as usize % wrong.len()]
     };
     (knows, hunch)
 }
@@ -896,7 +1027,7 @@ pub fn bot_move(state: &State, pid: &str) -> Option<Action> {
 #[derive(Clone, Debug, Serialize)]
 pub struct PubQuestion {
     pub text: String,
-    pub answers: [String; 4],
+    pub answers: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -960,6 +1091,19 @@ pub struct Public {
     pub winners: Vec<String>,
     pub game: u32,
     pub seq: u32,
+    pub list: ListInfo,
+}
+
+/// Which questions are in use, without the questions.
+#[derive(Clone, Debug, Serialize)]
+pub struct ListInfo {
+    pub mode: ListMode,
+    /// How many different questions it can ask.
+    pub size: usize,
+    /// How many of those are the room's own.
+    pub custom: usize,
+    pub by: Option<String>,
+    pub skipped: u32,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -982,6 +1126,7 @@ pub struct Mine {
     pub can_next: bool,
     pub can_begin: bool,
     pub can_config: bool,
+    pub can_custom: bool,
     pub banked: u32,
     pub points: u32,
     pub rank: usize,
