@@ -15,7 +15,7 @@ const GAME_GRACE_MS = 45000; // …or hands its seat to a bot mid-game
 const BOT_DELAY_MS = 1100;
 const SILENT_MS = 15000; // phones ping every few seconds; silence this long means gone // pause between bot moves so people can follow
 const BOT_NAMES = ['Robo', 'Beep', 'Bolt', 'Pixel', 'Chip', 'Gizmo', 'Sparky', 'Widget'];
-const DEMO_IDLE_MS = 7000; // a demo game with no bot move this long is over (or stuck)
+const DEMO_IDLE_MS = 12000; // a demo game with no bot move this long is over (or stuck)
 const DEMO_MAX_MS = 180000; // and no demo game runs longer than this
 
 const app = document.getElementById('app');
