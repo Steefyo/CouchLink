@@ -331,7 +331,7 @@ function renderPhone(el, v, ctx) {
   useGameCss('catan');
   const { send, players } = ctx;
   if (v.spectator) {
-    el.innerHTML = '<p class="muted center">Watching this game on the TV.</p>';
+    el.innerHTML = '<p class="muted center">Watching this game on the main screen.</p>';
     return;
   }
   const rerender = () => renderPhone(el, v, ctx);
@@ -421,7 +421,7 @@ function renderPhone(el, v, ctx) {
       robber: 'is moving the robber', steal: 'is picking whom to rob', road_building: 'is building roads',
     }[phase] || 'is building and trading';
     const theirRoll = v.roll && v.roll.by === v.turn && phase !== 'roll' ? `${name(v.turn)} rolled <b>${v.roll.sum}</b>` : '';
-    heading(recentGain ? 'You collected' : `${name(v.turn)} ${wait}`, recentGain ? `<span class="ct-good">+${resText(recentGain)}</span>${theirRoll ? ` · ${theirRoll}` : ''}` : theirRoll || 'Watch the TV');
+    heading(recentGain ? 'You collected' : `${name(v.turn)} ${wait}`, recentGain ? `<span class="ct-good">+${resText(recentGain)}</span>${theirRoll ? ` · ${theirRoll}` : ''}` : theirRoll || 'Watch the main screen');
     body += hand(v.res, { gain: recentGain });
     body += offerCard(v, name);
     body += devList(v, false);
@@ -455,7 +455,7 @@ function renderPhone(el, v, ctx) {
     // ------------------------------------------------- build on map
     const ids = { road: v.legal.roads, settlement: v.legal.settlements, city: v.legal.cities }[ui.mode];
     heading(`Build a ${BUILD_LABEL[ui.mode].toLowerCase()}`, `Costs ${costChips(COST[ui.mode])}`);
-    mapPick(ui.mode, ids, `Build ${BUILD_LABEL[ui.mode].toLowerCase()} here`, 'The same spots glow on the TV.');
+    mapPick(ui.mode, ids, `Build ${BUILD_LABEL[ui.mode].toLowerCase()} here`, 'The same spots glow on the main screen.');
     foot += '<button class="btn ghost" data-a="back">Cancel</button>';
   } else if (ui.mode === 'trade') {
     heading('Trade', 'With the bank and harbours, or the other players.');
@@ -633,7 +633,7 @@ function tradeScreen(v, players, name) {
 export default {
   id: 'catan',
   name: 'Catan',
-  blurb: 'Settle the island. Your cards stay on your phone; the dice roll on the TV.',
+  blurb: 'Settle the island. Your cards stay on your phone; the dice roll on the main screen.',
   players: [3, 4],
   renderTV,
   renderPhone,

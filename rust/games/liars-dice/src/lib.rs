@@ -1,6 +1,6 @@
 //! Liar's Dice (Perudo rules). Every phone is a cup over five hidden dice;
-//! the TV shows the cups, how many dice each holds, the bid and the bidding
-//! history. A challenge lifts every cup on the TV.
+//! the main screen shows the cups, how many dice each holds, the bid and the bidding
+//! history. A challenge lifts every cup on the main screen.
 //!
 //! Rules:
 //! - Everyone starts with five dice. Each round every player still in rolls

@@ -1,5 +1,5 @@
 // Hangman renderers. The rules live in rust/games/hangman (wasm).
-// The TV is the public table: the blanks and found letters, the letters
+// The main screen is the public table: the blanks and found letters, the letters
 // tried, whose turn it is, and the drawing: a hot-air balloon that gets one
 // more stroke for every wrong guess. At the seventh its tether comes loose
 // and it floats away. The secret only ever reaches the setter's phone.
@@ -192,11 +192,11 @@ function renderTV(el, v, ctx) {
         <div class="hm-logo">Hangman<small>the balloon edition</small></div>
         <p class="hm-lead"><b>${W.name(v.host)}</b> sets up on their phone</p>
         <div class="hm-opts">
-          <div class="hm-opt"><small>Rounds</small><b>${v.rounds}</b><em>${solo ? `${v.rounds} words picked by the TV` : `everyone sets ${plural(v.laps, 'word')}`}</em></div>
+          <div class="hm-opt"><small>Rounds</small><b>${v.rounds}</b><em>${solo ? `${v.rounds} words picked by the main screen` : `everyone sets ${plural(v.laps, 'word')}`}</em></div>
           <div class="hm-opt"><small>Lives</small><b>${v.lives}</b><em>strokes until the balloon floats away</em></div>
         </div>
         <ul class="hm-how">
-          <li>${solo ? 'The TV picks a word or phrase.' : 'Each round one player sets a secret word or phrase on their phone.'}</li>
+          <li>${solo ? 'The main screen picks a word or phrase.' : 'Each round one player sets a secret word or phrase on their phone.'}</li>
           <li>Guess a letter on your turn, or solve the whole thing.</li>
           <li>Right letters score, a solve scores a bonus, wrong guesses add to the balloon.</li>
         </ul>
@@ -326,7 +326,7 @@ function renderPhone(el, v, ctx) {
       body = `<div class="hm-card"><h2>Set up Hangman</h2>
         <div class="hm-field"><small>${v.order.length > 1 ? 'Words each' : 'Laps of five words'}</small><div class="hm-seg">${v.lap_options.map((n) =>
           `<button class="${n === v.laps ? 'on' : ''}" data-laps="${n}">${v.order.length > 1 ? n : n * 5}</button>`).join('')}</div>
-          <p class="muted hm-small">${plural(v.rounds, 'round')}${v.order.length > 1 ? ': everyone sets the word in turn' : ', words picked by the TV'}.</p></div></div>
+          <p class="muted hm-small">${plural(v.rounds, 'round')}${v.order.length > 1 ? ': everyone sets the word in turn' : ', words picked by the main screen'}.</p></div></div>
         <button class="btn primary big hm-go" data-a="start">Start</button>`;
     } else {
       body = `<div class="hm-card"><h2>Get ready</h2><p class="muted"><b>${W.name(v.host)}</b> is setting up: ${plural(v.rounds, 'round')}.</p>
@@ -436,7 +436,7 @@ function renderPhone(el, v, ctx) {
     vibrate(20, { silent: true });
     send({ type: 'letter', letter: l });
     rerender();
-    // If the TV ignores it, free the keyboard again.
+    // If the main screen ignores it, free the keyboard again.
     setTimeout(() => { if (ph.pending?.letter === l && ph.pending.seq === v.seq) { ph.pending = null; rerender(); } }, 3000);
   });
   onTap(root, '[data-a]', (b) => {

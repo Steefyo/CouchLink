@@ -1,10 +1,10 @@
 # Xiangqi
 
-**2 players.** Chinese chess: Red against Black on the TV, each phone shows the board from its own side. Cross the river and trap the enemy general.
+**2 players.** Chinese chess: Red against Black on the main screen, each phone shows the board from its own side. Cross the river and trap the enemy general.
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: a cannon gives check and the 將軍 stamp pops up over the board" width="420"> | <img src="tv-day.png" alt="The TV by day: the checked general glows red, with the move list and captures beside the board" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: a cannon gives check and the 將軍 stamp pops up over the board" width="420"> | <img src="tv-day.png" alt="The main screen by day: the checked general glows red, with the move list and captures beside the board" width="420"> |
 
 <p>
   <img src="phone-move.png" alt="Red's phone with a horse picked up and its legal points lit" width="200">
@@ -12,7 +12,7 @@
   <img src="phone-check-night.png" alt="The same phone in night mode" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
 The whole board with Red at the bottom, the last move marked and slid into place, and captured pieces fading away. Beside it: a card per player with the pieces they have taken, the headline of the last move and the move list. A check stamps 將軍 over the board and the checked general glows red; checkmate, a player with no moves, a resignation or an agreed draw ends the game with a result stamp.
 

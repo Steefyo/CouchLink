@@ -63,7 +63,7 @@ const immediate = (o) => o === 'bust' || o === 'surrender' || o === 'blackjack';
 
 // ------------------------------------------------------------- timing
 //
-// The TV redraws on every update. Every animated thing is keyed, and the
+// The main screen redraws on every update. Every animated thing is keyed, and the
 // moment a key is first seen is remembered, so a redraw resumes animations
 // instead of restarting them.
 
@@ -277,14 +277,14 @@ function renderPhone(el, v, ctx) {
   const { send, players } = ctx;
   clearTimeout(ui.timer);
   if (v.spectator) {
-    el.innerHTML = '<div class="bj-phone"><p class="muted center">Watching this hand on the TV.</p></div>';
+    el.innerHTML = '<div class="bj-phone"><p class="muted center">Watching this hand on the main screen.</p></div>';
     return;
   }
   const name = (pid) => esc(players[pid]?.name || '?');
   const mine = v.seats[v.me];
   const D = v.dealer;
 
-  // Match the TV: results show once the dealer has played there.
+  // Match the main screen: results show once the dealer has played there.
   const settled = v.phase === 'bet' && v.hand_no > 0 && !D.hole && mine.in_round;
   if (settled && ui.reveal.round !== v.hand_no) ui.reveal = { round: v.hand_no, at: performance.now() };
   const wait = settled ? resultsAt(D.drew) - (performance.now() - ui.reveal.at) / 1000 : 0;
@@ -341,17 +341,17 @@ function renderPhone(el, v, ctx) {
     const turn = v.turn ? name(v.turn.pid) : 'the dealer';
     head = `<div class="bj-kicker">${me} · your hand</div><h2>${mine.hands.every((h) => h.outcome === 'bust') ? 'Bust' : mine.hands.some((h) => h.outcome === 'blackjack') ? 'Blackjack!' : 'Standing'}</h2>`;
     body = `${dealerLine}${handsHtml()}`;
-    foot = `<div class="pill">${turn} is playing · watch the TV</div>`;
+    foot = `<div class="pill">${turn} is playing · watch the main screen</div>`;
   } else if (v.phase !== 'bet') {
     head = `<div class="bj-kicker">${me}</div><h2>Sitting this one out</h2>`;
     body = '<p class="bj-vs">You are dealt in next hand.</p>';
-    foot = '<div class="pill">Watch the TV</div>';
+    foot = '<div class="pill">Watch the main screen</div>';
   } else {
     // Betting, with last round's result on top.
     if (settled && pending) {
       head = `<div class="bj-kicker">${me} · your hand</div><h2>Dealer’s turn…</h2>`;
       body = `${dealerLine}${handsHtml({ results: false })}`;
-      foot = '<div class="pill">Eyes on the TV</div>';
+      foot = '<div class="pill">Eyes on the main screen</div>';
     } else {
       if (settled) {
         const net = mine.round_net ?? 0;

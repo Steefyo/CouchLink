@@ -50,7 +50,7 @@ function cardGrid(cells, { marked = [], line = [], cls = '', live = false, t = 0
 // -------------------------------------------------------------------- TV
 
 // The current ball: its key (round-count) and when it was first drawn, so
-// the drop and the glow play once even though the TV re-renders often.
+// the drop and the glow play once even though the main screen re-renders often.
 let tvBall = null;
 let tvBallAt = -1e9;
 let tvClaim = 0;
@@ -196,7 +196,7 @@ function renderPhone(el, v, ctx) {
   const { send, players } = ctx;
   if (v.spectator) {
     const last = v.called[v.called.length - 1];
-    el.innerHTML = `<div class="bn-phone"><p class="muted center">Watching this round on the TV.</p>${last ? `<div class="bn-called">${letter(last)} ${last} was called</div>` : ''}</div>`;
+    el.innerHTML = `<div class="bn-phone"><p class="muted center">Watching this round on the main screen.</p>${last ? `<div class="bn-called">${letter(last)} ${last} was called</div>` : ''}</div>`;
     return;
   }
   const me = players[v.me];
@@ -247,7 +247,7 @@ function renderPhone(el, v, ctx) {
     if (v.phase === 'check') callerBox = `<button class="btn primary big bn-wide" data-a="continue">Continue${v.prize === 'line' ? ' to full house' : ''}</button>`;
     else callerBox = `<button class="btn primary big bn-wide bn-next" data-a="call" ${v.can_call ? '' : 'disabled'}>${v.called.length ? 'Next ball' : 'Draw the first ball'}</button>`;
   } else if (v.phase === 'check') {
-    callerBox = `<div class="pill">The TV is checking a card…</div>`;
+    callerBox = `<div class="pill">The main screen is checking a card…</div>`;
   }
 
   const setup = v.can_cards
@@ -307,7 +307,7 @@ function renderPhone(el, v, ctx) {
 export default {
   id: 'bingo',
   name: 'Bingo',
-  blurb: 'Your card on your phone, the balls on the TV. First to a line, then a full house.',
+  blurb: 'Your card on your phone, the balls on the main screen. First to a line, then a full house.',
   players: [1, 8],
   renderTV,
   renderPhone,

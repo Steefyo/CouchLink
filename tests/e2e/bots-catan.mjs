@@ -1,5 +1,5 @@
 // One phone against two Catan bots: the opening, several real turns from
-// the phone, a trade offer the bots answer, and the bots' own turns on the TV.
+// the phone, a trade offer the bots answer, and the bots' own turns on the main screen.
 //   node tests/e2e/bots-catan.mjs
 import assert from 'node:assert/strict';
 import { startSession } from './harness.mjs';
@@ -30,7 +30,7 @@ async function place(frac) {
   await changed(seq);
 }
 
-/** Offers one card of the biggest pile for a missing one; the bots answer on the TV. */
+/** Offers one card of the biggest pile for a missing one; the bots answer on the main screen. */
 async function offerTrade() {
   await ann.click('[data-a="trade"]');
   const res = await ann.eval(`[...document.querySelectorAll('.ct-hand .ct-card b')].map((b) => +b.textContent)`);

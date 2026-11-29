@@ -4,7 +4,7 @@
 //! A right guess knocks that opponent out, a wrong one knocks you out; the
 //! last player left wins. With two players that is the classic game.
 //!
-//! Hidden: each secret person and each player's flipped faces. The TV only
+//! Hidden: each secret person and each player's flipped faces. The main screen only
 //! sees how many faces each board has left and the questions and answers.
 
 use std::collections::BTreeMap;

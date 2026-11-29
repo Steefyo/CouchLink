@@ -7,11 +7,11 @@ import { startSession } from './harness.mjs';
 const DOCS = process.argv.includes('--screenshots') ? 'docs/games/uno' : null;
 const errorsIn = (s) => s.logs().split('\n').filter((l) => /\[(exception|error)\]/.test(l));
 
-/** The TV may show at most the few played cards on the pile, never a hand. */
+/** The main screen may show at most the few played cards on the pile, never a hand. */
 async function assertNoHandsOnTV(tv) {
   const faces = await tv.eval(`document.querySelectorAll('.un-felt .un-card:not(.un-back):not(.un-empty)').length`);
   const playing = await tv.eval(`!!document.querySelector('.un-discard')`);
-  if (playing) assert.ok(faces <= 3, `only the discard pile is face up on the TV (saw ${faces})`);
+  if (playing) assert.ok(faces <= 3, `only the discard pile is face up on the main screen (saw ${faces})`);
 }
 
 const handSize = (p) => p.eval(`document.querySelectorAll('.un-hand .un-card').length`);
@@ -188,7 +188,7 @@ async function turn(s, opts = {}) {
     if (DOCS) await ann.shot(`${DOCS}/phone-rules.png`);
     await ann.click('[data-mode="points"]');
     await s.tv.until(`document.querySelector('.un-discard .un-card')`);
-    assert.ok(await s.tv.eval(`!!document.querySelector('.un-foot-tv .un-rule-chip[data-rule="jump_in"]')`), 'rule chips on the TV');
+    assert.ok(await s.tv.eval(`!!document.querySelector('.un-foot-tv .un-rule-chip[data-rule="jump_in"]')`), 'rule chips on the main screen');
 
     let jumped = 0, stacked = 0, shotJump = false, shotStack = false;
     for (let k = 0; k < 500 && !(jumped >= 2 && stacked >= 1); k++) {
@@ -223,7 +223,7 @@ async function turn(s, opts = {}) {
         await s.tv.until(`+(document.querySelector('.un-stack')?.textContent || '0') >= 4 || document.querySelector('.un-result')`, 4000);
         if (await s.tv.eval(`!!document.querySelector('.un-stack')`)) {
           stacked++;
-          console.log(`turn ${k}: stacked, the TV shows ${await s.tv.eval(`document.querySelector('.un-stack').textContent`)}`);
+          console.log(`turn ${k}: stacked, the main screen shows ${await s.tv.eval(`document.querySelector('.un-stack').textContent`)}`);
           if (DOCS && !shotStack) {
             await s.theme('night');
             await s.tv.shot(`${DOCS}/tv-stack-night.png`);
@@ -259,7 +259,7 @@ async function turn(s, opts = {}) {
         const want = await handSize(mate);
         await me.until(`document.querySelectorAll('.un-partner-cards .un-card').length === ${want}`, 4000);
       }
-      assert.equal(await s.tv.eval(`document.querySelectorAll('.un-partner, .un-hand').length`), 0, 'no hand on the TV');
+      assert.equal(await s.tv.eval(`document.querySelectorAll('.un-partner, .un-hand').length`), 0, 'no hand on the main screen');
       await assertNoHandsOnTV(s.tv);
     };
     await check();
@@ -275,7 +275,7 @@ async function turn(s, opts = {}) {
       await ann.shot(`${DOCS}/phone-partner.png`);
       await s.tv.shot(`${DOCS}/tv-teams.png`);
     }
-    console.log('teams: partner strips match the partner hands, the TV shows none: ok');
+    console.log('teams: partner strips match the partner hands, the main screen shows none: ok');
     assert.deepEqual(errorsIn(s), [], 'no page errors');
   } finally {
     await s.close();

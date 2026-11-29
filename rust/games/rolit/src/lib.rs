@@ -5,7 +5,7 @@
 //! capture is possible you must capture; otherwise any touching square will
 //! do. When the tray is full the colour with the most balls wins.
 //!
-//! Nothing is hidden, so the TV and every phone see the same table. Phones
+//! Nothing is hidden, so the main screen and every phone see the same table. Phones
 //! also get the current player's legal squares with the balls each one flips.
 
 use std::collections::BTreeMap;
@@ -476,7 +476,7 @@ mod tests {
     use serde_json::{json, Value};
 
     fn sq(name: &str) -> i64 {
-        // "d4" -> column d, row 4 (rows numbered from the top, as on the TV).
+        // "d4" -> column d, row 4 (rows numbered from the top, as on the main screen).
         let b = name.as_bytes();
         ((b[1] - b'1') as i64) * 8 + (b[0] - b'a') as i64
     }

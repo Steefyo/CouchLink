@@ -470,7 +470,7 @@ fn captured_pieces_and_material() {
 
 #[test]
 fn random_games_play_to_a_legal_end() {
-    // Full simulated games through the JSON bridge, like the TV plays them.
+    // Full simulated games through the JSON bridge, like the main screen plays them.
     let mut rng = Rng::new(5);
     let mut ended = 0;
     for g in 0..12 {

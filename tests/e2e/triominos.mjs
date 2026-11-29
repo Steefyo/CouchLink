@@ -16,13 +16,13 @@ try {
   };
   const tvSeq = () => s.tv.eval(`+document.querySelector('.tr-tv').dataset.seq`);
 
-  // Hidden information: the TV shows the board and tile counts, never a rack.
+  // Hidden information: the main screen shows the board and tile counts, never a rack.
   const checkTv = async () => {
-    assert.equal(await s.tv.eval(`document.querySelectorAll('.tr-rt, .tr-rack, .tr-sp').length`), 0, 'no rack on the TV');
+    assert.equal(await s.tv.eval(`document.querySelectorAll('.tr-rt, .tr-rack, .tr-sp').length`), 0, 'no rack on the main screen');
     const counts = await s.tv.eval(`[...document.querySelectorAll('.tr-seat .ct')].map((e) => parseInt(e.textContent))`);
     const racks = [];
     for (const p of phones) racks.push(await p.eval(`document.querySelectorAll('.tr-rt').length`));
-    assert.deepEqual([...counts].sort(), [...racks].sort(), 'the TV shows how many tiles, matching the phones');
+    assert.deepEqual([...counts].sort(), [...racks].sort(), 'the main screen shows how many tiles, matching the phones');
   };
 
   let placed = 0;
@@ -52,7 +52,7 @@ try {
     await checkTv();
   }
 
-  // Spots on the TV are numbered, and a phone's spot buttons use those numbers.
+  // Spots on the main screen are numbered, and a phone's spot buttons use those numbers.
   const tvSpots = await s.tv.eval(`[...document.querySelectorAll('.tr-spot text')].map((t) => +t.textContent)`);
   assert.ok(tvSpots.length > 0);
   assert.deepEqual(tvSpots, tvSpots.map((_, i) => i + 1));
@@ -60,7 +60,7 @@ try {
   if (await cur.eval(`!!document.querySelector('.tr-rt.fits')`)) {
     await cur.click('.tr-rt.fits');
     const nums = await cur.eval(`[...document.querySelectorAll('.tr-sp .no')].map((e) => +e.textContent)`);
-    assert.ok(nums.every((n) => tvSpots.includes(n)), 'phone spots exist on the TV');
+    assert.ok(nums.every((n) => tvSpots.includes(n)), 'phone spots exist on the main screen');
   }
   // A waiting phone can plan ahead, but its spot buttons are disabled.
   const waiting = phones.find((p) => p !== cur);
@@ -72,7 +72,7 @@ try {
     // Bring each tab to the front first: headless Chrome can stall when
     // capturing a background tab.
     const shot = async (tab, file) => { await tab.send('Page.bringToFront'); await s.sleep(300); return tab.shot(file); };
-    await s.sleep(3200); // let the TV's animations settle
+    await s.sleep(3200); // let the main screen's animations settle
     await s.theme('night');
     await shot(s.tv, `${DOCS}/tv-night.png`);
     await shot(cur, `${DOCS}/phone-turn-night.png`);

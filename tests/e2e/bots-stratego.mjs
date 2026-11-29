@@ -1,6 +1,6 @@
 // One phone plays Stratego against a bot: the lead phone adds a bot in the
 // lobby, starts the game, readies its army (the bot readies by itself),
-// plays real moves, and the bot answers each one on the TV.
+// plays real moves, and the bot answers each one on the main screen.
 //   node tests/e2e/bots-stratego.mjs
 import assert from 'node:assert/strict';
 import { startSession } from './harness.mjs';
@@ -41,7 +41,7 @@ try {
   const me = S.players.find((p) => !p.bot).pid;
   const bot = S.players.find((p) => p.bot).pid;
   const seat = S.game.order.indexOf(me);
-  assert.match(await s.tv.text(), /🤖/, 'the TV marks the bot');
+  assert.match(await s.tv.text(), /🤖/, 'the main screen marks the bot');
 
   // The bot locks in its army by itself; Ann readies and play begins.
   await s.tv.until(game(`.ready[${1 - seat}] === true`), BOT_MS);
@@ -71,7 +71,7 @@ try {
   }
   assert.ok(turns >= 4, `played ${turns} turns`);
 
-  // The TV stays blind: hidden pieces show no rank.
+  // The main screen stays blind: hidden pieces show no rank.
   const g = (await host()).game;
   if (g.phase === 'play') {
     const leaks = await s.tv.eval(`[...document.querySelectorAll('.st-board.tv .st-sq')].filter((q) => {
@@ -79,7 +79,7 @@ try {
       const p = ${JSON.stringify(g.board)}[+q.dataset.i];
       return pc && p && !p.revealed && pc.textContent.trim() !== '';
     }).length`);
-    assert.equal(leaks, 0, 'no hidden rank on the TV');
+    assert.equal(leaks, 0, 'no hidden rank on the main screen');
   }
 
   const errors = s.logs().split('\n').filter((l) => /\[(exception|error)\]/.test(l));

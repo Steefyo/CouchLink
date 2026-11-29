@@ -64,13 +64,13 @@ try {
   assert.notEqual(await ben.eval(`document.querySelector('[data-a="place"]').textContent.trim()`), 'Place at E5');
   await play(ben, 3, 5);
 
-  // Ann aims but does not place yet: the TV must not show her aim.
+  // Ann aims but does not place yet: the main screen must not show her aim.
   await aim(ann, 7, 5);
   await ann.until(`document.querySelector('[data-a="place"]').textContent.includes('Place at H4')`);
   assert.equal(await s.tv.eval(`document.querySelectorAll('.go-tv .go-ghost, .go-tv .go-cross').length`), 0, 'TV hides the aim');
 
   if (DOCS) {
-    // Background tabs pause CSS animations, so bring the TV forward first.
+    // Background tabs pause CSS animations, so bring the main screen forward first.
     await s.tv.send('Page.bringToFront');
     await s.theme('night');
     await s.sleep(1500);

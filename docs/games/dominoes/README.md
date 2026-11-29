@@ -1,10 +1,10 @@
 # Dominoes
 
-**2–4 players.** The double-six Draw game. Your tiles stay on your phone; the line of play grows on the TV.
+**2–4 players.** The double-six Draw game. Your tiles stay on your phone; the line of play grows on the main screen.
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: the line of play with its two numbered open ends, scores and tile counts" width="420"> | <img src="tv-day.png" alt="The TV by day: the line of play with its two numbered open ends, scores and tile counts" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: the line of play with its two numbered open ends, scores and tile counts" width="420"> | <img src="tv-day.png" alt="The main screen by day: the line of play with its two numbered open ends, scores and tile counts" width="420"> |
 
 <p>
   <img src="phone-turn.png" alt="A phone on its turn: a tile picked and the end it fits lit up" width="200">
@@ -12,7 +12,7 @@
   <img src="phone-turn-night.png" alt="The same turn in night mode" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
 The line of play on the felt, laid out as a snake when it gets long, with crosswise doubles. Its two open ends are dashed slots numbered **1** and **2**. The side panel shows each player's score and how many tiles they hold (never which), whose turn it is, the last move and the boneyard count. The newest tile drops in with a highlight. Going out (**Domino!**) and a blocked line are the big moments: a card pops up over the felt with every hand revealed, the pips left and the points scored.
 

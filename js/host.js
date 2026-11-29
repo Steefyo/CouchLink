@@ -1,4 +1,4 @@
-// The TV: opens a room, keeps every player and all game state, renders the
+// The main screen: opens a room, keeps every player and all game state, renders the
 // public table and sends each phone its private view. It also plays the
 // bots: seats filled from the lobby, and seats of players who left.
 
@@ -23,7 +23,7 @@ const app = document.getElementById('app');
 // ------------------------------------------------------------------ state
 //
 // S.players: { pid, name, color, token?, bot?, took?, offSince? }
-//   bot   the TV plays this seat
+//   bot   the main screen plays this seat
 //   took  a bot took over a human's seat; that phone can reclaim it
 //   offSince  when the phone dropped (for the grace periods above)
 
@@ -38,7 +38,7 @@ function save() {
 }
 
 const humans = () => S.players.filter((p) => !p.bot);
-// Demo mode: only bots play, the TV hops from game to game. demo = { id, at, last }
+// Demo mode: only bots play, the main screen hops from game to game. demo = { id, at, last }
 const demoBots = () => S.players.filter((p) => p.demo);
 const connected = () => humans().filter((p) => links.has(p.pid));
 const seated = () => S.players.filter((p) => p.bot || links.has(p.pid));
@@ -381,7 +381,7 @@ function scheduleBots() {
 // ----------------------------------------------------------------- update
 
 // Runs a view function; if the saved state no longer fits the rules (e.g.
-// after an update), the game ends instead of breaking the TV.
+// after an update), the game ends instead of breaking the main screen.
 function view(fn) {
   try {
     return fn(logicFor(S.gameId));
@@ -545,7 +545,7 @@ function renderGameTV() {
   }
 }
 
-// The TV can also be driven with a mouse or a TV remote's OK button.
+// The main screen can also be driven with a mouse or a TV remote's OK button.
 onTap(app, '[data-start]', (b) => { startGame(b.dataset.start); update(); });
 onTap(app, '[data-lobby]', () => { toLobby(); update(); });
 onTap(app, '[data-addbot]', () => { addBot(); update(); });

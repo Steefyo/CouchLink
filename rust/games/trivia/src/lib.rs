@@ -1,4 +1,4 @@
-//! Trivia quiz show. The TV shows the question and four colour-coded
+//! Trivia quiz show. The main screen shows the question and four colour-coded
 //! answers; every phone is a four-button buzzer. Everyone answers, then the
 //! reveal lights the right answer and hands out points: 100 for a right
 //! answer plus a speed bonus by answer order (the first three right answers

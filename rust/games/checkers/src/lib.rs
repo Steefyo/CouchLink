@@ -1,7 +1,7 @@
 //! Checkers / draughts. Two players; the first seat picks the rules on their
 //! phone: international draughts (10×10, flying kings, men capture
 //! backwards, take the most pieces) or English draughts (8×8, men forwards
-//! only, kings one square). The TV shows the board, the last move's path,
+//! only, kings one square). The main screen shows the board, the last move's path,
 //! taken pieces and crownings. Each phone shows the board from its own side
 //! with that player's legal moves, whole capture sequences as one move.
 //! There is no hidden information.
@@ -57,7 +57,7 @@ pub struct Outcome {
     pub reason: Reason,
 }
 
-/// One move played, as the TV and phones show it.
+/// One move played, as the main screen and phones show it.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Rec {
     pub by: String,

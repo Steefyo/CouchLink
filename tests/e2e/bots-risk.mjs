@@ -1,5 +1,5 @@
 // One phone against two Risk bots: the phone deploys, attacks (the bots
-// defend on the TV), defends against the bots, and the bots play their turns.
+// defend on the main screen), defends against the bots, and the bots play their turns.
 //   node tests/e2e/bots-risk.mjs
 import assert from 'node:assert/strict';
 import { startSession } from './harness.mjs';
@@ -59,7 +59,7 @@ async function myTurn() {
     if (!(await pickRow('.rk-row[data-to]', false))) break;
     await ann.click('[data-a="roll"]');
     await tv.until(`document.querySelector('.rk-battle.pending')`);
-    // Nobody taps on a phone: the bot's defence comes from the TV.
+    // Nobody taps on a phone: the bot's defence comes from the main screen.
     await tv.until(`!document.querySelector('.rk-battle.pending')`, 8000);
     botDefences++;
     battles++;

@@ -1,4 +1,4 @@
-// Screenshots the TV lobby and the phone's join and lobby screens.
+// Screenshots the main screen lobby and the phone's join and lobby screens.
 //   node tests/e2e/lobby.mjs [--screenshots]   (docs/lobby/ with the flag, else tests/e2e/out/)
 import assert from 'node:assert/strict';
 import { startSession } from './harness.mjs';

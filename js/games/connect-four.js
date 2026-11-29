@@ -239,7 +239,7 @@ function renderPhone(el, v, ctx) {
   const { send, players } = ctx;
   if (v.spectator) {
     el = freshRoot(el);
-    el.innerHTML = `<div class="c4-phone"><h2>Watching</h2><p class="muted">This table is full. Follow the game on the TV.</p>
+    el.innerHTML = `<div class="c4-phone"><h2>Watching</h2><p class="muted">This table is full. Follow the game on the main screen.</p>
       ${boardHtml(v, players, { cls: 'phone' })}</div>`;
     return;
   }
@@ -272,7 +272,7 @@ function renderPhone(el, v, ctx) {
   let head, sub, foot;
   if (over) {
     if (!v.winner) { head = 'Draw'; sub = `${endText(v)}. Nobody wins this one.`; }
-    else if (v.winner === me) { head = 'You win!'; sub = `${endText(v)}. Look at the TV.`; }
+    else if (v.winner === me) { head = 'You win!'; sub = `${endText(v)}. Look at the main screen.`; }
     else { head = `${nameOf(players, v.winner)} wins`; sub = `${endText(v)}. Better luck next game.`; }
     foot = `<button class="btn primary" data-a="rematch">Play again</button>
       ${v.is_host ? '<button class="btn" data-a="settings">Change options</button>' : ''}`;
@@ -287,8 +287,8 @@ function renderPhone(el, v, ctx) {
   } else {
     head = `${nameOf(players, v.turn)} is thinking…`;
     const L = v.last;
-    sub = L ? `${L.by === me ? 'You' : nameOf(players, L.by)} ${L.kind === 'drop' ? 'dropped in' : 'popped'} column ${L.col + 1}.` : 'Watch the TV.';
-    foot = `<div class="pill">Look at the TV</div>`;
+    sub = L ? `${L.by === me ? 'You' : nameOf(players, L.by)} ${L.kind === 'drop' ? 'dropped in' : 'popped'} column ${L.col + 1}.` : 'Watch the main screen.';
+    foot = `<div class="pill">Look at the main screen</div>`;
   }
 
   // The picker above the board: a big arrow per column; the picked one holds your disc.

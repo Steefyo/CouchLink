@@ -1,6 +1,6 @@
 // Plays Trivia through real TV and phone tabs: the host sets up a short
 // quiz, three phones answer real questions by tapping, the reveal and the
-// scoreboard follow, and the TV never shows the answer early. Then one
+// scoreboard follow, and the main screen never shows the answer early. Then one
 // phone plays with two bots, picking categories.
 //   node tests/e2e/trivia.mjs                # check
 //   node tests/e2e/trivia.mjs --screenshots  # also refresh docs/games/trivia/*.png
@@ -18,7 +18,7 @@ async function shot(tab, file) {
 
 const QTEXT = `document.querySelector('.tq-stage .tq-q')?.textContent.trim()`;
 
-/** Nothing on the TV or the phones marks the right answer before the reveal. */
+/** Nothing on the main screen or the phones marks the right answer before the reveal. */
 async function noLeak(s) {
   for (const t of [s.tv, ...s.phones]) {
     const leak = await t.eval(`!!document.querySelector('.tq-ans.right, .tq-ans.dim, .tq-tick, .tq-pickers, .tq-result')`);
@@ -26,7 +26,7 @@ async function noLeak(s) {
   }
 }
 
-/** Waits for the next question on the TV and returns its text. */
+/** Waits for the next question on the main screen and returns its text. */
 async function nextQuestion(s, prev) {
   await s.tv.until(`document.querySelectorAll('.tq-stage .tq-ans').length === 4 && !document.querySelector('.tq-ans.right') && ${QTEXT} !== ${JSON.stringify(prev ?? '')}`, 15000);
   return s.tv.eval(QTEXT);
@@ -50,7 +50,7 @@ async function nextQuestion(s, prev) {
       log(`Q${round + 1}:`, q);
       await noLeak(s);
       for (const p of s.phones) await p.until(`document.querySelectorAll('.tq-btn:not([disabled])').length === 4`);
-      // Phone buttons carry the same answers as the TV.
+      // Phone buttons carry the same answers as the main screen.
       const tvAnswers = await s.tv.eval(`[...document.querySelectorAll('.tq-ans .tq-atext')].map((e) => e.textContent)`);
       const phAnswers = await ben.eval(`[...document.querySelectorAll('.tq-btn .tq-atext')].map((e) => e.textContent)`);
       assert.deepEqual(phAnswers, tvAnswers);

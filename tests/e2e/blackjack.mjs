@@ -25,7 +25,7 @@ const phoneState = (p) => p.eval(`(() => {
   return { other: document.body.innerText.slice(0, 80) };
 })()`);
 
-/** The TV never shows more than the up card while players act. */
+/** The main screen never shows more than the up card while players act. */
 async function checkHole(s) {
   const d = await s.tv.eval(`({ faces: document.querySelectorAll('.bj-dealer-cards .bj-card[aria-label]').length,
     down: document.querySelectorAll('.bj-dealer-cards > .bj-card.down').length })`);
@@ -99,7 +99,7 @@ async function playRound(s, phones, tried, { shots } = {}) {
     let verdicts = 0;
     for (; rounds < 10 && (rounds < 4 || !(tried.double || tried.split)); rounds++) {
       await betAll(s, phones, rounds % 2 ? 100 : 50);
-      // The cards go out; the TV shows the up card and a face-down hole card.
+      // The cards go out; the main screen shows the up card and a face-down hole card.
       await s.tv.until(`document.querySelectorAll('.bj-seat .bj-card[aria-label]').length >= 6`, 10000);
       const shots = DOCS && rounds >= 1 && !tried.shot ? async (p) => {
         await shot(s, p, 'phone-play.png');
@@ -109,7 +109,7 @@ async function playRound(s, phones, tried, { shots } = {}) {
         await shot(s, s.tv, 'tv-day.png');
       } : null;
       await playRound(s, phones, tried, { shots });
-      // Every phone shows its result at once, and the TV the dealer's hand.
+      // Every phone shows its result at once, and the main screen the dealer's hand.
       const d = await s.tv.eval(`({ faces: document.querySelectorAll('.bj-dealer-cards .bj-card[aria-label]').length,
         down: document.querySelectorAll('.bj-dealer-cards > .bj-card.down').length })`);
       assert.ok(d.faces >= 2 && d.down === 0, 'the hole card is turned over at the end');

@@ -1,4 +1,4 @@
-//! Xiangqi (Chinese chess). No hidden information: the TV shows the whole
+//! Xiangqi (Chinese chess). No hidden information: the main screen shows the whole
 //! board, the last move and the captures. Each phone shows the board from its
 //! own side plus the legal moves when it is that player's turn.
 //!
@@ -967,7 +967,7 @@ mod tests {
 
     // ---------------------------------------------------------------- bots
 
-    /// Plays like the TV: each tick, the first seat whose bot acts moves the
+    /// Plays like the main screen: each tick, the first seat whose bot acts moves the
     /// game on. Returns the number of actions.
     fn tv_playout(s: &mut State, max: usize) -> usize {
         let pids = s.order.clone();

@@ -274,7 +274,7 @@ function renderPhone(host, v, ctx) {
 
   if (v.spectator) {
     const el = freshRoot(host);
-    el.innerHTML = `<div class="go-phone"><p class="muted center">Watching on the TV.</p><div class="go-pb">${boardSvg(v, { labels: true })}</div></div>`;
+    el.innerHTML = `<div class="go-phone"><p class="muted center">Watching on the main screen.</p><div class="go-pb">${boardSvg(v, { labels: true })}</div></div>`;
     return;
   }
 
@@ -341,7 +341,7 @@ function renderPhone(host, v, ctx) {
       <button class="btn primary go-place" data-a="place" ${ui.sel == null ? 'disabled' : ''}>${ui.sel == null ? 'Pick a point' : `Place at ${ptName(ui.sel, n)}`}</button>
     </div>`;
   } else {
-    controls = `<div class="pill">${L?.kind === 'pass' && L.by === v.me ? `Waiting for ${opp}` : 'Look at the TV'}</div>`;
+    controls = `<div class="pill">${L?.kind === 'pass' && L.by === v.me ? `Waiting for ${opp}` : 'Look at the main screen'}</div>`;
   }
 
   el.innerHTML = `<div class="go-phone">${head}<h2>${h2}</h2>
@@ -393,7 +393,7 @@ function phoneSetup(el, v, ctx, head, opp) {
       <div>${stoneIcon(3 - mine)}<span><span><b>${opp}</b> plays ${colorName(3 - mine)}</span><small>${mine === BLACK ? 'gets 7.5 komi' : 'moves first'}</small></span></div>
       <button class="btn" data-a="swap">Swap colours</button>
     </div>
-    <p class="go-hint">Either phone can change these. The TV shows the board.</p>
+    <p class="go-hint">Either phone can change these. The main screen shows the board.</p>
     <div class="go-foot"><button class="btn primary" data-a="start">Start ${v.size}×${v.size} game</button></div>
   </div>`;
   onTap(el, '[data-size]', (b) => send(ctx, { type: 'size', size: +b.dataset.size }));

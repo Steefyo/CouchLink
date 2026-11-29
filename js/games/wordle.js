@@ -1,5 +1,5 @@
 // Wordle renderers. The rules live in rust/games/wordle (wasm).
-// The TV is the race: one card per player with their colour rows but no
+// The main screen is the race: one card per player with their colour rows but no
 // letters (like a share grid), guesses used and who has solved it, plus
 // the leaderboard. When the round ends the word flips in big and every
 // card fills in its letters. The phone is your own board and a keyboard
@@ -251,7 +251,7 @@ function renderPhone(el, v, ctx) {
     } else if (v.done) {
       const left = v.order.filter((p) => !v.boards[p].done).length;
       note = `<div class="wd-result ${v.solved ? 'good' : 'bad'}"><div class="wd-big">${v.solved ? (v.solved === 1 ? 'First! 🥇' : `Solved! ${ord(v.solved)}`) : 'Out of guesses'}</div>
-        <p>${v.solved ? `In ${v.rows.length} ${v.rows.length === 1 ? 'guess' : 'guesses'}.` : 'The word is revealed on the TV.'} ${left ? `Waiting for ${left} more…` : ''}</p></div>
+        <p>${v.solved ? `In ${v.rows.length} ${v.rows.length === 1 ? 'guess' : 'guesses'}.` : 'The word is revealed on the main screen.'} ${left ? `Waiting for ${left} more…` : ''}</p></div>
         ${v.can_end ? '<button class="btn wd-end" data-a="end">End the round now</button>' : ''}`;
     } else {
       const fresh = ph.msg && performance.now() - ph.msgAt < 2500;
@@ -340,7 +340,7 @@ function hookKeys() {
 export default {
   id: 'wordle',
   name: 'Wordle',
-  blurb: 'Everyone races to guess the same five-letter word on their phones. The TV shows only the colours.',
+  blurb: 'Everyone races to guess the same five-letter word on their phones. The main screen shows only the colours.',
   players: [1, 8],
   renderTV,
   renderPhone(el, v, ctx) { hookKeys(); renderPhone(el, v, ctx); },

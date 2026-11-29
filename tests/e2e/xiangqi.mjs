@@ -45,14 +45,14 @@ try {
   await play(ben, 'h9', 'g7', 4); // horse
   await play(ann, 'e2', 'e6', 5); // cannon takes the soldier, check over the elephant
 
-  // The big moment: check on the TV, a red-alert phone for Black.
+  // The big moment: check on the main screen, a red-alert phone for Black.
   await s.tv.until(`document.querySelector('.xq-stamp.check')`);
-  assert.ok(await s.tv.eval(`document.querySelector('.xq-pc.check') !== null`), 'general glows on the TV');
+  assert.ok(await s.tv.eval(`document.querySelector('.xq-pc.check') !== null`), 'general glows on the main screen');
   assert.match(await s.tv.text(), /takes the Soldier/);
   assert.equal(await s.tv.eval(`document.querySelector('.xq-card.red .xq-taken').innerText.trim()`), '卒');
   await ben.until(`document.body.innerText.includes('Check!')`);
 
-  // The TV is the public table: no selections, legal-move hints or tap targets.
+  // The main screen is the public table: no selections, legal-move hints or tap targets.
   assert.equal(await s.tv.eval(`document.querySelectorAll('.xq-tap, .xq-dot, .xq-hit, .xq-pc.sel').length`), 0);
   assert.equal(await s.tv.eval(`document.querySelectorAll('.xq-board .xq-pc').length - document.querySelectorAll('.xq-gone .xq-pc').length`), 31);
 
@@ -87,7 +87,7 @@ try {
   await ben.click('[data-a="decline"]');
   await ben.until(`!document.body.innerText.includes('offers a draw')`);
 
-  // Resign takes two taps and ends the game on the TV.
+  // Resign takes two taps and ends the game on the main screen.
   await ben.click('[data-a="resign"]');
   await ben.until(`document.body.innerText.includes('Tap again to resign')`);
   await ben.click('[data-a="resign"]');

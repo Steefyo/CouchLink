@@ -47,7 +47,7 @@ async function decide(p, pick) {
     const holes = await Promise.all(phones.map(holeOf));
     holes.forEach((h) => assert.equal(h.length, 2, 'each phone holds two cards'));
     assert.equal(new Set(holes.flat()).size, 6, 'six different cards');
-    assert.deepEqual(await tvSeatCards(s), [], 'no hole card faces on the TV');
+    assert.deepEqual(await tvSeatCards(s), [], 'no hole card faces on the main screen');
 
     // Hold to peek: face down until pressed.
     const ann = phones[0];
@@ -70,7 +70,7 @@ async function decide(p, pick) {
         if (o.includes('raise') && st.street === 1 && !st.flopBet) { st.flopBet = true; return 'raise:½ pot'; }
         return o.includes('check') ? 'check' : null;
       } },
-      // 3: an all-in and a call: the board runs out on the TV.
+      // 3: an all-in and a call: the board runs out on the main screen.
       { name: 'all-in', act: (i, st) => (o) => {
         if (o.includes('raise') && st.allin == null) { st.allin = i; return 'raise:All-in'; }
         if (st.allin != null && o.includes('call') && !st.called) { st.called = true; return 'call'; }
@@ -90,8 +90,8 @@ async function decide(p, pick) {
       const folded = new Set();
       let steps = 0;
       while (await tvBetting(s)) {
-        // Hidden information: no hole card is ever face up on the TV mid-hand.
-        assert.deepEqual(await tvSeatCards(s), [], 'no hole cards on the TV during betting');
+        // Hidden information: no hole card is ever face up on the main screen mid-hand.
+        assert.deepEqual(await tvSeatCards(s), [], 'no hole cards on the main screen during betting');
         const tvText = await s.tv.text();
         st.street = ['Preflop', 'Flop', 'Turn', 'River'].findIndex((x) => tvText.includes(x.toUpperCase()) || tvText.includes(x));
         let acted = false;
@@ -141,7 +141,7 @@ async function decide(p, pick) {
           }
         }
       }
-      // Phones show the result once the TV has played it, then Next hand.
+      // Phones show the result once the main screen has played it, then Next hand.
       for (const p of phones) await p.until(`document.querySelector('[data-a="ready"], [data-a="rematch"]') || document.body.innerText.includes("You're out")`, 20000);
       if (DOCS && plan.name === 'all-in') {
         const texts = await Promise.all(phones.map((p) => p.text()));

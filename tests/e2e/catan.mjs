@@ -25,7 +25,7 @@ async function shot(tab, file) {
   await tab.shot(file);
 }
 
-/** Waits until the TV has drawn a state newer than `seq`. */
+/** Waits until the main screen has drawn a state newer than `seq`. */
 async function changed(seq) {
   await s.tv.until(`+document.querySelector('.ct-tv')?.dataset.seq > ${seq}`);
   await s.sleep(200); // let the phones catch up
@@ -101,11 +101,11 @@ async function playerTrade(p) {
   return accepted;
 }
 
-// Hidden information: the TV never names a resource or shows a hand.
+// Hidden information: the main screen never names a resource or shows a hand.
 async function checkTv() {
   const text = await s.tv.text();
   assert.doesNotMatch(text, /\b(wood|brick|sheep|wheat|ore)\b/i, 'TV names no resource cards');
-  assert.equal(await s.tv.eval(`document.querySelectorAll('.ct-hand, .ct-card, .ct-dev').length`), 0, 'no hands on the TV');
+  assert.equal(await s.tv.eval(`document.querySelectorAll('.ct-hand, .ct-card, .ct-dev').length`), 0, 'no hands on the main screen');
 }
 
 /** The current phone rolls; a 7 is played out (discards, robber, steal). */
@@ -158,7 +158,7 @@ try {
   }
   await untilPhase('roll');
   await checkTv();
-  // Everyone holds the cards from their second settlement; the TV only counts them.
+  // Everyone holds the cards from their second settlement; the main screen only counts them.
   const counts = await s.tv.eval(`[...document.querySelectorAll('.ct-player .cards')].map((x) => +x.textContent)`);
   assert.equal(counts.length, 3);
   assert.ok(counts.every((c) => c >= 0 && c <= 3));
@@ -186,7 +186,7 @@ try {
 
   // ------------------------------------------- a mid-game moment to show
   // Roll until the current player can build, then aim it so the legal
-  // spots light up on the TV.
+  // spots light up on the main screen.
   let p, ready = '';
   for (let k = 0; k < 15 && !ready; k++) {
     await untilPhase('roll');
@@ -206,7 +206,7 @@ try {
     await p.click('.ct-spots > .ct-spot:nth-child(1)');
     await s.tv.until(`document.querySelectorAll('.ct-spot-v, .ct-spot-e').length > 0`);
   }
-  // Headless Chrome only animates the focused tab: bring the TV forward so
+  // Headless Chrome only animates the focused tab: bring the main screen forward so
   // the dice and glowing hexes have settled before the screenshots.
   await s.tv.send('Page.bringToFront');
   await s.sleep(1500);

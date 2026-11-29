@@ -1,10 +1,10 @@
 # Checkers
 
-**2 players.** Draughts with the TV as the board: international 10×10 (Dammen) or English 8×8 checkers. Your phone shows the board from your side; tap a piece, pick where it goes, confirm.
+**2 players.** Draughts with the main screen as the board: international 10×10 (Dammen) or English 8×8 checkers. Your phone shows the board from your side; tap a piece, pick where it goes, confirm.
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: the 10×10 board with the last move's path, pieces taken and the move list" width="420"> | <img src="tv-day.png" alt="The TV by day: the 10×10 board with the last move's path, pieces taken and the move list" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: the 10×10 board with the last move's path, pieces taken and the move list" width="420"> | <img src="tv-day.png" alt="The main screen by day: the 10×10 board with the last move's path, pieces taken and the move list" width="420"> |
 
 <p>
   <img src="phone-rules.png" alt="The first player's phone choosing between international and English rules" width="200">
@@ -12,7 +12,7 @@
   <img src="phone-move-night.png" alt="White's phone in night mode, planning a capture" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
 The big board with White at the bottom. Each move slides along its path square by square, the path stays drawn until the next move, and taken pieces leave the board one by one as the piece passes them. A man reaching the far row is crowned with a big **Crowned!** moment, and a capture of three or more pieces flashes the count over the board. The cards on the left show each player's men and kings, the pieces they have taken, and **Must capture** when a capture is compulsory. On the right: the last move in large type and the move list in standard notation (`32-28`, `28x19`). Near the end of the no-progress limit the footer counts down to the draw; the result covers the board at the end.
 

@@ -1,5 +1,5 @@
 // Trivia renderers. The rules live in rust/games/trivia (wasm).
-// The TV is the quiz show: the question and four colour-and-shape coded
+// The main screen is the quiz show: the question and four colour-and-shape coded
 // answers, big, with a countdown ring and who has locked in. Then the
 // reveal: the right answer stays lit, every answer shows who picked it, and
 // the points fly up the leaderboard. A scoreboard reshuffles between
@@ -300,7 +300,7 @@ function renderPhone(el, v, ctx) {
     body = `<p class="tq-sub">Question ${v.q} of ${v.count} · ${c.icon} ${esc(c.name)}</p>
       <h2 class="tq-h">${locked ? 'Locked in!' : 'Pick an answer'}</h2>
       <div class="tq-btns">${btns}</div>
-      <p class="tq-wait">${locked ? `Eyes on the TV · ${n} of ${v.order.length} answered` : 'Shapes match the TV. Faster right answers score more.'}</p>
+      <p class="tq-wait">${locked ? `Eyes on the main screen · ${n} of ${v.order.length} answered` : 'Shapes match the main screen. Faster right answers score more.'}</p>
       ${v.can_reveal ? `<button class="btn tq-reveal" data-a="reveal">Reveal now <small>${n} of ${v.order.length} answered</small></button>` : ''}`;
   } else if (v.phase === 'reveal' || v.phase === 'board') {
     const r = v.reveal;
@@ -362,7 +362,7 @@ function renderPhone(el, v, ctx) {
 export default {
   id: 'trivia',
   name: 'Trivia',
-  blurb: 'A quiz show: questions on the TV, your phone is the buzzer. Fast and right wins.',
+  blurb: 'A quiz show: questions on the main screen, your phone is the buzzer. Fast and right wins.',
   players: [1, 8],
   renderTV,
   renderPhone,

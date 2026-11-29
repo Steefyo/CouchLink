@@ -2,7 +2,7 @@
 // TV: the shoe, the Player and Banker hands squeezed open one card at a time,
 // the third-card draws, totals, every seat's bets and payouts, and the bead road.
 // Phone: your chip rack and betting mat (Player, Banker, Tie, the two Pairs),
-// with Clear, Pass and Confirm, and your result once the TV has turned the cards.
+// with Clear, Pass and Confirm, and your result once the main screen has turned the cards.
 //
 // The "no more bets" countdown cannot live in the rules (they have no clock),
 // so every device runs it locally: it starts once someone has confirmed and
@@ -43,7 +43,7 @@ const totalOf = (cards) => cards.reduce((s, c) => s + value(c), 0) % 10;
 
 // ------------------------------------------------------------- timing
 //
-// The TV redraws on every update, so the deal is keyed to the moment a coup
+// The main screen redraws on every update, so the deal is keyed to the moment a coup
 // was first seen: each render sets --t0 (seconds since then) and every
 // animated element waits calc(--d - --t0). A redraw halfway through resumes.
 
@@ -132,7 +132,7 @@ function renderTV(el, v, ctx) {
   const t0 = C ? clock(tv.clock, C.no) : 0;
   const T = C ? timeline(C) : null;
   const revealing = C && t0 < T.settle;
-  // When this coup's result is up on the TV (performance.now() ms); bots wait for it.
+  // When this coup's result is up on the main screen (performance.now() ms); bots wait for it.
   tv.shownAt = C ? tv.clock.at + T.result * 1000 : 0;
   const cd = countdown(tv.cd, v, T ? T.result - t0 : 0);
   // Redraw for the countdown and when the coup's payouts give way to the next round.
@@ -294,12 +294,12 @@ function renderPhone(el, v, ctx) {
   clearTimeout(ui.timer);
   ui.args = [el, v, ctx];
   if (v.spectator) {
-    el.innerHTML = '<div class="bc-phone"><p class="muted center">Watching this shoe on the TV.</p></div>';
+    el.innerHTML = '<div class="bc-phone"><p class="muted center">Watching this shoe on the main screen.</p></div>';
     return;
   }
   const again = (ms) => { ui.timer = setTimeout(() => ui.args && renderPhone(...ui.args), Math.max(50, ms)); };
 
-  // Match the TV: hold your result back until the cards have turned there.
+  // Match the main screen: hold your result back until the cards have turned there.
   const C = v.last;
   const t = C ? clock(ui.clock, C.no) : 0;
   const T = C ? timeline(C) : null;
@@ -326,13 +326,13 @@ function renderPhone(el, v, ctx) {
   if (v.any_confirmed && cd == null && pending) wake.push((T.result - t) * 1000 + 30);
   if (wake.length) again(Math.min(...wake));
 
-  const locked = pending; // betting waits until the TV has dealt the coup out
+  const locked = pending; // betting waits until the main screen has dealt the coup out
   if (ui.chip > Math.max(v.my_chips, 5)) ui.chip = [...v.chips].reverse().find((c) => c <= v.my_chips) || v.chips[0];
 
   // ---- head: verdict of the last coup, or what's happening
   let head;
   if (pending) {
-    head = `<div class="bc-ph-head"><h2>Cards are out</h2><p class="muted">Watch the squeeze on the TV…</p></div>`;
+    head = `<div class="bc-ph-head"><h2>Cards are out</h2><p class="muted">Watch the squeeze on the main screen…</p></div>`;
   } else if (R) {
     const k = R.net > 0 ? 'win' : R.net < 0 ? 'lose' : 'push';
     const title = R.net > 0 ? `You win <em>${signed(R.net)}</em>` : R.net < 0 ? `You lose <em>${signed(R.net)}</em>` : 'Push · bets back';
@@ -377,7 +377,7 @@ function renderPhone(el, v, ctx) {
   if (v.can_rebuy && !locked) {
     foot = `<button class="btn primary bc-wide" data-a="rebuy">Rebuy · ${fmt(v.start_chips)} chips</button>`;
   } else if (v.confirmed) {
-    foot = '<div class="pill">Good luck! Eyes on the TV</div>';
+    foot = '<div class="pill">Good luck! Eyes on the main screen</div>';
   } else {
     foot = `<div class="bc-actions">
       <button class="btn" data-a="clear" ${v.can_clear && !locked ? '' : 'disabled'}>Clear</button>
@@ -388,7 +388,7 @@ function renderPhone(el, v, ctx) {
 
   const road = v.road.slice(-24).map((b, i, a) => (pending && i === a.length - 1 ? '' : bead(b))).join('');
   el = freshRoot(el);
-  // While the TV is still turning the cards, the rack shows what it held at the deal.
+  // While the main screen is still turning the cards, the rack shows what it held at the deal.
   const held = pending && R ? v.my_chips - R.returned : v.my_chips;
   const down = pending && R ? R.staked : v.my_on_table;
   el.innerHTML = `<div class="bc-phone" data-coup="${C && !pending ? C.no : 0}">
@@ -424,10 +424,10 @@ function renderPhone(el, v, ctx) {
 export default {
   id: 'baccarat',
   name: 'Baccarat',
-  blurb: 'Bet on Player, Banker or Tie from your phone. The cards are squeezed open on the TV.',
+  blurb: 'Bet on Player, Banker or Tie from your phone. The cards are squeezed open on the main screen.',
   players: [1, 8],
   // A coup takes several seconds to play out. Bots wait a little between
-  // moves and hold back until the TV has turned every card of the last coup
+  // moves and hold back until the main screen has turned every card of the last coup
   // and shown its result for a moment, so the next coup is never dealt
   // halfway through the squeeze. A bot needs two moves (bet, then confirm)
   // before it can complete the table, so each wait is capped below the

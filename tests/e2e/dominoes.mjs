@@ -71,7 +71,7 @@ try {
     await s.tv.until(`document.querySelectorAll('.dm-placed').length === ${before + 1} || !!document.querySelector('.dm-over')`);
     plays++;
 
-    // Hidden information: the TV draws only the tiles in the line, never a hand.
+    // Hidden information: the main screen draws only the tiles in the line, never a hand.
     if (!(await s.tv.eval(`!!document.querySelector('.dm-over')`))) {
       assert.equal(await s.tv.eval(`document.querySelectorAll('.dm-tile, [data-t]').length`), 0);
       assert.equal(await s.tv.eval(`document.querySelectorAll('.dm-placed').length`), before + 1);
@@ -80,7 +80,7 @@ try {
   assert.ok(plays >= 5, `played ${plays} tiles`);
   console.log(`played ${plays} tiles, drew ${draws}`);
 
-  // Counts on the TV add up with the hands on the phones.
+  // Counts on the main screen add up with the hands on the phones.
   const counts = await s.tv.eval(`[...document.querySelectorAll('.dm-backs em')].map((e) => parseInt(e.textContent))`);
   const hs = await hands();
   if (!(await s.tv.eval(`!!document.querySelector('.dm-over')`))) assert.deepEqual(counts, hs.map((h) => h.length));

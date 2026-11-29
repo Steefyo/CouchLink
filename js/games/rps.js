@@ -1,5 +1,5 @@
 // Rock Paper Scissors tournament renderers. The rules live in rust/games/rps (wasm).
-// The TV shows the bracket and the live match. Picks stay on the phones: the
+// The main screen shows the bracket and the live match. Picks stay on the phones: the
 // TV only shows "locked in" until both have thrown, then plays the countdown
 // (Rock… Paper… Scissors… Shoot!) and reveals both hands at once. The phone is
 // three huge buttons; it buzzes on each beat, and the loser's buzzes again.
@@ -10,11 +10,11 @@ import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
 
 // ------------------------------------------------------------- timeline
 
-// Ms after a throw resolves. The phone and the TV use the same numbers.
+// Ms after a throw resolves. The phone and the main screen use the same numbers.
 const BEAT = 420; // Rock… Paper… Scissors… Shoot!
 const REVEAL = BEAT * 4 - 40; // both hands appear
 const SETTLE = REVEAL + 2100; // the result stays up, then the next throw
-const HOLD = REVEAL + 3300; // a finished match stays on the TV this long
+const HOLD = REVEAL + 3300; // a finished match stays on the main screen this long
 const PHONE_READY = REVEAL + 1100; // the phone's buttons come back
 const WORDS = ['Rock…', 'Paper…', 'Scissors…', 'Shoot!'];
 const BUZZ = [40, BEAT - 40, 40, BEAT - 40, 40, BEAT - 40, 160];
@@ -55,7 +55,7 @@ function helpers(players) {
   return { name, color, bot };
 }
 
-/** Score before a throw (the TV keeps it until the hands are shown). */
+/** Score before a throw (the main screen keeps it until the hands are shown). */
 const before = (L) => L.score.map((w, i) => (L.win === i ? w - 1 : w));
 
 /** "goes to the final" / "wins the tournament" for a match the throw ended. */
@@ -268,7 +268,7 @@ const ph = { seq: null, at: 0, pending: null, timer: null, args: null, champ: nu
 
 function renderPhone(el, v, ctx) {
   useGameCss('rps');
-  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching the tournament on the TV.</p>'; return; }
+  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching the tournament on the main screen.</p>'; return; }
   ph.args = [el, v, ctx];
   const { send, players } = ctx;
   const H = helpers(players);
@@ -333,7 +333,7 @@ function phonePick(v, H, where) {
   const oppLocked = c.locked[1 - mySide];
   const btns = v.hands.map((h) => `<button class="rps-btn ${pick === h ? 'on' : ''} ${pick && pick !== h ? 'off' : ''}" data-hand="${h}" ${pick ? 'disabled' : ''}>${icon(h)}<span>${HAND_NAME[h]}</span></button>`).join('');
   const status = pick
-    ? `<b>Locked in.</b> ${oppLocked ? 'Both picked, look at the TV!' : `${H.name(opp)} is choosing…`}`
+    ? `<b>Locked in.</b> ${oppLocked ? 'Both picked, look at the main screen!' : `${H.name(opp)} is choosing…`}`
     : oppLocked ? `${H.name(opp)} has picked. Your turn!` : 'Your pick stays secret until both have thrown.';
   const score = v.best_of === 1 ? '' : ` · ${c.wins[mySide]}–${c.wins[1 - mySide]}`;
   return `<div class="rps-ph-top"><span>${esc(c.name)} vs <b style="color:${H.color(opp)}">${H.name(opp)}</b>${score}</span>
@@ -412,7 +412,7 @@ function phoneOver(v, H) {
 export default {
   id: 'rps',
   name: 'Rock Paper Scissors',
-  blurb: 'A knockout tournament. Pick in secret, reveal on the TV.',
+  blurb: 'A knockout tournament. Pick in secret, reveal on the main screen.',
   players: [2, 8],
   botDelay: 1700,
   renderTV,

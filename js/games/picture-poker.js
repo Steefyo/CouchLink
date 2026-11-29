@@ -77,7 +77,7 @@ const pips = (bet, max = 5) => `<span class="pp-pips">${Array.from({ length: max
 
 // ------------------------------------------------------------- timing
 //
-// The TV redraws on every update, so animations are keyed to the moment a
+// The main screen redraws on every update, so animations are keyed to the moment a
 // deal or a showdown was first seen: each render sets --t0 (seconds since
 // then) and every animated element waits calc(--d - --t0). A redraw halfway
 // through simply picks up where the animation was.
@@ -240,12 +240,12 @@ function renderPhone(el, v, ctx) {
   const { send } = ctx;
   clearTimeout(ui.timer);
   if (v.spectator) {
-    el.innerHTML = '<div class="pp-phone"><p class="muted center">Watching this hand on the TV.</p></div>';
+    el.innerHTML = '<div class="pp-phone"><p class="muted center">Watching this hand on the main screen.</p></div>';
     return;
   }
 
   const show = v.phase === 'showdown' && v.in_hand && v.result;
-  // Match the TV: hold back your result until your hand turns over there.
+  // Match the main screen: hold back your result until your hand turns over there.
   const t = clock(ui.clock, `${v.phase}:${v.hand_no}:${v.drawn}`);
   const k = v.order.filter((p) => v.seats[p].in_hand).indexOf(v.me);
   const revealAt = seatFlip(Math.max(k, 0)) + RESULT_AFTER;
@@ -293,11 +293,11 @@ function renderPhone(el, v, ctx) {
     head = `<h2>${esc(H.rank_name)}${H.rank ? ` <small>×${H.mult}</small>` : ''}</h2><p class="muted">Locked in. Bet ${v.bet}.</p>`;
     hand = handCards({ cls: (i) => `${H.combo[i] ? 'combo' : ''} ${H.swapped[i] ? 'new flip' : ''}`, d: (i) => 0.1 + i * 0.09 });
     const others = v.waiting.filter((p) => p !== v.me).length;
-    foot = `<div class="pill">${others ? 'Waiting for the others' : 'The dealer draws'} · watch the TV</div>`;
+    foot = `<div class="pill">${others ? 'Waiting for the others' : 'The dealer draws'} · watch the main screen</div>`;
   } else if (pending) {
-    head = `<h2>Showdown!</h2><p class="muted">Your hand turns over on the TV…</p>`;
+    head = `<h2>Showdown!</h2><p class="muted">Your hand turns over on the main screen…</p>`;
     hand = handCards({ cls: (i) => `${H.combo[i] ? 'combo' : ''}` });
-    foot = `<div class="pill">Eyes on the TV</div>`;
+    foot = `<div class="pill">Eyes on the main screen</div>`;
   } else if (show) {
     const R = v.result;
     const D = v.dealer;
@@ -320,7 +320,7 @@ function renderPhone(el, v, ctx) {
       head = `<h2>${v.ready ? 'Dealt in' : 'Picture Poker'}</h2><p class="muted">${v.ready ? 'Waiting for the others to deal in…' : 'Beat the dealer with matching pictures.'}</p>`;
     }
     hand = `<div class="pp-row">${[0, 1, 2, 3, 4].map(() => card(null)).join('')}</div>`;
-    foot = v.phase === 'choose' ? '<div class="pill">Watch the TV</div>' : dealFoot(v);
+    foot = v.phase === 'choose' ? '<div class="pill">Watch the main screen</div>' : dealFoot(v);
   }
 
   const payRows = v.hands.map((h, r) => [h, r]).slice(1).reverse()
@@ -354,7 +354,7 @@ function dealFoot(v) {
 export default {
   id: 'picture-poker',
   name: 'Picture Poker',
-  blurb: 'Five secret cards each. Swap, raise, then beat the dealer on the TV.',
+  blurb: 'Five secret cards each. Swap, raise, then beat the dealer on the main screen.',
   players: [1, 6],
   renderTV,
   renderPhone,

@@ -1,5 +1,5 @@
 //! Crazy Eights and its Dutch cousin Pesten, with a standard deck of cards.
-//! The TV shows the discard pile, the suit in play, the direction, a draw
+//! The main screen shows the discard pile, the suit in play, the direction, a draw
 //! stack building up and how many cards everyone holds. Each phone holds its
 //! own hand, with the playable cards lit.
 //!
@@ -205,7 +205,7 @@ pub struct Seat {
     pub buzz: u32,
 }
 
-/// Something the TV can show: one entry per thing that happened.
+/// Something the main screen can show: one entry per thing that happened.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Moment {
     pub seq: u32,

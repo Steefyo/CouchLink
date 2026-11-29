@@ -1,4 +1,4 @@
-// Links a phone to the TV over the real network (PeerJS + WebRTC), not
+// Links a phone to the main screen over the real network (PeerJS + WebRTC), not
 // ?local=1. Needs internet.
 //   node tests/e2e/peer.mjs
 //   RELAY=1 node tests/e2e/peer.mjs   force relayed links: checks the TURN
@@ -17,7 +17,7 @@ try {
   await ann.click('[data-menu]');
   const route = await ann.until(`document.querySelector('[data-route]')?.textContent`, 10000);
   console.log('phone menu:', route);
-  assert.match(route, relay ? /through a relay/ : /Linked to the TV (directly|through a relay)/);
+  assert.match(route, relay ? /through a relay/ : /Linked to the main screen (directly|through a relay)/);
   const errors = s.logs().split('\n').filter((l) => /\[exception\]/.test(l));
   assert.deepEqual(errors, [], 'no page errors');
   console.log('peer e2e: ok');

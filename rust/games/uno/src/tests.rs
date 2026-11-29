@@ -671,7 +671,7 @@ fn public_view_holds_no_hidden_information() {
         assert!(v["deck"].is_number(), "deck is a count");
         assert!(v["discard"].is_number(), "discard is a count");
         assert!(v.get("drawn").is_none());
-        // Every card id on the TV is the top card or one that was played.
+        // Every card id on the main screen is the top card or one that was played.
         let mut public_ids: Vec<u64> = s.log.iter().filter_map(|m| m.card.map(|c| c.id as u64)).collect();
         public_ids.push(s.top().id as u64);
         let mut ids = vec![];
@@ -682,7 +682,7 @@ fn public_view_holds_no_hidden_information() {
         for p in &s.order {
             for c in s.hand(p) {
                 let needle = format!("{{\"id\":{},\"c\":", c.id);
-                assert!(!text.contains(&needle) || public_ids.contains(&(c.id as u64)), "hand card {} on the TV", c.id);
+                assert!(!text.contains(&needle) || public_ids.contains(&(c.id as u64)), "hand card {} on the main screen", c.id);
             }
         }
         // A phone sees its own hand only.
@@ -805,7 +805,7 @@ fn rules_are_off_by_default_and_set_by_the_first_seat() {
     // +4 stacking needs +2 stacking; four players may play in teams.
     assert_eq!(s.rules, Rules { jump_in: true, teams: true, ..Rules::default() });
     let v = serde_json::to_value(Uno::public_view(&s)).unwrap();
-    assert_eq!(v["rules"]["jump_in"], true, "the TV shows the rules as they are picked");
+    assert_eq!(v["rules"]["jump_in"], true, "the main screen shows the rules as they are picked");
     assert_eq!(v["teams_ok"], true);
     act(&mut s, "a", json!({"type": "mode", "single": true}));
     assert_eq!(s.phase, Phase::Play);
@@ -926,7 +926,7 @@ fn draw_twos_stack_and_the_player_who_cannot_draws_them_all() {
     let m = s.log.last().unwrap();
     assert_eq!((m.kind.as_str(), m.n, m.target.as_deref()), ("stack", 4, Some("c")));
     let pv = serde_json::to_value(Uno::public_view(&s)).unwrap();
-    assert_eq!(pv["stack"]["n"], 4, "the TV shows the running stack");
+    assert_eq!(pv["stack"]["n"], 4, "the main screen shows the running stack");
     // c has no Draw Two: takes the stack and loses the turn.
     assert!(s.playable("c").is_empty());
     act(&mut s, "c", json!({"type": "accept"}));
@@ -1116,7 +1116,7 @@ fn random_order_is_shuffled_by_the_seed() {
     assert!(seen.len() > 10, "orders vary with the seed");
     assert_eq!(started_with(6, 42, false, Rules::default()).order, ["a", "b", "c", "d", "e", "f"]);
     let pv = serde_json::to_value(Uno::public_view(&a)).unwrap();
-    assert_eq!(pv["order"], json!(a.order), "the TV shows the order");
+    assert_eq!(pv["order"], json!(a.order), "the main screen shows the order");
 }
 
 #[test]
@@ -1149,7 +1149,7 @@ fn teammates_see_each_others_hands_on_their_phones_only() {
     assert_eq!(partners[0]["pid"], "c");
     assert_eq!(partners[0]["hand"].as_array().unwrap().len(), s.hand("c").len());
     assert_eq!(a["team"], 0);
-    // b (other team) sees neither a's nor c's cards; the TV no hand at all.
+    // b (other team) sees neither a's nor c's cards; the main screen no hand at all.
     let b = serde_json::to_value(Uno::private_view(&s, "b")).unwrap();
     assert_eq!(b["partners"][0]["pid"], "d");
     let bt = b.to_string();
@@ -1158,7 +1158,7 @@ fn teammates_see_each_others_hands_on_their_phones_only() {
         for c in s.hand(p) {
             let needle = format!("{{\"id\":{},\"c\":", c.id);
             assert!(!bt.contains(&needle), "{p}'s card {} on b's phone", c.id);
-            assert!(!tv.contains(&needle), "{p}'s card {} on the TV", c.id);
+            assert!(!tv.contains(&needle), "{p}'s card {} on the main screen", c.id);
         }
     }
     assert!(!tv.contains("partners") && !tv.contains("\"hand\""));
@@ -1422,7 +1422,7 @@ fn public_view_never_shows_a_hand_with_house_rules() {
         let mut ids = vec![];
         collect_ids(&tv, &mut ids);
         for id in ids {
-            assert!(public_ids.contains(&id), "seed {seed}: card {id} on the TV");
+            assert!(public_ids.contains(&id), "seed {seed}: card {id} on the main screen");
         }
         // Each phone: its own hand and its teammates', never an opponent's.
         for me in &s.order {

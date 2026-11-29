@@ -1,4 +1,4 @@
-//! Werewolf. The TV is the narrator: it shows the village circle, who has
+//! Werewolf. The main screen is the narrator: it shows the village circle, who has
 //! died and their role, the narration and the vote tally. Each phone holds
 //! one secret role and the night action, and casts the day vote.
 //!
@@ -12,7 +12,7 @@
 //! the same one two nights running. The night ends when every living player
 //! has picked and the wolves agree.
 //!
-//! Day: the TV reveals the victim (or that the Doctor saved someone). Every
+//! Day: the main screen reveals the victim (or that the Doctor saved someone). Every
 //! living player votes to eliminate someone or skips. The vote closes when
 //! all living players have voted, or when the host seat ends it. The name
 //! with the most votes is eliminated; a tie, or Skip on top, eliminates

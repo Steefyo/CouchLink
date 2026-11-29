@@ -163,7 +163,7 @@ function sideHtml(v, players) {
     blocks.push(`<section class="ww-block"><div class="ww-kicker">Tonight</div>
       <p class="ww-story">${mixText(v)}. Roles are secret: only your phone knows yours.</p></section>`);
   }
-  blocks.push('<div class="ww-tagline">The TV narrates, so nobody has to be the moderator.</div>');
+  blocks.push('<div class="ww-tagline">The main screen narrates, so nobody has to be the moderator.</div>');
   return blocks.join('');
 }
 
@@ -307,7 +307,7 @@ function renderPhone(el, v, ctx) {
   const { send, players } = ctx;
   const root = freshRoot(el);
   if (v.spectator) {
-    root.innerHTML = `<div class="ww-phone"><div class="ww-ghost-head"><span>🏡</span><h2>Watching the village</h2><p>This game started without you. Follow it on the TV.</p></div></div>`;
+    root.innerHTML = `<div class="ww-phone"><div class="ww-ghost-head"><span>🏡</span><h2>Watching the village</h2><p>This game started without you. Follow it on the main screen.</p></div></div>`;
     return;
   }
 
@@ -433,7 +433,7 @@ function phoneGhost(v, players) {
   const how = deathBy ? `The village voted you out on day ${deathBy.day}.` : `The wolves got you on night ${(v.dawns.find((d) => d.victim === v.me) || {}).night || v.round}.`;
   const now = v.phase === 'night' ? `Night ${v.round}: the living are picking.` : v.phase === 'day' ? `Day ${v.round}: ${v.votes_in} of ${v.living} voted.` : '';
   return `<div class="ww-ghost-head"><span>👻</span><h2>You are a ghost</h2><p>${how} You were ${ROLES[v.role].the}.</p></div>
-    <p class="ww-hint">Ghosts don't vote or talk about the game. Watch the TV.</p>
+    <p class="ww-hint">Ghosts don't vote or talk about the game. Watch the main screen.</p>
     <div class="ww-kicker">Ghost view · every role</div>
     ${rolesList(v, players)}
     ${now ? `<div class="ww-status">${now}</div>` : ''}
@@ -452,7 +452,7 @@ function phoneOver(v, players) {
 export default {
   id: 'werewolf',
   name: 'Werewolf',
-  blurb: 'Secret roles on your phones. The TV narrates the night.',
+  blurb: 'Secret roles on your phones. The main screen narrates the night.',
   players: [5, 8],
   botDelay: 1500,
   renderTV,

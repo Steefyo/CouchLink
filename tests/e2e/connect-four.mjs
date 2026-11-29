@@ -15,7 +15,7 @@ const noErrors = (s) => {
   assert.deepEqual(errors, [], 'no page errors');
 };
 
-/** The TV never shows a phone's pick or its controls. */
+/** The main screen never shows a phone's pick or its controls. */
 async function assertTvClean(s) {
   assert.equal(await s.tv.eval(`document.querySelectorAll('.c4-tv .ghost, .c4-tv .popsel, .c4-tv .c4-hits, .c4-tv .c4-picker, .c4-tv .c4-pops, .c4-tv .sel').length`), 0,
     'TV shows nothing of a pending pick');
@@ -58,7 +58,7 @@ async function playMove(s, c, t) {
   const s = await startSession({ players: 2, game: 'connect-four' });
   try {
     const [ann, ben] = s.phones;
-    // Options: only the host (Ann) has live controls; the TV shows them.
+    // Options: only the host (Ann) has live controls; the main screen shows them.
     await ann.until(`document.querySelector('.c4-opts')`);
     assert.equal(await ben.eval(`document.querySelectorAll('.c4-seg button:not([disabled])').length`), 0, 'Ben cannot change options');
     await ann.click('[data-k="pop_out"][data-v="true"]');
@@ -166,7 +166,7 @@ async function playMove(s, c, t) {
     await ann.until(`document.querySelector('.c4-opts')`);
     await ann.click('[data-a="start"]');
     await s.tv.until(`document.querySelector('.c4-board.tv')`);
-    assert.ok(/🤖 (Easy|Normal)/.test(await s.tv.text()), 'the bot and its level on the TV');
+    assert.ok(/🤖 (Easy|Normal)/.test(await s.tv.text()), 'the bot and its level on the main screen');
     for (let t = 0; t < 5; t++) {
       await ann.until(`document.querySelector('.c4-pboard.mine') || document.body.innerText.includes('wins')`, 20000);
       if (await ann.eval(`!document.querySelector('.c4-pboard.mine')`)) break;
@@ -175,7 +175,7 @@ async function playMove(s, c, t) {
       await pick(s, ann, c);
       await ann.click('[data-a="go"]');
       await s.tv.until(`document.querySelectorAll('.c4-board.tv .c4-disc.cell').length === ${before + 1}`, 10000);
-      // The bot answers on the TV by itself.
+      // The bot answers on the main screen by itself.
       await s.tv.until(`document.querySelectorAll('.c4-board.tv .c4-disc.cell').length >= ${before + 2} || document.body.innerText.includes('wins')`, 15000);
       console.log(`  turn ${t + 1}: ${await tvDiscs(s)} discs`);
     }

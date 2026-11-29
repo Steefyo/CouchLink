@@ -252,7 +252,7 @@ function renderTV(el, v, { players }) {
     <aside class="gw-log"><h3>Questions <span>${asked}</span></h3><ul>${log}</ul></aside>
     ${revealing ? revealOverlay(v, players, sinceGuess) : ''}
   </div>`;
-  // Take the faded reveal away even when nothing else redraws the TV.
+  // Take the faded reveal away even when nothing else redraws the main screen.
   clearTimeout(tv.revealTimer);
   if (revealing) {
     const node = el.querySelector('.gw-reveal');
@@ -297,7 +297,7 @@ const ui = {
 function renderPhone(el, v, ctx) {
   useGameCss('guess-who');
   const { send, players } = ctx;
-  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this round on the TV.</p>'; return; }
+  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this round on the main screen.</p>'; return; }
   const me = v.me;
   const mine = v.cast[v.secret];
   const over = v.phase === 'over';
@@ -366,7 +366,7 @@ function renderPhone(el, v, ctx) {
 
   if (!v.alive) {
     head = `<div class="gw-result lost"><h2>You're out</h2><p>${g ? guessLine(v, g, players, me) : ''}</p></div>
-      <p class="muted center">The others play on. Watch the TV.</p>`;
+      <p class="muted center">The others play on. Watch the main screen.</p>`;
     root.innerHTML = `<div class="gw-phone">${strip}${head}</div>`;
     return;
   }

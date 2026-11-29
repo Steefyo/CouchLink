@@ -1,10 +1,10 @@
 // Yahtzee renderers. The rules live in rust/games/yahtzee (wasm).
-// The TV is the table: the current dice, big, with the held ones ringed,
+// The main screen is the table: the current dice, big, with the held ones ringed,
 // and the full scorecard of every player, where the current player's open
 // boxes show what the dice would score. The phone is the dice cup: tap (or
 // shake) to roll, tap dice to hold them, then pick a box. Thrown dice
-// tumble on the TV and on the phone at the same time. A Yahtzee, a large
-// straight and the bonuses get a fanfare on the TV and a buzz on the phone.
+// tumble on the main screen and on the phone at the same time. A Yahtzee, a large
+// straight and the bonuses get a fanfare on the main screen and a buzz on the phone.
 
 import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
 
@@ -270,7 +270,7 @@ function listenForShake() {
   });
 }
 
-/** Waiting for the TV's answer to a roll, or the dice still tumbling. */
+/** Waiting for the main screen's answer to a roll, or the dice still tumbling. */
 function waitingReply(now) { return ph.tapAt > 0 && now - ph.tapAt < 2000 && ph.rollAt < ph.tapAt; }
 function busy(v, now) { return waitingReply(now) || tumbling(ph, v, now); }
 
@@ -278,7 +278,7 @@ function renderPhone(el, v, ctx) {
   useGameCss('yahtzee');
   ph.args = [el, v, ctx];
   const { send, players } = ctx;
-  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this game on the TV.</p>'; return; }
+  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this game on the main screen.</p>'; return; }
   listenForShake();
   track(ph, v);
   const now = performance.now();
@@ -314,7 +314,7 @@ function renderPhone(el, v, ctx) {
 
   // The selection belongs to one roll.
   if (ph.selRoll !== (R?.seq ?? -1) || !v.my_turn) { ph.sel = null; ph.selRoll = R?.seq ?? -1; }
-  // Optimistic holds until the TV agrees (or a moment passes).
+  // Optimistic holds until the main screen agrees (or a moment passes).
   if (ph.hold && (now - ph.hold.at > 1500 || ph.hold.mask.every((h, i) => h === v.held[i]) || !v.can_hold)) ph.hold = null;
   const held = ph.hold ? ph.hold.mask : v.held;
 
@@ -332,7 +332,7 @@ function renderPhone(el, v, ctx) {
     sub = `You scored ${sheet.total} · ${rank}${['st', 'nd', 'rd'][rank - 1] || 'th'} of ${v.order.length}`;
   } else if (v.my_turn) {
     head = rolling ? 'Rolling…' : v.rolls === 0 ? 'Your turn' : `Roll ${v.rolls} of 3`;
-    sub = rolling ? 'Watch the TV' : v.rolls === 0 ? `Round ${v.round} of 13` : canHold ? 'Tap a die to hold it' : 'Pick a box to score';
+    sub = rolling ? 'Watch the main screen' : v.rolls === 0 ? `Round ${v.round} of 13` : canHold ? 'Tap a die to hold it' : 'Pick a box to score';
   } else {
     head = `${name(v.turn)}'s turn${players[v.turn]?.bot ? ' 🤖' : ''}`;
     sub = v.rolls ? `Roll ${v.rolls} of 3` : 'About to roll';
@@ -357,7 +357,7 @@ function renderPhone(el, v, ctx) {
     cup = canRoll
       ? `<button class="yz-cup live" data-a="roll"><span class="yz-wave">〰 ⇆ 〰</span><b>${v.rolls === 0 ? 'Roll the dice' : 'Roll again'}</b>
           <small>Tap${ph.shake ? ' or shake' : ''} · ${left} roll${left === 1 ? '' : 's'} left</small></button>`
-      : `<div class="yz-cup">${rolling ? '<b>Rolling…</b><small>The dice land on the TV</small>' : '<b>No rolls left</b><small>Score the dice in a box</small>'}</div>`;
+      : `<div class="yz-cup">${rolling ? '<b>Rolling…</b><small>The dice land on the main screen</small>' : '<b>No rolls left</b><small>Score the dice in a box</small>'}</div>`;
   }
 
   // The scorecard: upper on the left, lower on the right.
@@ -428,7 +428,7 @@ function renderPhone(el, v, ctx) {
 export default {
   id: 'yahtzee',
   name: 'Yahtzee',
-  blurb: 'Your phone is the dice cup: roll, hold, score. The dice land big on the TV.',
+  blurb: 'Your phone is the dice cup: roll, hold, score. The dice land big on the main screen.',
   players: [1, 8],
   renderTV,
   renderPhone,

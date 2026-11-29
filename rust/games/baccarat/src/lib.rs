@@ -1,5 +1,5 @@
 //! Baccarat (Punto Banco). Everyone bets against the bank: phones are chip
-//! racks and betting mats, the TV is the table with the shoe, the Player and
+//! racks and betting mats, the main screen is the table with the shoe, the Player and
 //! Banker hands, the third-card draws, everyone's bets and a bead road.
 //!
 //! Rules:

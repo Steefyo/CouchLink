@@ -1,10 +1,10 @@
 # Battleship
 
-**2 players.** Hide your fleet on your phone, then take turns firing. Shots land on the TV.
+**2 players.** Hide your fleet on your phone, then take turns firing. Shots land on the main screen.
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: both oceans with every shot so far" width="420"> | <img src="tv-day.png" alt="The TV by day: both oceans with every shot so far" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: both oceans with every shot so far" width="420"> | <img src="tv-day.png" alt="The main screen by day: both oceans with every shot so far" width="420"> |
 
 <p>
   <img src="phone-aim.png" alt="A phone aiming at the opponent's waters" width="200">
@@ -12,7 +12,7 @@
   <img src="phone-fleet-night.png" alt="The same phone in night mode" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
 Both oceans side by side, with every shot marked as a hit or a miss. Ships only appear once they are sunk, and every fleet is revealed when the game ends. The ocean being fired at is outlined, and the banner announces each shot and its result.
 

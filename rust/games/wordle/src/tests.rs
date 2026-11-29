@@ -262,7 +262,7 @@ fn the_tv_never_sees_letters_during_a_round() {
     guess(&mut s, "c", "crane");
     let tv = serde_json::to_string(&Wordle::public_view(&s)).unwrap();
     for secret in ["crane", "react", "trace", "plumb"] {
-        assert!(!tv.contains(secret), "the TV shows {secret}: {tv}");
+        assert!(!tv.contains(secret), "the main screen shows {secret}: {tv}");
     }
     let v: Value = serde_json::from_str(&tv).unwrap();
     assert_eq!(v["boards"]["a"]["marks"], json!(["11210", "02212"]));

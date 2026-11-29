@@ -385,7 +385,7 @@ fn player_trade_offer_accept_decline() {
     // c is not the target
     act(&mut s, "c", json!({"type": "accept"}));
     assert_eq!(s.seats[0].res[0], 2);
-    // the phones: b sees it, c does not; the TV only sees that a trade is open
+    // the phones: b sees it, c does not; the main screen only sees that a trade is open
     let pb = serde_json::to_value(Catan::private_view(&s, "b")).unwrap();
     assert_eq!(pb["offer"]["can_accept"], true);
     let pc = serde_json::to_value(Catan::private_view(&s, "c")).unwrap();

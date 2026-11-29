@@ -1,10 +1,10 @@
 # Roulette
 
-**1–8 players.** Everyone bets at once from their phone. The wheel spins on the TV, the ball drops into a pocket and the winning chips pay out.
+**1–8 players.** Everyone bets at once from their phone. The wheel spins on the main screen, the ball drops into a pocket and the winning chips pay out.
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: the wheel with the ball on 9, and the felt with the winning chips paid out" width="420"> | <img src="tv-day.png" alt="The TV by day: the same spin, the winning number lit up on the felt" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: the wheel with the ball on 9, and the felt with the winning chips paid out" width="420"> | <img src="tv-day.png" alt="The main screen by day: the same spin, the winning number lit up on the felt" width="420"> |
 
 <p>
   <img src="phone-bets.png" alt="A phone's betting mat with chips on 17, the 17/20 split and red" width="200">
@@ -12,7 +12,7 @@
   <img src="phone-result-night.png" alt="A winning phone in night mode" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
 The wheel on the left with the recent numbers below it, and the felt on the right with everyone's chips in their own colour, plus a seat for every player with their chips and whether they are betting, ready or sitting out. When the last player is ready the wheel turns, the ball rolls the other way, drops and bounces into a pocket. Then the number lights up on the felt, along with every outside box it wins; winning stacks grow and show what they paid, losing chips fade, and the banner names the biggest winners.
 

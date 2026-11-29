@@ -189,7 +189,7 @@ function renderPhone(el, v, ctx) {
   const { send, players } = ctx;
   if (v.spectator) {
     el = freshRoot(el);
-    el.innerHTML = `<div class="ch-phone"><h2>Watching</h2>${boardHtml(v, { cls: 'phone' })}<p class="muted">Follow the game on the TV.</p></div>`;
+    el.innerHTML = `<div class="ch-phone"><h2>Watching</h2>${boardHtml(v, { cls: 'phone' })}<p class="muted">Follow the game on the main screen.</p></div>`;
     return;
   }
   const name = (pid) => esc(players[pid]?.name || '?');

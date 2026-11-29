@@ -110,7 +110,7 @@ const noErrors = (s) => {
   assert.deepEqual(errors, [], 'no page errors');
 };
 const tvHasNoRack = async (s) => {
-  assert.equal(await s.tv.eval(`document.querySelectorAll('.sc-rt, .sc-rack').length`), 0, 'no rack on the TV');
+  assert.equal(await s.tv.eval(`document.querySelectorAll('.sc-rt, .sc-rack').length`), 0, 'no rack on the main screen');
 };
 
 // --------------------------------------------------------- two phones
@@ -178,7 +178,7 @@ try {
     const { board, rack } = await readPhone(ann);
     const play = findPlay(board, rack);
     if (play) await lay(ann, play);
-    await s.sleep(4500); // let the TV's landing animation settle
+    await s.sleep(4500); // let the main screen's landing animation settle
     await s.theme('night');
     await s.tv.shot(`${DOCS}/tv-night.png`);
     await ann.shot(`${DOCS}/phone-place-night.png`);
@@ -202,12 +202,12 @@ try {
   await b.tv.until(`document.querySelectorAll('.lb-seat.bot').length === 1`);
   await ann.click('[data-start="scrabble"]:not([disabled])');
   await b.tv.until(`document.querySelector('.sc-board.tv')`);
-  assert.ok((await b.tv.text()).includes('🤖'), 'the bot is marked on the TV');
+  assert.ok((await b.tv.text()).includes('🤖'), 'the bot is marked on the main screen');
   let turns = 0;
   for (let i = 0; i < 3; i++) {
     const before = await b.tv.eval(`+document.querySelector('.sc-tv').dataset.seq`);
     if (!(await playWord(ann))) await ann.click('[data-a="pass"]');
-    // The bot answers on the TV.
+    // The bot answers on the main screen.
     await b.tv.until(`+document.querySelector('.sc-tv').dataset.seq >= ${before + 2}`, 30000);
     turns++;
   }

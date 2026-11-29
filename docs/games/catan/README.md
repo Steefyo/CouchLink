@@ -1,10 +1,10 @@
 # Catan
 
-**3–4 players.** Settle the island, roll for resources, trade and build. Your cards stay on your phone; the dice roll on the TV.
+**3–4 players.** Settle the island, roll for resources, trade and build. Your cards stay on your phone; the dice roll on the main screen.
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: the island with roads and settlements, the dice, and each player's points and card counts" width="420"> | <img src="tv-day.png" alt="The TV by day: the island with the current player's legal road spots lit up" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: the island with roads and settlements, the dice, and each player's points and card counts" width="420"> | <img src="tv-day.png" alt="The main screen by day: the island with the current player's legal road spots lit up" width="420"> |
 
 <p>
   <img src="phone-hand.png" alt="A phone showing its resource cards and what it can build" width="200">
@@ -12,9 +12,9 @@
   <img src="phone-dice-night.png" alt="A phone in night mode: tap the dice to roll" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
-The island with its harbours, number tokens, roads, settlements, cities and the robber. The dice tumble in when the current player rolls and the hexes that produce light up. Next to the board: whose turn it is, every player's public points, card count, development cards, knights and road length, who holds the Longest Road and the Largest Army, and a short log. Card types never appear on the TV, only counts. A 7 and every robbery get a big banner, and the robbed player's row shakes. While a player picks a spot on their phone, the legal spots glow on the TV.
+The island with its harbours, number tokens, roads, settlements, cities and the robber. The dice tumble in when the current player rolls and the hexes that produce light up. Next to the board: whose turn it is, every player's public points, card count, development cards, knights and road length, who holds the Longest Road and the Largest Army, and a short log. Card types never appear on the main screen, only counts. A 7 and every robbery get a big banner, and the robbed player's row shakes. While a player picks a spot on their phone, the legal spots glow on the main screen.
 
 ## On your phone
 
@@ -37,7 +37,7 @@ The island with its harbours, number tokens, roads, settlements, cities and the 
 
 ## Bots
 
-Add bots in the lobby to fill seats, and a bot takes over the seat of anyone who leaves mid-game. A bot (🤖 on the TV) opens on the corners with the most pips and the widest mix of resources, builds cities first, then settlements, roads towards free corners when it has none, and development cards; it trades with the bank and its harbours only when that completes the build it is saving for. On a 7 it discards what that build needs least and puts the robber on the leader's best hex, never on its own. It plays a Knight when the robber blocks it or to take the Largest Army. It declines trade offers unless it gets more cards than it gives without hurting its next build.
+Add bots in the lobby to fill seats, and a bot takes over the seat of anyone who leaves mid-game. A bot (🤖 on the main screen) opens on the corners with the most pips and the widest mix of resources, builds cities first, then settlements, roads towards free corners when it has none, and development cards; it trades with the bank and its harbours only when that completes the build it is saving for. On a 7 it discards what that build needs least and puts the robber on the leader's best hex, never on its own. It plays a Knight when the robber blocks it or to take the Largest Army. It declines trade offers unless it gets more cards than it gives without hurting its next build.
 
 ## Code
 

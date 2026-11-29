@@ -1,6 +1,6 @@
 //! Dominoes: the double-six Draw game for 2 to 4 players.
 //!
-//! The TV shows the line of play with its two numbered open ends, how many
+//! The main screen shows the line of play with its two numbered open ends, how many
 //! tiles each player holds and how many are left in the boneyard. Each phone
 //! holds its own tiles and shows which ends each of them fits.
 //!
@@ -77,7 +77,7 @@ pub enum Kind {
     Pass,
 }
 
-/// The latest move, for the TV narration and animation. A draw never says
+/// The latest move, for the main screen narration and animation. A draw never says
 /// which tile was drawn.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Last {
@@ -129,7 +129,7 @@ pub struct State {
     pub seq: u32,
     pub round: u32,
     pub rng: Rng,
-    /// Seats the TV filled with bots when the game started. When every seat
+    /// Seats the main screen filled with bots when the game started. When every seat
     /// is a bot, the bots also deal the next hand; otherwise people do, so
     /// nobody misses the revealed hands.
     #[serde(default)]
@@ -837,7 +837,7 @@ mod tests {
         assert!(v["outcome"].is_null());
         assert!(v["last"].get("tile").is_none(), "a draw never names the tile");
         assert_eq!(v["tiles"][&p], 2);
-        // No hidden tile appears anywhere in the TV's JSON as a pair (the open
+        // No hidden tile appears anywhere in the main screen's JSON as a pair (the open
         // end values are a pair too, so leave them out of the scan).
         v["ends"] = Value::Null;
         let text = v.to_string();

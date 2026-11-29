@@ -1,5 +1,5 @@
 // Snakes & Ladders with one phone and two bots: the phone rolls on its
-// turns, the bots roll by themselves on the TV.
+// turns, the bots roll by themselves on the main screen.
 //   node tests/e2e/bots-snakes-ladders.mjs
 import assert from 'node:assert/strict';
 import { startSession } from './harness.mjs';
@@ -34,9 +34,9 @@ try {
   }
   assert.ok(rolls >= 5, `Ann rolled ${rolls} times`);
   assert.ok(titles.size >= 2, `saw the bots move: ${[...titles].join(' | ')}`);
-  assert.ok((await s.tv.text()).includes('🤖'), 'bots are marked on the TV');
+  assert.ok((await s.tv.text()).includes('🤖'), 'bots are marked on the main screen');
   const positions = await s.tv.eval(`[...document.querySelectorAll('.sl-pos')].map((x) => x.textContent)`);
-  console.log('positions on the TV:', positions.join(', '));
+  console.log('positions on the main screen:', positions.join(', '));
   assert.ok(positions.filter((x) => x !== 'start').length >= 2, 'the bots moved too');
 
   const errors = s.logs().split('\n').filter((l) => /\[(exception|error)\]/.test(l));

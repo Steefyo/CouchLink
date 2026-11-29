@@ -32,7 +32,7 @@ async function pickBest(p) {
   return i;
 }
 
-/** The TV never shows a phone's pending pick or the phone-only flip counts. */
+/** The main screen never shows a phone's pending pick or the phone-only flip counts. */
 async function assertTvClean() {
   assert.equal(await s.tv.eval(`document.querySelectorAll('.rl-tray.tv .sel, .rl-tray.tv .ghost, .rl-tray.tv .rl-n, .rl-tray.tv .will-roll').length`), 0,
     'TV shows nothing of a pending pick');
@@ -69,7 +69,7 @@ try {
   assert.ok((await s.tv.text()).includes('squares left'));
 
   if (DOCS) {
-    // Greedy moves until one rolls a crowd, then freeze the TV's cascade
+    // Greedy moves until one rolls a crowd, then freeze the main screen's cascade
     // just after it settles so the "+N" callout and score deltas show.
     for (let k = 0; k < 8; k++) {
       const p = await mover();

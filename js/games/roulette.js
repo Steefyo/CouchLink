@@ -98,7 +98,7 @@ const list = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', 
 
 // --------------------------------------------------------------- timing
 //
-// The TV and the phones redraw on every update, so the spin is keyed to the
+// The main screen and the phones redraw on every update, so the spin is keyed to the
 // moment a new spin was first seen. Every render passes how long ago that was
 // as a negative animation delay, so a redraw mid-spin picks up where it was.
 
@@ -120,7 +120,7 @@ function later(store, ms, fn) {
 
 // --------------------------------------------------------------- the felt
 //
-// One description per layout, in table units. The TV lies the table on its
+// One description per layout, in table units. The main screen lies the table on its
 // side (zero on the left, three rows of twelve); the phone stands it up
 // (zero on top, twelve rows of three) so every number is a finger wide.
 
@@ -404,7 +404,7 @@ function renderPhone(el, v, ctx) {
   useGameCss('roulette');
   const { send, players } = ctx;
   if (v.spectator) {
-    el.innerHTML = '<div class="rl-phone"><p class="muted center">Watching this table on the TV.</p></div>';
+    el.innerHTML = '<div class="rl-phone"><p class="muted center">Watching this table on the main screen.</p></div>';
     return;
   }
   const ago = clock(ui.clock, v.last?.seq ?? 0);
@@ -414,7 +414,7 @@ function renderPhone(el, v, ctx) {
   const redraw = () => { if (host.isConnected) renderPhone(host, v, ctx); };
   later(ui.clock, spinning ? SPIN_MS - ago : fresh ? SPIN_MS + RESULT_MS - ago : 0, redraw);
 
-  // Winners' phones buzz when the ball lands on the TV; everyone with chips
+  // Winners' phones buzz when the ball lands on the main screen; everyone with chips
   // down hears how their spin went.
   if (ui.buzz !== null && v.buzz > ui.buzz) {
     clearTimeout(ui.buzzTimer);
@@ -440,7 +440,7 @@ function renderPhone(el, v, ctx) {
   </div>`;
   let card = '';
   if (spinning) {
-    card = `<div class="rl-ph-card spin"><i class="rl-ph-ball"></i><b>No more bets</b><span>Watch the wheel on the TV</span></div>`;
+    card = `<div class="rl-ph-card spin"><i class="rl-ph-ball"></i><b>No more bets</b><span>Watch the wheel on the main screen</span></div>`;
   } else if (v.last && r && fresh && v.last.results[v.me]) {
     card = `<div class="rl-ph-card ${r.won ? 'won' : 'lost'}">
       <i class="rl-num big ${colorOf(v.last.number)}">${v.last.number}</i>
@@ -551,9 +551,9 @@ function renderPhone(el, v, ctx) {
 export default {
   id: 'roulette',
   name: 'Roulette',
-  blurb: 'Bet from your phone. The ball drops on the TV.',
+  blurb: 'Bet from your phone. The ball drops on the main screen.',
   players: [1, 8],
-  // Bots bet while the TV still shows the last spin; a little quicker than
+  // Bots bet while the main screen still shows the last spin; a little quicker than
   // usual so a full table of bots doesn't keep people waiting.
   botDelay: 600,
   renderTV,

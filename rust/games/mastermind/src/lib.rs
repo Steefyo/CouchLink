@@ -4,7 +4,7 @@
 //! wrong place (duplicates are counted once per matching peg).
 //!
 //! Two modes, chosen by the host seat (`order[0]`) at the start:
-//! - **Codebreakers race** (1â€“8 players): the TV picks one secret code and
+//! - **Codebreakers race** (1â€“8 players): the main screen picks one secret code and
 //!   everyone cracks it at the same time on their own phone. Fewest guesses
 //!   wins the round; equal guesses go to whoever finished first.
 //! - **Duel** (exactly 2 players): each player sets a code on their phone
@@ -18,7 +18,7 @@
 //! unsolved round counts as one more than the limit).
 //!
 //! Hidden information: the codes and every player's guesses stay on their
-//! own phone while a round is on. The TV only sees the feedback pins and
+//! own phone while a round is on. The main screen only sees the feedback pins and
 //! how many guesses each player used, until the round's reveal.
 
 use std::collections::BTreeMap;
@@ -175,7 +175,7 @@ pub struct State {
     pub opts: Opts,
     /// The current round, from 1 (0 before the first).
     pub round: u32,
-    /// Race: the TV's secret code.
+    /// Race: the main screen's secret code.
     pub secret: Vec<u8>,
     /// Duel: the code each player set (for the other to crack).
     pub codes: BTreeMap<String, Vec<u8>>,

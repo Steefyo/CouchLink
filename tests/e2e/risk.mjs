@@ -12,7 +12,7 @@ const step = (m) => process.env.RK_TRACE && console.log(`${((Date.now() - T0) / 
 const has = (p, sel) => p.eval(`!!document.querySelector(${JSON.stringify(sel)})`);
 const phase = () => tv.eval(`document.querySelector('.rk-tv')?.dataset.phase`);
 
-// The TV is public: no card faces, no hands, ever.
+// The main screen is public: no card faces, no hands, ever.
 async function tvIsClean() {
   const text = await tv.text();
   for (const bad of ['Infantry', 'Cavalry', 'Artillery', 'Wild', 'Your cards']) {
@@ -79,7 +79,7 @@ async function attack(p, { rounds = 3, blitz = false } = {}) {
     if (!(await has(p, '.rk-row[data-t]'))) break;
     await pickRow(p, '.rk-row[data-t]');
     await pickRow(p, '.rk-row[data-to]', false);
-    // The TV highlights the chosen pair.
+    // The main screen highlights the chosen pair.
     await tv.until(`document.querySelector('.rk-t.src') && document.querySelector('.rk-t.tgt')`);
     await p.until(`document.querySelector('[data-a="roll"]')`);
     if (DOCS && !shots.attack) { await p.shot(`${DOCS}/phone-attack.png`); shots.attack = true; }

@@ -1,6 +1,6 @@
 //! Rock Paper Scissors tournament. A single-elimination bracket, seeded at
 //! random, with byes when the player count is not a power of two. One match
-//! is live at a time (the TV follows it); both players pick in secret on
+//! is live at a time (the main screen follows it); both players pick in secret on
 //! their phones and the throw resolves once both have picked. Ties replay.
 //! Players who are not in the live match may predict its winner for fun
 //! points. Optional twist: Rock Paper Scissors Lizard Spock.
@@ -109,7 +109,7 @@ impl Match {
     }
 }
 
-/// The most recent throw, for the TV's countdown and reveal.
+/// The most recent throw, for the main screen's countdown and reveal.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Last {
     pub seq: u32,
@@ -844,7 +844,7 @@ mod tests {
     fn tv_never_sees_a_pick_before_both_throw() {
         let s0 = started(2, 9);
         let (a, b) = live(&s0);
-        // Whatever `a` locks in, the TV, the opponent and spectators see the same thing.
+        // Whatever `a` locks in, the main screen, the opponent and spectators see the same thing.
         let seen = |hand: &str, pid: Option<&str>| {
             let mut s = s0.clone();
             act(&mut s, &a, json!({"type": "throw", "hand": hand}));

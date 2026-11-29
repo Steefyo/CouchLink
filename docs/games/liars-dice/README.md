@@ -1,10 +1,10 @@
 # Liar's Dice
 
-**2–8 players.** Five secret dice under your cup, on your phone. Bid on what's under everyone's cups, or call the liar, and watch the cups lift on the TV.
+**2–8 players.** Five secret dice under your cup, on your phone. Bid on what's under everyone's cups, or call the liar, and watch the cups lift on the main screen.
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: every cup lifted after a Liar! call, the matching dice lit up and the verdict" width="420"> | <img src="tv-day.png" alt="The TV by day: the same reveal, the count reached and who loses a die" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: every cup lifted after a Liar! call, the matching dice lit up and the verdict" width="420"> | <img src="tv-day.png" alt="The main screen by day: the same reveal, the count reached and who loses a die" width="420"> |
 
 <p>
   <img src="phone-bid.png" alt="A phone on its turn: its five dice, the bid steppers, Bid, Liar! and Spot on" width="200">
@@ -12,7 +12,7 @@
   <img src="phone-bid-night.png" alt="The same turn in night mode" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
 A cup for every player, showing how many dice it hides but never their faces, with the player whose turn it is outlined. The current bid sits big in the middle with the number of dice in play, and the round's bidding history runs down the side. When someone calls **Liar!** or **Spot on**, the cups lift one by one: the dice that count towards the bid light up, a counter adds them up against the bid, and then the verdict lands, with the loser's seat shaking as a die drops off. The reveal stays up while everyone rolls for the next round.
 
@@ -21,7 +21,7 @@ A cup for every player, showing how many dice it hides but never their faces, wi
 - **Rolling:** tap the cup, or shake the phone, to roll your dice for the round. Before the first round anyone can switch the **Spot on** house rule on or off.
 - **Your dice:** they stay under a cup; hold it to peek, or tap **Keep the cup lifted**. Dice that count towards the current bid are outlined.
 - **Your turn:** pick a face and step the quantity (it starts at the smallest legal raise), then **Bid**, or call **Liar!** or **Spot on!** on the bid before yours.
-- **After a challenge:** the phone shows the verdict once the TV gets there, and vibrates if you lost a die.
+- **After a challenge:** the phone shows the verdict once the main screen gets there, and vibrates if you lost a die.
 
 ## Rules
 

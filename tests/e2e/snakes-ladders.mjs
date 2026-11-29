@@ -32,7 +32,7 @@ async function waitRoller(ms = 20000) {
   }
 }
 const tvClean = async () => {
-  // The TV never shows a phone's private controls.
+  // The main screen never shows a phone's private controls.
   const leak = await s.tv.eval(`!!document.querySelector('.sl-chips, .sl-bigdie, [data-a="roll"], .sl-opts')`);
   assert.equal(leak, false, 'TV shows phone-only controls');
 };
@@ -60,14 +60,14 @@ try {
       await p.click('[data-a="scramble"]:not([disabled])');
       scrambled = true;
       await s.tv.until(`document.querySelector('.sl-moment.scramble:not([hidden])')`, 5000);
-      log('scramble shown on the TV');
+      log('scramble shown on the main screen');
     } else {
       await p.click('.sl-bigdie.live');
     }
     rolls++;
     await s.tv.until(`document.querySelector('.sl-story .title').textContent !== ${JSON.stringify(before)}`);
     await p.until(`document.querySelector('.sl-die.tumble') || !document.querySelector('.sl-bigdie.live')`);
-    // Watch this roll play out on the TV, looking for a snake or ladder.
+    // Watch this roll play out on the main screen, looking for a snake or ladder.
     const m = await s.tv.eval(`new Promise((done) => {
       const t0 = Date.now();
       const i = setInterval(() => {
@@ -96,7 +96,7 @@ try {
 
   // The table reflects the moves.
   const positions = await s.tv.eval(`[...document.querySelectorAll('.sl-pos')].map((x) => x.textContent)`);
-  log('positions on the TV:', positions.join(', '));
+  log('positions on the main screen:', positions.join(', '));
   assert.ok(positions.some((x) => x !== 'start'));
 
   if (DOCS) {

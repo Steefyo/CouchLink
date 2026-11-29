@@ -1,4 +1,4 @@
-//! Scrabble. The TV shows the board, the scores, the bag and the last play;
+//! Scrabble. The main screen shows the board, the scores, the bag and the last play;
 //! each phone holds its own rack and lays tiles on a private copy of the
 //! board, with a live score preview, before submitting.
 //!

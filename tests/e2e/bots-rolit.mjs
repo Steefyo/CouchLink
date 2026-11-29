@@ -1,4 +1,4 @@
-// One phone plays Rolit against two bots: both bots move on the TV between
+// One phone plays Rolit against two bots: both bots move on the main screen between
 // each of the phone's turns.
 //   node tests/e2e/bots-rolit.mjs
 import assert from 'node:assert/strict';
@@ -32,12 +32,12 @@ try {
     await ann.click('[data-a="place"]');
     await s.tv.until(`document.querySelectorAll('.rl-tray.tv .rl-board .rl-ball').length === ${before + 1}`, 10000);
     last = before + 1;
-    // The bots answer on the TV by themselves.
+    // The bots answer on the main screen by themselves.
     await s.tv.until(`document.querySelectorAll('.rl-tray.tv .rl-board .rl-ball').length >= ${before + 3}`, 15000);
     console.log(`  turn ${t + 1}: ${await tvBalls()} balls`);
   }
   const text = await s.tv.text();
-  assert.ok(/Robo|Beep/.test(text), 'bot names on the TV');
+  assert.ok(/Robo|Beep/.test(text), 'bot names on the main screen');
 
   const errors = s.logs().split('\n').filter((l) => /\[(exception|error)\]/.test(l));
   assert.deepEqual(errors, [], 'no page errors');

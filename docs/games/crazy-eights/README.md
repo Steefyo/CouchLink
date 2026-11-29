@@ -4,7 +4,7 @@
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: a player is caught without calling last card" width="420"> | <img src="tv-day.png" alt="The TV by day: a draw stack waits on the discard pile" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: a player is caught without calling last card" width="420"> | <img src="tv-day.png" alt="The main screen by day: a draw stack waits on the discard pile" width="420"> |
 
 <p>
   <img src="phone-hand.png" alt="A phone on its turn, with the playable cards lit" width="200">
@@ -12,7 +12,7 @@
   <img src="phone-hand-night.png" alt="A phone in night mode on its turn" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
 Every player along the top with their card count, a little fan of card backs and a LAST badge once they have called their last card; the player whose turn it is is outlined. In the middle, the draw pile and the discard pile inside a ring of arrows that turns with the direction of play. Beside them: the rules in play, the suit in play (or "anything goes" after a joker), the last card played, who is up and the last few things that happened. A draw stack sits on the discard pile as a red +2, +4, +7… counter. The big moments play out over the piles: a stack growing, a wild naming a new suit, a skip, a reverse spinning the ring the other way, a 7 playing again, last-card calls, catches, and the winning card with every other hand turned over for the scoring.
 

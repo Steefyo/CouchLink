@@ -96,7 +96,7 @@ const handPts = (h, rules) => (h || []).reduce((a, c) => a + points(c, rules), 0
 const namesSuit = (c, rules) => c.s !== 'joker' && c.r === (rules === 'eights' ? 8 : JACK);
 const suitChip = (s) => `<span class="c8-chip-suit ${isRed(s) ? 'c8-red' : 'c8-black'}">${suitSvg(s)}</span>`;
 
-/** One line about a moment, for the TV feed and the phones. */
+/** One line about a moment, for the main screen feed and the phones. */
 function say(m, players) {
   const by = nameOf(players, m.by);
   const t = m.target ? nameOf(players, m.target) : '';
@@ -122,7 +122,7 @@ function say(m, players) {
 
 // ------------------------------------------------------------- timing
 //
-// The TV redraws on every update. Each batch of new moments is stamped with
+// The main screen redraws on every update. Each batch of new moments is stamped with
 // the time it was first seen, and every animation is delayed by minus its
 // age, so a redraw halfway through picks up where it was. Sounds play once
 // per batch.
@@ -331,7 +331,7 @@ function renderPhone(el, v, ctx) {
   useGameCss('crazy-eights');
   const { send, players } = ctx;
   if (v.spectator) {
-    el.innerHTML = '<div class="c8-phone"><p class="muted center">Watching this game on the TV.</p></div>';
+    el.innerHTML = '<div class="c8-phone"><p class="muted center">Watching this game on the main screen.</p></div>';
     return;
   }
 
@@ -375,7 +375,7 @@ function renderPhone(el, v, ctx) {
     else hint = `Play ${want}${v.suit ? `, or ${wild}` : ''}`;
   } else {
     title = v.stack ? `${up} owes ${v.stack}…` : `${up} is up`;
-    hint = 'Watch the TV';
+    hint = 'Watch the main screen';
   }
 
   const catchBar = v.catch
@@ -497,7 +497,7 @@ function resultPhone(el, v, players, send) {
   let foot;
   if (v.can_rematch) foot = `<button class="btn primary big" data-a="rematch">Play again</button>${v.can_rules ? '<button class="btn big" data-a="rules">Change rules</button>' : ''}`;
   else if (v.can_next) foot = '<button class="btn primary big" data-a="next">Next round</button>';
-  else foot = `<div class="pill">${mine.ready ? 'Ready · waiting for the others' : 'Watch the TV'}</div>`;
+  else foot = `<div class="pill">${mine.ready ? 'Ready · waiting for the others' : 'Watch the main screen'}</div>`;
   el.innerHTML = `<div class="c8-phone">${head}${left}${scores}<div class="c8-foot">${foot}</div></div>`;
   onTap(el, '[data-a]', (b) => send({ type: b.dataset.a }));
 }

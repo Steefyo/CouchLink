@@ -4,7 +4,7 @@
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: the 24 people, the latest question and answer, faces left and the question log" width="420"> | <img src="tv-day.png" alt="The TV by day: the people with the asked trait lit up" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: the 24 people, the latest question and answer, faces left and the question log" width="420"> | <img src="tv-day.png" alt="The main screen by day: the people with the asked trait lit up" width="420"> |
 
 <p>
   <img src="phone-ask.png" alt="A phone picking a question" width="200">
@@ -12,9 +12,9 @@
   <img src="phone-board-night.png" alt="The same board in night mode" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
-All 24 people, with whose turn it is above them. When a question is asked, the TV shows it with a big Yes or No and lights up everyone who has that trait. Each player's panel shows how many faces are still standing on their board, never which ones. The question log runs down the right. A final guess plays a reveal: the guessed card flips over to show whether it was right, and at the end every secret person is shown.
+All 24 people, with whose turn it is above them. When a question is asked, the main screen shows it with a big Yes or No and lights up everyone who has that trait. Each player's panel shows how many faces are still standing on their board, never which ones. The question log runs down the right. A final guess plays a reveal: the guessed card flips over to show whether it was right, and at the end every secret person is shown.
 
 ## On your phone
 

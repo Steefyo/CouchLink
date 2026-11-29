@@ -15,7 +15,7 @@ const log = (m) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)}s] ${m}
 const decide = (skip = []) => `(() => {
   const order = ['pay', 'raise', 'askbust', 'bankrupt', 'accept', 'bid', 'pass', 'buy', 'decline', 'roll', 'end']
     .filter((a) => !${JSON.stringify(skip)}.includes(a));
-  if (document.querySelector('.mo-sent')) return null; // waiting for the TV to answer
+  if (document.querySelector('.mo-sent')) return null; // waiting for the main screen to answer
   for (const a of order) {
     const b = document.querySelector('[data-a="' + a + '"]:not([disabled])');
     if (b) { b.click(); return a; }
@@ -35,19 +35,19 @@ try {
   while ((rolls < 12 || bids < 1) && Date.now() < deadline) {
     let acted = false;
     for (const [i, p] of phones.entries()) {
-      // Sealed bids: Ann bids $20, and the TV must not learn it.
+      // Sealed bids: Ann bids $20, and the main screen must not learn it.
       if (i === 0 && await has(p, '[data-a="bid"]')) {
         await p.eval(`(() => { for (let k = 0; k < 40; k++) document.querySelector('[data-bid="-10"]')?.click(); })()`);
         await p.click('[data-bid="10"]');
         await p.click('[data-bid="10"]');
         await p.click('[data-a="bid"]');
-        // If Ann bid last the auction closes at once (and the TV reveals every
+        // If Ann bid last the auction closes at once (and the main screen reveals every
         // bid, as it should); otherwise her bid stays sealed.
         const open = await p.until(`document.body.innerText.includes('Your sealed bid: $20') ? 'open'
           : !document.querySelector('[data-a="bid"]') ? 'closed' : ''`);
         if (open === 'open') {
           const tv = await s.tv.eval(`document.querySelector('.mo-status')?.innerText || ''`);
-          assert.ok(!tv.includes('$'), `the TV never shows a sealed bid: ${tv}`);
+          assert.ok(!tv.includes('$'), `the main screen never shows a sealed bid: ${tv}`);
         }
         bids++;
         log('sealed bid placed');
@@ -74,7 +74,7 @@ try {
   const owned = await s.tv.eval(`document.querySelectorAll('.mo-sq.owned').length`);
   assert.ok(owned > 0, 'deeds were bought');
 
-  // A private trade offer: the TV only says who is negotiating.
+  // A private trade offer: the main screen only says who is negotiating.
   let offered = false;
   for (let k = 0; k < 80 && !offered; k++) {
     for (const p of phones) {

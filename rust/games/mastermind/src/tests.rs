@@ -523,7 +523,7 @@ fn public_view_hides_codes_and_guesses_until_the_reveal() {
     assert!(!pa.to_string().contains("[5,3,4,2]"));
     assert_eq!(pa["their_rows"], json!([]));
 
-    // Duel: neither code nor guesses on the TV; your own code on your phone.
+    // Duel: neither code nor guesses on the main screen; your own code on your phone.
     let mut d = duel(&[0, 1, 2, 3], &[5, 4, 3, 2]);
     guess(&mut d, "a", &[1, 1, 1, 1]);
     let js = serde_json::to_string(&d).unwrap();

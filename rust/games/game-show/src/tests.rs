@@ -89,7 +89,7 @@ fn clue_bank_is_sane() {
             let opts: HashSet<String> = std::iter::once(cl.a).chain(cl.w).map(|x| x.trim().to_lowercase()).collect();
             assert_eq!(opts.len(), 4, "four distinct options for {}", cl.q);
             assert!(cl.w.iter().all(|w| !w.trim().is_empty()));
-            assert!(cl.q.len() < 120, "clue fits the TV: {}", cl.q);
+            assert!(cl.q.len() < 120, "clue fits the main screen: {}", cl.q);
             for o in std::iter::once(cl.a).chain(cl.w) {
                 assert!(o.len() <= 24, "option fits a phone button: {o}");
             }

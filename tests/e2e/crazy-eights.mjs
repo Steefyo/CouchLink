@@ -8,11 +8,11 @@ import { startSession } from './harness.mjs';
 const DOCS = process.argv.includes('--screenshots') ? 'docs/games/crazy-eights' : null;
 const errorsIn = (s) => s.logs().split('\n').filter((l) => /\[(exception|error)\]/.test(l));
 
-/** The TV may show only the last few played cards on the pile, never a hand. */
+/** The main screen may show only the last few played cards on the pile, never a hand. */
 async function assertNoHandsOnTV(tv) {
   const faces = await tv.eval(`document.querySelectorAll('.c8-felt .c8-card:not(.c8-back):not(.c8-empty)').length`);
   const playing = await tv.eval(`!!document.querySelector('.c8-discard')`);
-  if (playing) assert.ok(faces <= 4, `only the discard pile is face up on the TV (saw ${faces})`);
+  if (playing) assert.ok(faces <= 4, `only the discard pile is face up on the main screen (saw ${faces})`);
 }
 
 const handSize = (p) => p.eval(`document.querySelectorAll('.c8-hand .c8-card').length`);

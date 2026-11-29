@@ -1,5 +1,5 @@
 // Loads each game's rules, compiled from Rust to WebAssembly (pkg/<id>/).
-// Only the TV loads these; phones just render the views the TV sends.
+// Only the main screen loads these; phones just render the views the main screen sends.
 //
 // The wasm side works on JSON strings. This wrapper turns them into the
 // plain-object API host.js uses:

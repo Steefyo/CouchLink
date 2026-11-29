@@ -1,5 +1,5 @@
 // Plays Mastermind through real TV and phone tabs: a three-phone race
-// (guesses tapped in peg by peg, the TV showing pins only until the
+// (guesses tapped in peg by peg, the main screen showing pins only until the
 // reveal), a two-phone duel with codes set on the phones, then one phone
 // racing two bots added in the lobby.
 //   node tests/e2e/mastermind.mjs                # check
@@ -23,7 +23,7 @@ async function enter(p, code, button = 'guess') {
   await p.click(`[data-a="${button === 'guess' ? 'guess' : 'setcode'}"]:not([disabled])`);
 }
 
-// Coloured pegs on the TV's boards or shield: only allowed after a round.
+// Coloured pegs on the main screen's boards or shield: only allowed after a round.
 const TV_COLOURS = `document.querySelectorAll('.mm-tv .mm-boards .mm-peg:not(.hide):not(.empty), .mm-tv .mm-shield .mm-peg:not(.hide)').length`;
 const tvRows = (s, i) => s.tv.eval(`document.querySelectorAll('.mm-board')[${i}].querySelectorAll('.mm-row.used').length`);
 async function tvHidesCodes(s) {
@@ -62,7 +62,7 @@ const wrong = (secret, colours = 6) => {
     // The phone shows its own guess in colour, with pins.
     await ann.until(`document.querySelectorAll('.mm-mine .mm-prow .mm-peg.c0').length === 2`);
     assert.equal(await ann.eval(`document.body.innerText.includes('Guess 2 of 10')`), true);
-    // Pins on the TV match the rules' feedback.
+    // Pins on the main screen match the rules' feedback.
     const st = await state(s);
     const pinsTV = await s.tv.eval(`document.querySelector('.mm-board .mm-row.used .mm-pins').getAttribute('aria-label')`);
     const r = st.boards[st.order[0]].rows[0];
@@ -79,7 +79,7 @@ const wrong = (secret, colours = 6) => {
     await ben.click('[data-slot="0"]');
     assert.equal(await ben.eval(`document.querySelectorAll('.mm-slot .mm-peg.empty').length`), 4, 'slot cleared');
 
-    // Ben cracks it: a toast on the TV; the TV still hides colours.
+    // Ben cracks it: a toast on the main screen; the main screen still hides colours.
     await enter(ben, secret);
     await s.tv.until(`document.querySelector('.mm-toast')`, 5000);
     await ben.until(`document.body.innerText.includes('Cracked it')`);

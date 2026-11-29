@@ -1,10 +1,10 @@
 # Mastermind
 
-**1–8 players.** Crack a secret code of coloured pegs using black and white feedback pins. Race everyone at once to crack the TV's code, or duel: each of you sets a code for the other.
+**1–8 players.** Crack a secret code of coloured pegs using black and white feedback pins. Race everyone at once to crack the main screen's code, or duel: each of you sets a code for the other.
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: three boards with feedback pins only, one player has cracked the code, the secret code hidden behind a shield" width="420"> | <img src="tv-day.png" alt="The TV by day: the same race on wooden boards" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: three boards with feedback pins only, one player has cracked the code, the secret code hidden behind a shield" width="420"> | <img src="tv-day.png" alt="The main screen by day: the same race on wooden boards" width="420"> |
 
 <p>
   <img src="phone-guess.png" alt="A phone composing its third guess from numbered colour pegs, with its earlier guesses and pins above" width="200">
@@ -12,9 +12,9 @@
   <img src="phone-cracked-night.png" alt="A phone that cracked the code, in night mode" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
-One wooden board per codebreaker, with a row for every guess. While a round is on, the TV only shows the feedback pins and how many guesses each player used: the guessed colours stay grey and the code sits behind a shield. A fresh row's pins pop in, a cracked code gets a toast and a green board, and the live placing shows next to it. In a duel each board carries a shield over the code it is cracking, and the board whose turn it is is lit. When the round ends the shield lifts, every guess shows in colour, and the round winner's board gets a crown. Stars count round wins; the final screen ranks everyone by round wins, then guesses.
+One wooden board per codebreaker, with a row for every guess. While a round is on, the main screen only shows the feedback pins and how many guesses each player used: the guessed colours stay grey and the code sits behind a shield. A fresh row's pins pop in, a cracked code gets a toast and a green board, and the live placing shows next to it. In a duel each board carries a shield over the code it is cracking, and the board whose turn it is is lit. When the round ends the shield lifts, every guess shows in colour, and the round winner's board gets a crown. Stars count round wins; the final screen ranks everyone by round wins, then guesses.
 
 ## On your phone
 
@@ -28,7 +28,7 @@ One wooden board per codebreaker, with a row for every guess. While a round is o
 
 - A code is 4 pegs from 6 colours (or 5 pegs, or 8 colours). With repeats off a code uses each colour at most once; guesses may always repeat colours. 10 guesses with 4 pegs, 12 with 5.
 - After each guess: a black pin for every peg of the right colour in the right place, then a white pin for every other peg of a right colour in the wrong place. Each peg of the code and of the guess counts at most once, so duplicates are never counted twice.
-- **Codebreakers race:** the TV picks one secret code and everyone cracks it at the same time. Fewest guesses wins the round; equal guesses go to whoever finished first. The round ends when everyone has cracked it or run out of guesses (or when the host ends it after a first solve).
+- **Codebreakers race:** the main screen picks one secret code and everyone cracks it at the same time. Fewest guesses wins the round; equal guesses go to whoever finished first. The round ends when everyone has cracked it or run out of guesses (or when the host ends it after a first solve).
 - **Duel:** each player sets a code for the other, then they take turns guessing; the first guesser alternates every round. Fewer guesses wins. The second guesser always gets as many guesses as the first needed, so cracking it in the same number of guesses is a drawn round.
 - The match goes to the most round wins, then to the fewest guesses over all rounds (a round you did not crack counts as the limit plus one). Ties share the win.
 

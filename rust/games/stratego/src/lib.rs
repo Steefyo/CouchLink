@@ -1,8 +1,8 @@
-//! Stratego on a blind board. The TV shows every piece as a blank tile in
+//! Stratego on a blind board. The main screen shows every piece as a blank tile in
 //! its team colour; a rank only appears once the piece has fought. Each
 //! phone knows its own ranks and gets its legal moves from here.
 //!
-//! Squares are numbered `r * 10 + c` from the TV's point of view: the first
+//! Squares are numbered `r * 10 + c` from the main screen's point of view: the first
 //! seat deploys on rows 6–9 (bottom) and moves first, the second on rows 0–3.
 
 use std::collections::BTreeMap;
@@ -154,7 +154,7 @@ pub struct State {
     pub board: Vec<Option<Piece>>,
     pub ready: Vec<bool>,
     pub last: Option<Last>,
-    /// The most recent move that was a battle (stays on the TV's side panel).
+    /// The most recent move that was a battle (stays on the main screen's side panel).
     #[serde(default)]
     pub last_battle: Option<Last>,
     pub seq: u32,
@@ -1001,7 +1001,7 @@ mod tests {
         let tv = serde_json::to_string(&Stratego::public_view(&s)).unwrap();
         act(&mut s, "a", json!({"type": "shuffle"}));
         act(&mut s, "b", json!({"type": "swap", "a": 0, "b": 39}));
-        assert_eq!(serde_json::to_string(&Stratego::public_view(&s)).unwrap(), tv, "deployment is invisible to the TV");
+        assert_eq!(serde_json::to_string(&Stratego::public_view(&s)).unwrap(), tv, "deployment is invisible to the main screen");
     }
 
     #[test]

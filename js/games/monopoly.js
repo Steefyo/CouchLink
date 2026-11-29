@@ -1,7 +1,7 @@
 // Monopoly renderers. The rules live in rust/games/monopoly (wasm).
 // TV: the board, tokens hopping square by square, dice, cards, everyone's cash.
 // Phone: your cash, your deeds and the decision in front of you. The phone is
-// the dice: the current player taps to roll and the roll plays out on the TV.
+// the dice: the current player taps to roll and the roll plays out on the main screen.
 
 import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
 
@@ -45,8 +45,8 @@ const groupVar = (g) => (g < 8 ? `var(--mo-g${g})` : 'var(--mo-g-none)');
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 const die = (n, cls = '') => `<div class="mo-die ${cls}">${Array.from({ length: 9 }, (_, k) => `<i class="${(PIPS[n] || []).includes(k) ? 'on' : ''}"></i>`).join('')}</div>`;
 
-// How long the TV spends on each event; the phones wait the same time
-// before showing the next decision, so the roll plays out on the TV first.
+// How long the main screen spends on each event; the phones wait the same time
+// before showing the next decision, so the roll plays out on the main screen first.
 const STEP = 190;
 function evDur(e) {
   switch (e.t) {
@@ -130,7 +130,7 @@ function squareHtml(q, v, focus) {
     data-sq="${q.i}" style="${style}">${inner}</div>`;
 }
 
-// Module state for the TV: the latest view and the animation in flight.
+// Module state for the main screen: the latest view and the animation in flight.
 const PL = { players: {} };
 const tv = { el: null, v: null, seen: -1, anim: null, shown: null, raf: 0, keys: null };
 
@@ -248,7 +248,7 @@ function centerParts(d) {
   if (d.card) {
     const chance = d.card.deck === 'chance';
     const label = chance ? 'Chance' : 'Community Chest';
-    // A negative delay resumes the flip where it was if the TV re-renders.
+    // A negative delay resumes the flip where it was if the main screen re-renders.
     card = `<div class="mo-card ${chance ? 'chance' : 'chest'}" style="--k:-${Math.round(d.card.k)}ms"><div class="mo-card-in">
       <div class="mo-card-back">${chance ? ICONS.chance : ICONS.chest}<span>${label}</span></div>
       <div class="mo-card-face"><small>${label}</small><p>${esc(d.card.text)}</p><span>${tvName(d.card.pid)}</span></div></div></div>`;
@@ -461,18 +461,18 @@ function renderPhone(el, v, ctx) {
   ui.last = { el, v, ctx };
   const root = freshRoot(el);
   if (v.spectator) {
-    root.innerHTML = `<div class="mo-phone"><div class="mo-wait"><b>Watching this game</b><span class="muted">The board is on the TV.</span></div></div>`;
+    root.innerHTML = `<div class="mo-phone"><div class="mo-wait"><b>Watching this game</b><span class="muted">The board is on the main screen.</span></div></div>`;
     return;
   }
   const name = (pid) => esc(players[pid]?.name || '?');
   const now = performance.now();
 
-  // Let the TV play out the latest roll before showing the next decision.
+  // Let the main screen play out the latest roll before showing the next decision.
   const n = lastN(v);
   if (ui.seen < 0 || n < ui.seen) ui.seen = n;
   const fresh = v.events.filter((e) => e.n > ui.seen);
   if (fresh.length) {
-    // Your own roll rattles on your phone as it lands on the TV.
+    // Your own roll rattles on your phone as it lands on the main screen.
     if (ui.seen >= 0 && fresh.some((e) => e.t === 'roll' && e.pid === v.me)) sound('dice');
     ui.until = Math.max(ui.until, now) + Math.min(timeline(fresh).total, 9000);
     ui.seen = n;
@@ -482,7 +482,7 @@ function renderPhone(el, v, ctx) {
   clearTimeout(ui.timer);
   if (busy) ui.timer = setTimeout(rerenderPhone, ui.until - now + 30);
 
-  // Vibrate on big moments (timed to land with the TV), on your turn, on offers.
+  // Vibrate on big moments (timed to land with the main screen), on your turn, on offers.
   if (ui.buzz != null && v.buzz > ui.buzz) setTimeout(() => vibrate([120, 60, 240]), Math.max(0, ui.until - now - 900));
   ui.buzz = v.buzz;
   const o = v.opts;
@@ -517,7 +517,7 @@ function renderPhone(el, v, ctx) {
 function busyPanel(v, name) {
   const roll = [...v.events].reverse().find((e) => e.t === 'roll');
   const dice = roll ? `<div class="mo-dice small">${die(roll.dice[0])}${die(roll.dice[1])}</div>` : '';
-  return `<div class="mo-panel busy">${dice}<b>Watch the TV</b><span class="muted">${roll ? `${name(roll.pid)} rolled ${roll.dice[0] + roll.dice[1]}` : 'Something is happening…'}</span></div>`;
+  return `<div class="mo-panel busy">${dice}<b>Watch the main screen</b><span class="muted">${roll ? `${name(roll.pid)} rolled ${roll.dice[0] + roll.dice[1]}` : 'Something is happening…'}</span></div>`;
 }
 
 /** What your latest roll did: where you landed, what you paid or collected.
@@ -565,7 +565,7 @@ function decisionPanel(v, name) {
       <span class="muted">${won ? 'Everyone else went bankrupt.' : 'Better luck next game.'}</span>
       <button class="btn primary mo-big" data-a="rematch">New game</button></div>`;
   }
-  if (me.bankrupt) return `<div class="mo-panel"><h2>You're bankrupt</h2><span class="muted">Watch the rest of the game on the TV.</span></div>`;
+  if (me.bankrupt) return `<div class="mo-panel"><h2>You're bankrupt</h2><span class="muted">Watch the rest of the game on the main screen.</span></div>`;
 
   if (o.pay) {
     const p = o.pay;
@@ -636,7 +636,7 @@ function decisionPanel(v, name) {
     case 'offer': what = `${name(ph.from)} is negotiating with ${name(ph.to)}…`; break;
     default: what = `${name(v.cur)}'s turn`;
   }
-  return `<div class="mo-panel wait"><b>${what}</b><span class="muted">Look at the TV</span></div>`;
+  return `<div class="mo-panel wait"><b>${what}</b><span class="muted">Look at the main screen</span></div>`;
 }
 
 function deedsPanel(v) {

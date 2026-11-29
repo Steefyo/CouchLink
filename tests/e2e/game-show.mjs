@@ -8,13 +8,13 @@ import { startSession } from './harness.mjs';
 
 const DOCS = process.argv.includes('--screenshots') ? 'docs/games/game-show' : null;
 const errorsIn = (s) => s.logs().split('\n').filter((l) => /\[(exception|error)\]/.test(l));
-// The TV's saved state: the test peeks at it to know the right option.
+// The main screen's saved state: the test peeks at it to know the right option.
 const stateOf = (s) => s.tv.eval(`JSON.parse(sessionStorage.getItem('couchlink-host')).game`);
 const pidsOf = (s) => s.tv.eval(`Object.fromEntries(JSON.parse(sessionStorage.getItem('couchlink-host')).players.map((p) => [p.name, p.pid]))`);
 const answerOnTV = (s) => s.tv.eval(`!!document.querySelector('.gs-opt.right, .gs-answer')`);
 
 async function noLeak(s, what) {
-  assert.equal(await answerOnTV(s), false, `the TV shows no answer ${what}`);
+  assert.equal(await answerOnTV(s), false, `the main screen shows no answer ${what}`);
 }
 
 /** A free cell, the Jackpot or not. */
@@ -181,7 +181,7 @@ async function waitState(s, fn, ms = 15000, what = 'state') {
     let botAnswered = false;
     while (g.played < 4) {
       assert.ok(Date.now() < end, `the game moves on (played ${g.played}, phase ${g.phase})`);
-      if (g.open && g.phase !== 'pick') assert.equal(await answerOnTV(s), false, 'no answer on the TV while a clue is open');
+      if (g.open && g.phase !== 'pick') assert.equal(await answerOnTV(s), false, 'no answer on the main screen while a clue is open');
       if (await ann.eval(`!!document.querySelector('[data-pick]')`)) {
         const c = freeCell(g);
         await ann.click(`[data-pick="${c}"]`);

@@ -1,4 +1,4 @@
-//! Roulette. One European single-zero wheel on the TV, a betting mat on
+//! Roulette. One European single-zero wheel on the main screen, a betting mat on
 //! every phone. Everyone bets at the same time; the ball goes in once every
 //! seated player with chips has tapped Ready or passed.
 //!
@@ -15,7 +15,7 @@
 //!
 //! A round: everyone places chips and taps Ready (or passes). When every
 //! seated player who is not broke has, the wheel spins, bets pay out and the
-//! next round opens straight away. The TV hands away players to bots, so the
+//! next round opens straight away. The main screen hands away players to bots, so the
 //! table never waits forever.
 
 use std::collections::BTreeMap;
@@ -30,7 +30,7 @@ pub const WHEEL: [u8; 37] = [
     7, 28, 12, 35, 3, 26,
 ];
 pub const REDS: [u8; 18] = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
-/// Recent numbers kept for the TV.
+/// Recent numbers kept for the main screen.
 pub const HISTORY: usize = 24;
 /// Most separate chip placements one player can have on the felt at once.
 pub const MAX_PLACEMENTS: usize = 200;

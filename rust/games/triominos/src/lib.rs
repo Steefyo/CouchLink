@@ -1,6 +1,6 @@
 //! Triominos. Triangular tiles carry a number from 0 to 5 in each corner; a
 //! tile goes next to the board only where every corner matches the corners
-//! it touches. The TV shows the board with every open spot numbered, the
+//! it touches. The main screen shows the board with every open spot numbered, the
 //! scores and how many tiles each player holds. Each phone holds its rack
 //! and, for every tile, the spots it fits (already rotated).
 //!
@@ -124,7 +124,7 @@ pub enum Phase {
     Over,
 }
 
-/// One public happening, for the TV's "last move" line and log.
+/// One public happening, for the main screen's "last move" line and log.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Event {
     pub seq: u32,
@@ -152,7 +152,7 @@ fn is_zero_i(n: &i32) -> bool {
     *n == 0
 }
 
-/// How a round ended, shown on the TV and phones until the next round.
+/// How a round ended, shown on the main screen and phones until the next round.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct RoundEnd {
     /// "out" or "blocked".
@@ -185,7 +185,7 @@ pub struct State {
     pub round_end: Option<RoundEnd>,
     pub winners: Vec<String>,
     pub rng: Rng,
-    /// Seats the TV plays (from setup). Bots deal the next round themselves
+    /// Seats the main screen plays (from setup). Bots deal the next round themselves
     /// only when nobody at the table is a person.
     #[serde(default)]
     pub bots: Vec<String>,
@@ -225,7 +225,7 @@ impl State {
 }
 
 /// Empty cells sharing a side with the board, in reading order (top to
-/// bottom, left to right). The TV numbers them from 1. An empty board has
+/// bottom, left to right). The main screen numbers them from 1. An empty board has
 /// one spot, the centre.
 pub fn open_spots(state: &State) -> Vec<[i32; 2]> {
     if state.board.is_empty() {
@@ -665,7 +665,7 @@ pub struct BoardTile {
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Spot {
-    /// The number the TV shows, from 1.
+    /// The number the main screen shows, from 1.
     pub n: usize,
     pub x: i32,
     pub y: i32,

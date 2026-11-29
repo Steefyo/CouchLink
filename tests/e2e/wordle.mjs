@@ -1,6 +1,6 @@
 // Plays Wordle through real TV and phone tabs: the host picks three rounds,
 // three phones type real guesses on their on-screen keyboards (one that
-// isn't a word gets refused), the TV only ever shows colours until the
+// isn't a word gets refused), the main screen only ever shows colours until the
 // reveal, then the word and everyone's letters. Then one phone plays with
 // two bots.
 //   node tests/e2e/wordle.mjs                # check
@@ -30,13 +30,13 @@ async function type(p, word) {
 const pidOf = async (s, name) => (await state(s)).players.find((p) => p.name === name).pid;
 const guessesOf = async (s, pid) => (await state(s)).game.boards[pid]?.guesses.length ?? 0;
 
-/** During a round the TV holds no letters at all, only colours. */
+/** During a round the main screen holds no letters at all, only colours. */
 async function noLeak(s, secrets) {
   const tvLetters = await s.tv.eval(`[...document.querySelectorAll('.wd-cards .wd-t')].map((t) => t.textContent).join('')`);
-  assert.equal(tvLetters, '', 'the TV shows no letters during the round');
-  // Tiles hold upper-case letters; the rest of the TV is mixed case.
+  assert.equal(tvLetters, '', 'the main screen shows no letters during the round');
+  // Tiles hold upper-case letters; the rest of the main screen is mixed case.
   const text = await s.tv.eval(`document.getElementById('table').textContent`);
-  for (const w of secrets) assert.ok(!text.includes(w.toUpperCase()), `the TV shows "${w}" during the round`);
+  for (const w of secrets) assert.ok(!text.includes(w.toUpperCase()), `the main screen shows "${w}" during the round`);
 }
 
 // 1. Three phones.
@@ -91,7 +91,7 @@ async function noLeak(s, secrets) {
       await s.theme('day');
     }
 
-    // Cas solves it: the badge on the TV, the phone celebrates.
+    // Cas solves it: the badge on the main screen, the phone celebrates.
     await type(cas, word);
     await s.tv.until(`document.querySelectorAll('.wd-card.solved').length === 1`);
     await cas.until(`document.querySelector('.wd-result.good')`);

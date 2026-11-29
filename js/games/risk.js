@@ -10,7 +10,7 @@ const CONT_SHORT = ['N. America', 'S. America', 'Europe', 'Africa', 'Asia', 'Aus
 const CONT_LABEL = [[205, 22], [128, 548], [470, 32], [430, 548], [780, 22], [905, 548]];
 const DEF_TIMEOUT = 9000;   // the defender's phone rolls by itself after this
 const ATT_TIMEOUT = 14000;  // then the attacker's phone rolls for an absent defender
-const BATTLE_SHOW = 3200;   // how long the TV keeps the big battle card
+const BATTLE_SHOW = 3200;   // how long the main screen keeps the big battle card
 // Screenshots can keep it up longer with window.rkHoldBattle = true.
 const showFor = () => (globalThis.rkHoldBattle ? 1e9 : BATTLE_SHOW);
 
@@ -285,7 +285,7 @@ function tick() {
 function renderPhone(el, v, ctx) {
   useGameCss('risk');
   const { send, players } = ctx;
-  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this game on the TV.</p>'; return; }
+  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this game on the main screen.</p>'; return; }
   const name = (pid) => pname(players, pid);
   const N = v.map.names;
   const terrName = (t) => esc(N[t]);
@@ -359,7 +359,7 @@ function renderPhone(el, v, ctx) {
       body = lastRoll(v, players);
     }
     body += mySummary(v, players);
-    foot = '<div class="pill">Look at the TV</div>';
+    foot = '<div class="pill">Look at the main screen</div>';
   } else if (v.phase === 'setup') {
     ({ head, body, foot } = placeScreen(v, {
       left: v.setup_left, title: v.setup_left ? `Deploy ${plural(v.setup_left, 'army', 'armies')}` : 'All deployed',

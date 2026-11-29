@@ -1,5 +1,5 @@
 // Dominoes with one phone and two bots: the phone plays real turns, the bots
-// answer on the TV, and the phone deals the next hand.
+// answer on the main screen, and the phone deals the next hand.
 //   node tests/e2e/bots-dominoes.mjs
 import assert from 'node:assert/strict';
 import { startSession } from './harness.mjs';
@@ -26,7 +26,7 @@ try {
   await s.tv.until(`document.querySelectorAll('.lb-seat.bot').length === 2`);
   await ann.click('[data-start="dominoes"]:not([disabled])');
   await s.tv.until(`document.querySelector('.dm-line')`, 15000);
-  assert.ok(await s.tv.eval(`document.body.innerText.includes('🤖')`), 'bots are marked on the TV');
+  assert.ok(await s.tv.eval(`document.body.innerText.includes('🤖')`), 'bots are marked on the main screen');
 
   let mine = 0, hands = 1;
   const botMoves = new Set();

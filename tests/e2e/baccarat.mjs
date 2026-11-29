@@ -21,7 +21,7 @@ async function bet(p, chip, spot, times = 1) {
   }
 }
 
-/** Waits until a phone shows its verdict (the TV has turned the cards by then). */
+/** Waits until a phone shows its verdict (the main screen has turned the cards by then). */
 const verdict = (p, coup, ms = 20000) => p.until(`document.querySelector('.bc-phone[data-coup="${coup}"] .bc-ph-verdict')?.textContent.trim()`, ms);
 
 // ------------------------------------------------------ three phones
@@ -61,7 +61,7 @@ const verdict = (p, coup, ms = 20000) => p.until(`document.querySelector('.bc-ph
       await s.tv.send('Page.bringToFront');
       await ben.click('[data-a="confirm"]:not([disabled])');
 
-      // The coup is dealt: four to six cards on the TV, squeezed open one by one.
+      // The coup is dealt: four to six cards on the main screen, squeezed open one by one.
       await s.tv.until(`+document.querySelector('.bc-coup b')?.textContent === ${round}`, 10000);
       const cards = await s.tv.eval(`document.querySelectorAll('.bc-hand .bc-card:not(.bc-slot)').length`);
       assert.ok(cards >= 4 && cards <= 6, `${cards} cards on the table`);
@@ -71,7 +71,7 @@ const verdict = (p, coup, ms = 20000) => p.until(`document.querySelector('.bc-ph
       assert.match(tv, /(Player|Banker) wins · \d over \d|Tie · \d all/);
       console.log(`coup ${round}: ${tv.match(/(Player wins[^\n]*|Banker wins[^\n]*|Tie · \d all)/)[1]} | ${texts.map((t) => t.split('\n')[0]).join(' | ')}`);
 
-      // Chips add up: what each phone shows equals the TV's seat stacks.
+      // Chips add up: what each phone shows equals the main screen's seat stacks.
       const after = await Promise.all(s.phones.map(chipsOf));
       if (round === 1) assert.equal(after[2], start[2], 'Cas sat out');
       for (const [i, t] of texts.entries()) {
@@ -122,8 +122,8 @@ const verdict = (p, coup, ms = 20000) => p.until(`document.querySelector('.bc-ph
     await s.tv.until(`document.querySelector('.bc-felt')`, 15000);
     // The bots bet and lock in by themselves.
     await s.tv.until(`document.querySelectorAll('.bc-seat.locked').length === 2`, 15000);
-    assert.match(await s.tv.text(), /🤖/, 'bots are marked on the TV');
-    // Logs when each coup reaches the TV, to check that bots never deal the
+    assert.match(await s.tv.text(), /🤖/, 'bots are marked on the main screen');
+    // Logs when each coup reaches the main screen, to check that bots never deal the
     // next one while the last is still being squeezed open.
     await s.tv.eval(`window.__coups = []; setInterval(() => {
       const n = +(document.querySelector('.bc-coup b')?.textContent || 0);
@@ -146,7 +146,7 @@ const verdict = (p, coup, ms = 20000) => p.until(`document.querySelector('.bc-ph
     await ann.until(`!document.querySelector('[data-a="pass"]').disabled`, 20000);
     await ann.click('[data-a="pass"]:not([disabled])');
     await s.tv.until(`+document.querySelector('.bc-coup b')?.textContent === 4`, 20000);
-    // The quickest coup (two naturals) takes 6.5 s to turn over on the TV.
+    // The quickest coup (two naturals) takes 6.5 s to turn over on the main screen.
     const coups = await s.tv.eval('window.__coups');
     for (let i = 1; i < coups.length; i++) {
       const gap = coups[i].at - coups[i - 1].at;

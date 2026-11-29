@@ -1,10 +1,10 @@
 # Wordle
 
-**1–8 players.** Everyone races to guess the same hidden five-letter word on their own phone. The TV shows only the colours.
+**1–8 players.** Everyone races to guess the same hidden five-letter word on their own phone. The main screen shows only the colours.
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: each player's colour rows without letters, one player has solved it" width="420"> | <img src="tv-day.png" alt="The TV by day: each player's colour rows without letters, one player has solved it" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: each player's colour rows without letters, one player has solved it" width="420"> | <img src="tv-day.png" alt="The main screen by day: each player's colour rows without letters, one player has solved it" width="420"> |
 
 <p>
   <img src="phone-guess.png" alt="A phone with two coloured guesses and a coloured keyboard" width="200">
@@ -12,7 +12,7 @@
   <img src="phone-guess-night.png" alt="Another phone guessing, in night mode" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
 One card per player with their colour rows, but no letters, like a shared result grid. Each card shows how many guesses that player has used and a medal once they solve it, and the leaderboard sits alongside. When the round ends, the hidden word flips in big, every card fills in its letters and the points appear.
 

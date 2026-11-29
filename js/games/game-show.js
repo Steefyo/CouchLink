@@ -15,7 +15,7 @@ const ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
 
 // ------------------------------------------------------------- timing
 //
-// The TV redraws on every update (bots tick about once a second), so each
+// The main screen redraws on every update (bots tick about once a second), so each
 // animation is keyed to the moment its event was first seen and resumes
 // with a negative delay instead of restarting.
 
@@ -36,7 +36,7 @@ function once(store, key) {
   return !first;
 }
 
-const REVEAL_S = 4.5; // how long the TV shows a closed clue's answer
+const REVEAL_S = 4.5; // how long the main screen shows a closed clue's answer
 const FLASH_S = 2.2;
 
 // -------------------------------------------------------------------- TV
@@ -64,7 +64,7 @@ function renderTV(el, v, ctx) {
   const dv = (t) => `--t:${(-t).toFixed(2)}s`;
   const tCard = since(tv.card, `${v.game}:${v.phase.startsWith('final') ? v.phase : C ? C.seq : ''}`);
 
-  // The TV's big moments, once each.
+  // The main screen's big moments, once each.
   if (once(tv.s.buzz, `${v.game}:${v.buzz_seq}`) && v.phase === 'answer' && C && !C.jackpot) sound('alert');
   if (once(tv.s.reveal, v.last ? `${v.game}:${v.last.seq}` : '') && v.last) sound(v.last.how === 'right' ? 'win' : 'lose');
   if (once(tv.s.clue, C ? `${v.game}:${C.seq}` : '') && C) sound(C.jackpot ? 'win' : 'card');
@@ -221,7 +221,7 @@ function renderPhone(el, v, ctx) {
   useGameCss('game-show');
   const { send, players } = ctx;
   if (v.spectator) {
-    el.innerHTML = '<div class="gs-phone"><p class="muted center">Watching this game on the TV.</p></div>';
+    el.innerHTML = '<div class="gs-phone"><p class="muted center">Watching this game on the main screen.</p></div>';
     return;
   }
   const name = (pid) => (pid === v.me ? 'You' : esc(players[pid]?.name || '?'));
@@ -322,7 +322,7 @@ function renderPhone(el, v, ctx) {
       title = `${name(who)} ${C.jackpot ? 'is answering' : 'buzzed first'}`;
       if (v.can_buzz) body += `<div class="gs-ph-buzzwrap"><button class="gs-buzz late" data-a="buzz">LATE</button></div>`;
       else if (v.buzzed) body += `<p class="muted center">You buzzed ${ORD[C.buzzes.indexOf(v.me)] || 'late'}.</p>`;
-      else body += '<p class="muted center">Eyes on the TV…</p>';
+      else body += '<p class="muted center">Eyes on the main screen…</p>';
       foot = reveal('Host: reveal the answer');
     }
   } else if (v.phase === 'final_wager') {

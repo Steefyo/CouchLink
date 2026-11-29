@@ -1,4 +1,4 @@
-//! Chess. Two players; the TV shows the board, the last move, captured
+//! Chess. Two players; the main screen shows the board, the last move, captured
 //! pieces and the move list. Each phone shows the board from its own side
 //! with that player's legal moves. There is no hidden information.
 //!
@@ -54,7 +54,7 @@ pub struct Outcome {
     pub reason: Reason,
 }
 
-/// One move played, as the TV and phones show it.
+/// One move played, as the main screen and phones show it.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Rec {
     pub by: String,
@@ -70,7 +70,7 @@ pub struct Rec {
     pub mate: bool,
     pub castle: bool,
     pub en_passant: bool,
-    /// Where the rook went when castling, so the TV can slide it too.
+    /// Where the rook went when castling, so the main screen can slide it too.
     pub rook: Option<[u8; 2]>,
 }
 

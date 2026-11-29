@@ -1,5 +1,5 @@
 // Mastermind renderers. The rules live in rust/games/mastermind (wasm).
-// The TV is the public table: every codebreaker's board with feedback pins
+// The main screen is the public table: every codebreaker's board with feedback pins
 // only (black: right colour, right place; white: right colour, wrong place)
 // and the guesses used, behind a shield that hides the code. At the end of
 // a round the shield lifts and every guess shows in colour. The phone is
@@ -162,7 +162,7 @@ function drawTV(el, v, W) {
         <div class="mm-chip"><small>Rounds</small><b>${v.opts.rounds}</b></div>
       </div>
       <p class="mm-how">${duel ? 'Each of you sets a secret code on your phone for the other. Take turns guessing: fewer guesses wins.'
-    : 'The TV hides a secret code. Everyone cracks it at the same time on their own phone: fewest guesses wins, ties go to whoever finished first.'}</p>
+    : 'The main screen hides a secret code. Everyone cracks it at the same time on their own phone: fewest guesses wins, ties go to whoever finished first.'}</p>
       ${legend}
       <div class="mm-seats">${v.order.map((p) => `<span class="mm-seat" style="--pc:${W.color(p)}"><i class="dot"></i>${W.name(p)}${W.bot(p)}</span>`).join('')}</div>
     </div>`;
@@ -298,7 +298,7 @@ function renderPhone(el, v, ctx) {
         <div class="mm-field"><small>Mode</small>${v.duel_ok
     ? segs('mode', ['race', 'duel'], v.mode, (m) => (m === 'race' ? 'Race' : 'Duel'))
     : '<div class="mm-seg n1"><button class="on" disabled>Codebreakers race</button></div>'}
-          <p class="muted small">${v.mode === 'duel' ? 'You each set a code for the other, then take turns guessing.' : 'The TV hides a code; everyone cracks it at once.'}</p></div>
+          <p class="muted small">${v.mode === 'duel' ? 'You each set a code for the other, then take turns guessing.' : 'The main screen hides a code; everyone cracks it at once.'}</p></div>
         <div class="mm-field"><small>Pegs</small>${segs('pegs', [4, 5], v.opts.pegs)}</div>
         <div class="mm-field"><small>Colours</small>${segs('colours', [6, 8], v.opts.colours)}</div>
         <div class="mm-field"><small>Repeated colours</small>${segs('dupes', ['true', 'false'], String(v.opts.dupes), (d) => (d === 'true' ? 'Allowed' : 'None'))}</div>
@@ -347,7 +347,7 @@ function renderPhone(el, v, ctx) {
       <div class="mm-mine">${v.rows.length ? myRows(v.rows) : '<p class="mm-empty">Your guesses and their pins show here.</p>'}</div>
       ${compose}
       ${v.can_end ? `<button class="btn mm-go" data-a="end">End the round now</button>` : ''}
-      ${v.done && !v.can_end ? `<div class="pill">${v.mode === 'race' ? 'Waiting for the others…' : 'Watch the TV'}</div>` : ''}
+      ${v.done && !v.can_end ? `<div class="pill">${v.mode === 'race' ? 'Waiting for the others…' : 'Watch the main screen'}</div>` : ''}
       ${theirs}`;
   } else if (v.phase === 'reveal') {
     const r = v.reveal;

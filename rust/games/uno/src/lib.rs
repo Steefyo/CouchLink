@@ -1,4 +1,4 @@
-//! UNO. The TV shows the discard pile, the colour in play, the direction and
+//! UNO. The main screen shows the discard pile, the colour in play, the direction and
 //! how many cards everyone holds. Each phone holds its own hand, with the
 //! playable cards lit, and the UNO / Catch buttons.
 //!
@@ -55,7 +55,7 @@
 //! - Teams (4, 6 or 8 players): seats 1, 3, 5, 7 of the lobby against seats
 //!   2, 4, 6, 8, alternating in the play order (with random order on, each
 //!   team is shuffled and the starting team drawn). Teammates see each
-//!   other's hands on their phones, never on the TV; no one catches their
+//!   other's hands on their phones, never on the main screen; no one catches their
 //!   own teammate. When either teammate goes out the team wins the round and
 //!   scores the opponents' hands; the team score goes to 500.
 
@@ -222,7 +222,7 @@ pub struct Pending4 {
     pub bluff: bool,
 }
 
-/// Something the TV can show: one entry per thing that happened.
+/// Something the main screen can show: one entry per thing that happened.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Moment {
     pub seq: u32,
@@ -694,7 +694,7 @@ impl State {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum Action {
-    /// Setup, first seat: the house rules (shown on the TV as they change).
+    /// Setup, first seat: the house rules (shown on the main screen as they change).
     Rules { rules: Rules },
     /// Setup, first seat: to 500 points, or a single round. Starts the game,
     /// with `rules` if given, else the ones set so far.
@@ -1092,7 +1092,7 @@ fn best_colour(hand: &[Card], rng: &mut Rng) -> Col {
 /// - never bluffs a Draw Four, and challenges one now and then;
 /// - usually calls UNO in time, sometimes late, and catches others who forget;
 /// - jump-in: jumps in about half the times it can, so people get their
-///   chance first (the TV asks bots only about once a second);
+///   chance first (the main screen asks bots only about once a second);
 /// - stacking: answers a +2 / +4 with its own when it holds one, saving
 ///   +4s for when it has no +2;
 /// - teams: never hits a teammate with a Skip or a Draw card, skips to a

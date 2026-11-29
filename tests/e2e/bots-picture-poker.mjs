@@ -34,7 +34,7 @@ try {
     await s.tv.until(`document.querySelectorAll('.pp-result').length === 3`, 15000);
     await ann.until(`document.querySelector('.pp-verdict')`, 15000);
     const text = await s.tv.text();
-    assert.match(text, /🤖/, 'bots are marked on the TV');
+    assert.match(text, /🤖/, 'bots are marked on the main screen');
     console.log(`hand ${hand}: ${await ann.eval(`document.querySelector('.pp-verdict').textContent`)}`);
   }
 

@@ -1,10 +1,10 @@
 # Chess
 
-**2 players.** The classic, with the TV as the board. Your phone shows the board from your side: tap a piece, then one of its lit squares.
+**2 players.** The classic, with the main screen as the board. Your phone shows the board from your side: tap a piece, then one of its lit squares.
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: the board with Black in check, captured pieces and the move list" width="420"> | <img src="tv-day.png" alt="The TV by day: the board with Black in check, captured pieces and the move list" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: the board with Black in check, captured pieces and the move list" width="420"> | <img src="tv-day.png" alt="The main screen by day: the board with Black in check, captured pieces and the move list" width="420"> |
 
 <p>
   <img src="phone-move.png" alt="White's phone with the bishop picked up and its legal squares lit" width="200">
@@ -12,7 +12,7 @@
   <img src="phone-check-night.png" alt="The same phone in night mode" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
 The big board with White at the bottom. The last move is highlighted and slides into place, and the side to move has its card outlined in the player's colour. Each card shows the pieces that player has taken and their material lead. On the right: the last move in large type and the move list. A check flashes **Check!** over the board and the checked king glows red; checkmate, resignation and draws cover the board with the result.
 

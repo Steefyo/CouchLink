@@ -4,7 +4,7 @@
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: a 9×9 game in progress with both players, their captures and the last move" width="420"> | <img src="tv-day.png" alt="The TV by day: the same 9×9 game in progress" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: a 9×9 game in progress with both players, their captures and the last move" width="420"> | <img src="tv-day.png" alt="The main screen by day: the same 9×9 game in progress" width="420"> |
 
 <p>
   <img src="phone-aim.png" alt="A phone aiming a black stone, with Place at H4 ready to confirm" width="200">
@@ -13,9 +13,9 @@
   <img src="phone-wait-night.png" alt="The other phone in night mode, waiting after losing two stones" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
-The big board with coordinates, the last stone ringed and the ko point marked. Beside it, both players with their stone colour, captures and whose turn it is, and a headline for every move ("Ann played F5 and captured 2 stones"). New stones drop in and captured stones fade off the board; a capture of three or more stones also flashes across the board. After two passes the TV shows the territory and a running count, and when both players accept, the territory fills in point by point before the winner is announced.
+The big board with coordinates, the last stone ringed and the ko point marked. Beside it, both players with their stone colour, captures and whose turn it is, and a headline for every move ("Ann played F5 and captured 2 stones"). New stones drop in and captured stones fade off the board; a capture of three or more stones also flashes across the board. After two passes the main screen shows the territory and a running count, and when both players accept, the territory fills in point by point before the winner is announced.
 
 ## On your phone
 

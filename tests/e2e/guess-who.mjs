@@ -13,7 +13,7 @@ const has = (p, sel) => p.eval(`!!document.querySelector(${JSON.stringify(sel)})
 const text = (p) => p.eval('document.body.innerText');
 const secretOf = (p) => p.eval(`document.querySelector('.gw-mine-text b').textContent`);
 
-/** The TV never shows a secret person or a phone's board before the end. */
+/** The main screen never shows a secret person or a phone's board before the end. */
 async function tvKeepsSecrets(tv, secrets) {
   assert.equal(await has(tv, '.gw-mine, .gw-board, .gw-pc, [data-a]'), false, 'TV shows phone-only parts');
   assert.equal(await has(tv, '.gw-was'), false, 'TV reveals a person mid-game');
@@ -73,9 +73,9 @@ const QS = ['glasses', 'hat', 'beard', 'curly', 'top-red', 'earrings', 'long', '
       await p.click('[data-a="done"]', T);
     }
     const rows = await s.tv.eval(`document.querySelectorAll('.gw-log li:not(.gw-empty)').length`);
-    assert.equal(rows, 6, 'six questions in the TV log');
+    assert.equal(rows, 6, 'six questions in the main screen log');
     const left = await s.tv.eval(`[...document.querySelectorAll('.gw-left b')].map((b) => +b.textContent)`);
-    log('faces left on the TV:', left.join(', '));
+    log('faces left on the main screen:', left.join(', '));
     assert.ok(left.some((n) => n < 24), 'board counts went down');
 
     // The player on turn names the other's person: the reveal.

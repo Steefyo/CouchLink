@@ -4,9 +4,9 @@
 //! yellow for a letter that is in the word elsewhere, grey for one that is
 //! not (repeated letters only colour as often as the word holds them).
 //!
-//! Guesses stay on their owner's phone. The TV only shows each player's
+//! Guesses stay on their owner's phone. The main screen only shows each player's
 //! colour rows without letters, how many guesses they used and who has
-//! solved it. When everyone is done (or the host ends the round) the TV
+//! solved it. When everyone is done (or the host ends the round) the main screen
 //! reveals the word and everyone's letters.
 //!
 //! Scoring per round: solving with guess n scores (7 − n) × 100, so 600
@@ -262,12 +262,12 @@ pub fn bot_skill(pid: &str) -> Skill {
     }
 }
 
-/// Milliseconds the TV waits between two bot moves (js `botDelay` default).
+/// Milliseconds the main screen waits between two bot moves (js `botDelay` default).
 const BOT_TICK_MS: u64 = 1100;
 
 /// Thinking steps a bot takes before guess number `n` (0-based): about
 /// 6–20 seconds of play (half that at a table of only bots), split over the
-/// bots still guessing, which share the TV's one-move-per-tick bot loop.
+/// bots still guessing, which share the main screen's one-move-per-tick bot loop.
 pub fn think_steps(state: &State, pid: &str, n: usize) -> u32 {
     let base_ms: u64 = match bot_skill(pid) {
         Skill::Sharp => 11_000,
@@ -279,7 +279,7 @@ pub fn think_steps(state: &State, pid: &str, n: usize) -> u32 {
     if n == 0 {
         ms = ms * 6 / 10;
     }
-    // A table of only bots (the TV's demo) has nobody to wait for.
+    // A table of only bots (the main screen's demo) has nobody to wait for.
     if state.order.iter().all(|p| state.bots.contains(p)) {
         ms /= 2;
     }

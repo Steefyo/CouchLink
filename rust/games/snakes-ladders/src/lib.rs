@@ -5,7 +5,7 @@
 //! reshuffle every snake and ladder before their roll, and the board can
 //! also auto-scramble every few rounds.
 //!
-//! The TV shows the whole board. There is no hidden information except the
+//! The main screen shows the whole board. There is no hidden information except the
 //! RNG, so phones get the same table plus their own controls.
 
 use std::collections::BTreeMap;
@@ -199,7 +199,7 @@ pub enum Event {
         seq: u32,
         /// The player who spent a token, or None for an auto-scramble.
         by: Option<String>,
-        /// The board before the scramble, so the TV can animate the change.
+        /// The board before the scramble, so the main screen can animate the change.
         before: Vec<Jump>,
     },
 }

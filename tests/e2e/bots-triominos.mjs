@@ -1,5 +1,5 @@
 // One phone plays Triominos against a bot: the bot places, draws or passes
-// on the TV every time the phone hands over the turn.
+// on the main screen every time the phone hands over the turn.
 //   node tests/e2e/bots-triominos.mjs
 import assert from 'node:assert/strict';
 import { startSession } from './harness.mjs';
@@ -43,14 +43,14 @@ try {
       await ann.click('[data-a="pass"]:not([disabled])');
     }
     await s.tv.until(`+document.querySelector('.tr-tv').dataset.seq >= ${before + mine}`, 10000);
-    // The turn went to the bot; it acts on the TV until Ann's turn is back.
+    // The turn went to the bot; it acts on the main screen until Ann's turn is back.
     await s.tv.until(`+document.querySelector('.tr-tv').dataset.seq > ${before + mine}`, 15000);
     await ann.until(`document.querySelector('.tr-foot [data-a]') || document.querySelector('[data-a="next"]')`, 20000);
     handed++;
     console.log(`  hand-over ${handed}: TV seq ${before} -> ${await tvSeq()}`);
   }
   assert.equal(handed, 5, 'five turns answered by the bot');
-  assert.ok((await s.tv.text()).includes('Robo'), 'the bot shows on the TV');
+  assert.ok((await s.tv.text()).includes('Robo'), 'the bot shows on the main screen');
 
   const errors = s.logs().split('\n').filter((l) => /\[(exception|error)\]/.test(l));
   assert.deepEqual(errors, [], 'no page errors');

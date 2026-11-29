@@ -1,12 +1,12 @@
 // Game registry.
 //
 // A game is a Rust crate in rust/games/<id> (the rules, compiled to wasm and
-// run only on the TV) plus a JS module here with the renderers:
+// run only on the main screen) plus a JS module here with the renderers:
 //
 //   id, name, blurb       identity shown in the lobby; id = crate folder name
 //   players: [min, max]   how many phones can play
 //   renderTV(el, publicView, ctx)
-//   renderPhone(el, privateView, ctx)   ctx.send(action) talks to the TV
+//   renderPhone(el, privateView, ctx)   ctx.send(action) talks to the main screen
 //
 // ctx.players is a map pid -> { name, color } in both renderers.
 // The wasm side exports setup / action / public_view / private_view
