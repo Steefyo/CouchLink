@@ -1,0 +1,1157 @@
+# Family Feud survey bank for CouchLink. Every question, answer and number
+# here is invented for the game. One block per question: the question, then
+# "points Shown | other accepted wordings", top answer first.
+
+Name something people take to the beach.
+32 Towel | beach towel | towels
+24 Sunscreen | sun cream | sunblock | suntan lotion | lotion | spf
+14 Umbrella | parasol | beach umbrella | sunshade
+10 Bucket and spade | bucket | spade | shovel | pail
+8 Cooler | cool box | cooler box | icebox | snacks | picnic | drinks | food
+6 Sunglasses | shades | sunnies
+4 Beach ball | ball | frisbee
+
+Name something you find in a kitchen drawer.
+30 Spoons | spoon | cutlery | silverware | utensils | forks | knives | fork | knife
+22 Batteries | battery
+16 Rubber bands | elastic bands | rubber band | hair ties
+12 Scissors
+9 Tape | sticky tape | duct tape | scotch tape
+6 Takeout menus | menus | menu | leaflets
+4 Pens | pen | pencils | pencil
+
+Name an animal you might see on a farm.
+34 Cow | cows | cattle | bull | calf
+21 Pig | pigs | hog | piglet
+15 Horse | pony | horses
+12 Chicken | hen | rooster | chick
+8 Sheep | lamb | ewe
+5 Goat | goats | kid goat
+3 Duck | ducks | goose | geese
+
+Name something people do on a rainy day.
+33 Watch TV | television | watch television | tv | movies | watch a movie | watch films
+22 Read | read a book | reading | books
+16 Sleep | nap | take a nap | stay in bed
+12 Play games | board games | video games | games | cards | play cards
+8 Bake | baking | cook | cooking
+5 Clean | cleaning | tidy up | tidy the house
+3 Jump in puddles | puddles | splash
+
+Name a fruit that is yellow.
+46 Banana | bananas
+28 Lemon | lemons
+9 Pineapple
+7 Mango | mangoes
+4 Yellow apple | golden delicious | apple
+3 Star fruit | starfruit | carambola
+
+Name something you need to bake a cake.
+30 Flour
+24 Eggs | egg
+18 Sugar
+12 Butter | margarine | oil
+7 Oven | cake tin | baking tin | pan | tin | cake pan
+5 Milk
+3 Baking powder | baking soda | yeast
+
+Name a reason you might be late for work.
+36 Traffic | traffic jam | stuck in traffic | road works | roadworks
+24 Overslept | slept in | alarm | alarm didnt go off | oversleeping | woke up late
+14 Car trouble | car broke down | flat tire | flat tyre | breakdown | car wouldnt start
+10 Train delay | bus late | late bus | late train | missed the bus | missed the train | public transport
+7 Kids | children | school run | dropping the kids
+5 Weather | snow | rain | storm | ice
+
+Name something you wear on your feet.
+48 Shoes | shoe | trainers | sneakers
+22 Socks | sock
+12 Boots | boot | wellies | rain boots
+8 Sandals | flip flops | flip-flops | thongs
+5 Slippers | slipper
+
+Name a place where people have to be quiet.
+44 Library | libraries
+22 Hospital
+11 Church | temple | mosque | place of worship
+9 Cinema | movie theater | movie theatre | movies | theatre | theater
+6 Exam room | exam | classroom | school | test
+4 Funeral | cemetery | graveyard
+
+Name something people do when they first wake up.
+28 Brush teeth | brush their teeth | brush my teeth | teeth
+24 Bathroom | toilet | pee | loo | go to the bathroom
+18 Coffee | make coffee | drink coffee | tea
+12 Stretch | yawn
+9 Check phone | phone | look at my phone | check messages
+6 Shower | wash | wash face | take a shower
+
+Name a sport played with a ball.
+32 Football | soccer
+24 Basketball
+16 Tennis
+11 Baseball | softball
+8 Golf
+5 Volleyball
+3 Rugby | american football
+
+Name something you might find in a purse or handbag.
+30 Wallet | purse | money | cash | coins
+22 Keys | key
+18 Lipstick | makeup | make up | lip balm | lipgloss
+12 Phone | mobile | cell phone
+8 Tissues | tissue | hankie | handkerchief
+6 Hairbrush | comb | brush
+
+Name something that has wheels.
+38 Car | cars | automobile
+20 Bike | bicycle | bicycles
+14 Bus | buses
+10 Skateboard | roller skates | skates
+7 Truck | lorry
+5 Shopping cart | trolley | shopping trolley | cart | wheelbarrow
+3 Train | trains
+
+Name something people are afraid of.
+34 Spiders | spider
+24 Heights | falling | high places
+14 Snakes | snake
+11 The dark | dark | darkness
+8 Clowns | clown
+5 Ghosts | ghost | monsters
+
+Name a reason someone might go to the doctor.
+38 Sick | illness | flu | cold | fever | not feeling well | ill
+22 Check up | checkup | physical | annual check up
+16 Injury | broken bone | broken arm | broken leg | hurt | sprain
+10 Prescription | medicine | refill
+8 Vaccine | shot | jab | vaccination | injection
+
+Name a pizza topping.
+36 Pepperoni | salami
+22 Cheese | mozzarella | extra cheese
+14 Mushrooms | mushroom
+10 Sausage | ham
+8 Pineapple
+6 Olives | olive
+4 Peppers | pepper | green peppers | onions | onion
+
+Name something people collect.
+30 Stamps | stamp
+26 Coins | coin
+14 Cards | trading cards | baseball cards | playing cards
+10 Shells | seashells | sea shells
+8 Records | vinyl | music
+6 Dolls | figurines | action figures | toys
+
+Name something you associate with winter.
+34 Snow | snowman | snowflakes | snowball
+24 Cold | freezing | ice
+16 Christmas | holidays | presents
+12 Coats | coat | scarf | gloves | hat | mittens | jacket
+7 Hot chocolate | cocoa | hot drinks
+5 Skiing | ski | sledding | sledge | sled | skating
+
+Name something you do at a birthday party.
+32 Eat cake | cake | cut the cake | birthday cake
+24 Open presents | presents | gifts | open gifts
+18 Sing | sing happy birthday | happy birthday | singing
+12 Play games | games | party games
+8 Blow out candles | candles | make a wish
+4 Dance | dancing
+
+Name a color of the rainbow.
+26 Red
+21 Blue
+18 Green
+14 Yellow
+10 Orange
+6 Purple | violet
+4 Indigo
+
+Name something that flies.
+40 Bird | birds
+26 Plane | airplane | aeroplane | jet | aircraft
+11 Kite | kites
+9 Helicopter
+6 Bee | insect | butterfly | fly | bees
+4 Balloon | hot air balloon
+
+Name a job where you wear a uniform.
+32 Police officer | police | cop | policeman | policewoman
+22 Nurse | doctor | medic
+16 Firefighter | fireman | fire fighter
+13 Soldier | army | military
+8 Pilot | flight attendant | air hostess | steward
+5 Chef | cook
+3 Mail carrier | postman | mailman | postal worker
+
+Name something you might forget to bring on vacation.
+30 Toothbrush | tooth brush | toothpaste
+24 Phone charger | charger | cable
+18 Passport | tickets | ID
+11 Sunscreen | sun cream | suntan lotion
+8 Underwear | socks | pajamas | pyjamas
+5 Medicine | pills | medication
+
+Name something people put in coffee.
+42 Milk | cream | creamer
+34 Sugar | sweetener | honey
+9 Syrup | caramel | vanilla
+6 Cinnamon
+4 Ice | ice cubes
+3 Chocolate | cocoa
+
+Name a musical instrument.
+34 Piano | keyboard | keys
+28 Guitar | electric guitar | bass
+14 Drums | drum | drum kit
+9 Violin | fiddle | cello
+7 Trumpet | trombone | horn | saxophone | sax
+4 Flute | recorder | clarinet
+
+Name something you see at a circus.
+36 Clowns | clown
+22 Acrobats | acrobat | trapeze | trapeze artist
+14 Elephant | elephants | lions | animals | lion
+11 Ringmaster | ring master
+8 Tent | big top
+6 Juggler | juggling | jugglers
+
+Name something that is cold.
+36 Ice | ice cube | ice cubes
+22 Snow
+16 Ice cream
+12 Freezer | fridge | refrigerator
+8 Winter
+4 Antarctica | north pole | south pole | arctic
+
+Name a type of weather.
+32 Rain | rainy | raining
+24 Sun | sunny | sunshine
+18 Snow | snowy | snowing
+12 Wind | windy | storm | stormy
+8 Cloudy | clouds | overcast
+4 Fog | foggy | mist | misty
+
+Name something people do at the gym.
+36 Lift weights | weights | weightlifting | weight lifting | lifting
+24 Run | treadmill | running | jog | jogging
+16 Cardio | cycling | bike | spin class
+10 Stretch | stretching | yoga
+7 Swim | swimming
+5 Sweat | sweating | shower
+
+Name something you find in a bathroom.
+32 Toilet | loo
+22 Toothbrush | toothpaste
+16 Towel | towels
+12 Soap | shampoo | body wash
+9 Mirror
+6 Bath | bathtub | shower | tub
+
+Name a vegetable kids don't like.
+40 Broccoli | brocoli
+22 Brussels sprouts | sprouts | brussel sprouts
+14 Spinach
+10 Peas | pea
+6 Cabbage | kale
+5 Carrots | carrot
+
+Name something people do at the movies.
+42 Eat popcorn | popcorn | eat snacks | snacks
+24 Watch the movie | watch | watch a film
+12 Talk | chat | whisper
+9 Kiss | cuddle | hold hands
+6 Sleep | fall asleep | nap
+4 Cry | laugh
+
+Name a famous fairy tale character.
+28 Cinderella
+22 Snow White
+18 Little Red Riding Hood | red riding hood | riding hood
+13 Goldilocks
+9 Rapunzel
+6 Jack | jack and the beanstalk
+
+Name something you might see in a garden.
+32 Flowers | flower | roses | rose
+22 Grass | lawn
+14 Trees | tree | bushes | hedge
+12 Gnome | garden gnome | gnomes
+9 Bird | birds | bird feeder
+6 Shed | fence | bench
+
+Name something people bring to a picnic.
+32 Sandwiches | sandwich
+22 Blanket | rug | picnic blanket
+16 Basket | hamper | picnic basket
+12 Drinks | juice | lemonade | water | soda
+9 Fruit | apples | grapes | strawberries
+5 Chips | crisps
+
+Name something that has stripes.
+40 Zebra | zebras
+22 Tiger | tigers
+12 Flag | american flag
+10 Candy cane | candy canes
+8 Bee | bumblebee | bees
+5 Shirt | t shirt | sweater | jumper
+
+Name a reason a dog barks.
+38 Stranger | strangers | someone at the door | doorbell | door | visitor | mailman | postman
+22 Hungry | food | wants food | dinner
+16 Wants to go out | walk | wants a walk | go outside | needs to pee
+10 Cat | cats | squirrel | other dogs | another dog
+8 Scared | afraid | fear | thunder | noise
+
+Name something you do before going to bed.
+36 Brush teeth | brush my teeth | teeth
+22 Pajamas | pyjamas | get changed | change clothes | put on pajamas
+16 Read | read a book | reading
+11 Bathroom | toilet | pee | loo
+8 Set alarm | alarm | set an alarm
+5 Shower | bath | wash face
+
+Name a place you might go on a first date.
+40 Dinner | restaurant | eat out | food
+26 Movies | cinema | movie | movie theater
+12 Coffee | cafe | coffee shop
+9 Park | walk | picnic
+6 Bowling | bowling alley
+4 Zoo | aquarium | museum
+
+Name something people lose all the time.
+40 Keys | key | car keys
+22 Phone | mobile | cell phone
+14 Glasses | sunglasses | reading glasses
+11 Wallet | purse
+8 Remote | remote control | tv remote
+3 Socks | sock
+
+Name something you find at a birthday party.
+32 Cake | birthday cake
+24 Balloons | balloon
+18 Presents | gifts | present | gift
+12 Candles | candle
+8 Party hats | hats | party hat
+4 Streamers | decorations | banners
+
+Name a breakfast food.
+30 Eggs | egg | scrambled eggs | fried eggs
+24 Cereal | cornflakes | porridge | oatmeal | oats
+16 Pancakes | pancake | waffles | waffle
+14 Toast | bread
+9 Bacon | sausage
+5 Yogurt | yoghurt | fruit
+
+Name something you might see at the zoo.
+32 Monkeys | monkey | apes | gorilla | chimpanzee
+22 Lions | lion | tiger | tigers
+16 Elephants | elephant
+12 Giraffes | giraffe
+9 Penguins | penguin
+6 Zebras | zebra
+
+Name something people decorate.
+38 Christmas tree | tree | xmas tree
+24 Cake | cakes | cupcakes | cookies
+14 House | home | room | bedroom
+10 Eggs | easter eggs
+8 Gift | presents | gift wrap
+4 Pumpkin | pumpkins
+
+Name a reason people move house.
+32 New job | job | work
+24 More space | bigger house | growing family | kids | baby
+16 Cheaper | money | rent | cost
+12 Marriage | getting married | partner | moving in together
+8 Retirement | retire | downsize
+5 Neighbors | neighbours | bad neighbors
+
+Name something you might find under your bed.
+34 Dust | dust bunnies | dirt
+24 Shoes | shoe | slippers
+16 Socks | sock
+12 Monster | monsters | boogeyman
+8 Boxes | box | storage | suitcase
+4 Toys | toy
+
+Name something a baby does.
+36 Cry | crying | cries
+24 Sleep | sleeping | nap
+16 Eat | drink milk | feed | drink
+12 Poop | pee | dirty diaper | dirty nappy
+7 Laugh | smile | giggle
+4 Crawl | crawling
+
+Name something that goes up and down.
+32 Elevator | lift
+22 Yo-yo | yoyo | yo yo
+16 Seesaw | see saw | teeter totter
+12 Stairs | escalator | steps
+8 Roller coaster | rollercoaster | ride
+6 Prices | stock market | temperature
+
+Name a game played at a children's party.
+36 Musical chairs | chairs
+22 Pass the parcel | parcel
+16 Pin the tail on the donkey | pin the tail | donkey
+12 Hide and seek | hide and go seek
+8 Musical statues | statues | freeze dance
+4 Tag | tig | chase
+
+Name something you put on a hot dog.
+40 Ketchup | tomato sauce
+32 Mustard
+12 Onions | onion | fried onions
+7 Relish | pickle | pickles
+4 Cheese
+3 Mayonnaise | mayo
+
+Name a superpower people wish they had.
+36 Flying | fly | flight
+26 Invisibility | invisible | be invisible
+14 Teleportation | teleport
+10 Mind reading | read minds | telepathy
+7 Super strength | strength | super strong
+4 Time travel | stop time | control time
+
+Name something people do on a long flight.
+36 Sleep | nap
+26 Watch movies | movies | watch a movie | watch films | tv
+14 Read | read a book | reading
+10 Eat | eat snacks | snacks | meal
+7 Listen to music | music | podcasts
+4 Walk around | stretch | walk the aisle
+
+Name something you see at a wedding.
+32 Bride | groom | bride and groom | couple
+22 Cake | wedding cake
+18 Flowers | bouquet
+12 Wedding dress | dress | white dress | gown
+8 Rings | ring
+5 Dancing | dance floor | first dance
+
+Name something that comes in pairs.
+34 Socks | sock
+24 Shoes | shoe
+14 Twins | twin
+12 Earrings | earring
+8 Gloves | mittens
+5 Eyes | ears | hands
+
+Name a type of dog.
+26 Labrador | lab | golden retriever | retriever
+20 Poodle
+16 German Shepherd | shepherd | alsatian
+14 Bulldog
+10 Chihuahua
+8 Dalmatian
+4 Beagle
+
+Name something you need to go camping.
+38 Tent | tents
+24 Sleeping bag | sleeping bags
+14 Flashlight | torch | lantern
+10 Fire | firewood | matches | campfire
+8 Food | marshmallows | snacks
+4 Bug spray | insect repellent | repellent
+
+Name something you associate with Halloween.
+34 Costumes | costume | dress up
+26 Candy | sweets | trick or treat | trick or treating
+16 Pumpkin | jack-o-lantern | jack o lantern | pumpkins
+11 Ghosts | ghost
+8 Witch | witches | broomstick
+4 Bats | bat | skeleton | spiders
+
+Name a reason people stay up late.
+30 Watching TV | tv | television | movies | watch a movie | netflix | series
+24 Work | working | homework | studying | study
+18 Party | parties | out with friends | going out
+12 Cant sleep | insomnia | can't sleep | not tired
+8 Video games | gaming | games
+5 Baby | kids | crying baby
+
+Name a reason to call in sick.
+44 Flu | cold | sick | fever | illness | ill
+22 Stomach bug | stomach ache | food poisoning | upset stomach | throwing up | vomiting
+14 Headache | migraine
+10 Sick child | kids | kid is sick | child
+6 Injury | hurt | back pain | bad back
+
+Name something people bring to the office.
+30 Lunch | packed lunch | food | lunchbox
+26 Laptop | computer
+16 Coffee | mug | coffee cup
+12 Phone | mobile | cell phone
+8 Bag | briefcase | backpack
+5 Water bottle | water | bottle
+
+Name something people do at the beach.
+36 Swim | swimming | go in the sea | go in the water
+26 Sunbathe | tan | sunbathing | lie in the sun | relax | tanning
+14 Build sandcastles | sandcastle | sand castle | build a sandcastle | dig
+10 Surf | surfing | bodyboard
+8 Volleyball | beach volleyball | play ball | frisbee
+4 Walk | walking | collect shells | shells
+
+Name something that gets sticky.
+32 Honey
+22 Candy | sweets | lollipop | toffee
+16 Glue
+12 Hands | fingers | kids hands
+9 Syrup | maple syrup
+5 Tape | sticky tape
+
+Name an item you'd see in a classroom.
+32 Desk | desks | table | chair | chairs
+26 Board | whiteboard | blackboard | chalkboard
+16 Books | book | textbook
+12 Pencils | pencil | pens | pen
+8 Teacher
+4 Globe | map | clock
+
+Name something kids ask for at the supermarket.
+42 Candy | sweets | chocolate | lollipop
+22 Toys | toy
+14 Cookies | biscuits | cookie
+10 Cereal | sugary cereal
+6 Ice cream
+4 Chips | crisps | snacks
+
+Name something people sing along to.
+34 Radio | the radio | car radio
+26 Happy Birthday | birthday song
+16 Karaoke
+10 National anthem | anthem
+7 Christmas carols | carols
+5 Shower | in the shower
+
+Name something you might see in the sky at night.
+42 Stars | star
+34 Moon | the moon | full moon
+8 Planes | plane | airplane
+7 Shooting star | meteor | comet
+5 Fireworks
+3 Bats | bat | owl
+
+Name a way to cook an egg.
+36 Scrambled | scramble
+28 Fried | fry | sunny side up
+16 Boiled | boil | hard boiled | soft boiled
+10 Poached | poach
+6 Omelette | omelet
+
+Name something you'd find in a toolbox.
+40 Hammer
+24 Screwdriver | screw driver
+14 Nails | nail | screws | screw
+10 Wrench | spanner
+8 Tape measure | measuring tape
+4 Pliers
+
+Name something people put on their face.
+36 Makeup | make up | foundation | lipstick | mascara
+24 Moisturizer | moisturiser | lotion | cream | face cream
+16 Sunscreen | sunblock | spf
+12 Glasses | sunglasses
+8 Face mask | mask
+
+Name something that has a lot of buttons.
+36 Remote | remote control | tv remote
+24 Keyboard | computer keyboard
+16 Phone | telephone | calculator
+12 Shirt | coat | jacket | cardigan
+8 Elevator | lift
+4 Game controller | controller
+
+Name something people grow in a vegetable garden.
+32 Tomatoes | tomato
+24 Carrots | carrot
+14 Potatoes | potato
+10 Lettuce | salad
+8 Peas | beans | green beans
+6 Cucumbers | cucumber | zucchini | courgette
+4 Onions | onion
+
+Name something that melts.
+42 Ice | ice cube | ice cubes
+26 Ice cream
+14 Chocolate
+8 Snow | snowman
+6 Butter | cheese
+3 Candle | candle wax | wax
+
+Name something people take pictures of.
+30 Food | dinner | meals
+24 Kids | children | family | babies
+18 Pets | dog | cat
+12 Selfies | selfie | themselves
+8 Sunset | sunsets | views | scenery | landscape
+6 Vacation | holiday | travel
+
+Name a thing you might do at a sleepover.
+30 Watch movies | movies | watch a movie | watch films
+22 Tell stories | ghost stories | stories | scary stories
+16 Pillow fight | pillow fights
+14 Eat snacks | snacks | popcorn | candy | pizza
+10 Play games | games | truth or dare
+6 Talk | gossip | chat
+
+Name a reason people go to the mall.
+46 Shopping | shop | buy clothes | clothes
+20 Food court | eat | food
+14 Hang out | meet friends | friends
+10 Movies | cinema
+6 Walk | exercise | air conditioning
+3 Gifts | presents
+
+Name something you might find in a park.
+30 Benches | bench
+24 Trees | tree
+16 Swings | swing | playground | slide
+12 Dogs | dog | dog walkers
+9 Ducks | duck | pond | birds
+6 Grass | lawn
+
+Name a famous holiday destination.
+26 Paris | france
+20 Hawaii
+16 Spain | barcelona | majorca | mallorca
+14 Florida | disney world | orlando
+10 Italy | rome
+6 London | england
+4 Greece
+
+Name something people do when they're nervous.
+32 Bite nails | nail biting | bite their nails | chew nails
+22 Sweat | sweating | sweaty palms
+16 Pace | walk around | fidget | fidgeting
+12 Shake | tremble | shaking
+8 Talk a lot | ramble | talk fast
+6 Eat | snack | overeat
+
+Name something you see at a carnival or fair.
+30 Ferris wheel | big wheel | wheel
+22 Rides | roller coaster | ride
+18 Cotton candy | candy floss | candyfloss
+12 Games | ring toss | prizes
+8 Carousel | merry go round | merry-go-round
+6 Hot dogs | corn dogs | funnel cake | food
+
+Name something people bring to a potluck dinner.
+34 Casserole | lasagna | lasagne | pasta bake
+22 Salad
+18 Dessert | cake | pie | cookies | brownies
+12 Bread | rolls | garlic bread
+8 Drinks | soda | lemonade | wine
+4 Dip | chips | crisps
+
+Name something that has keys.
+38 Piano | keyboard
+26 Computer | laptop | computer keyboard
+14 Car | cars
+10 House | door | home | front door
+8 Lock | padlock
+4 Map | treasure map
+
+Name a sound an animal makes.
+30 Moo
+22 Woof | bark
+18 Meow | miaow
+12 Oink
+8 Quack
+6 Baa
+4 Roar | neigh
+
+Name something that is round.
+34 Ball | balls | football
+22 Wheel | tire | tyre
+16 Sun | moon | planet | earth
+12 Orange | apple | fruit
+8 Plate | pizza
+5 Ring | coin
+
+Name something you might find in a lunchbox.
+36 Sandwich | sandwiches
+24 Apple | fruit | banana | orange
+14 Chips | crisps
+12 Juice | juice box | drink | water
+8 Cookie | cookies | biscuit | treat
+4 Yogurt | yoghurt | cheese stick
+
+Name something that's always on in a busy house.
+32 TV | television
+26 Lights | light | lamp
+18 Wi-Fi | wifi | internet | router
+12 Fridge | refrigerator | freezer
+8 Washing machine | laundry | dishwasher
+4 Heating | air conditioning | radio
+
+Name something people do on New Year's Eve.
+36 Party | parties | celebrate
+24 Fireworks | watch fireworks
+18 Countdown | count down | stay up | stay up late
+12 Kiss | kiss at midnight
+6 Toast | drink champagne | champagne | drink
+4 Resolutions | make resolutions
+
+Name a farm animal that gives us something to eat or drink.
+40 Cow | cows | milk
+28 Chicken | hen | eggs
+14 Pig | pigs | bacon
+10 Goat | goats | goat milk
+5 Bee | bees | honey
+
+Name something that people often break.
+30 Glasses | glass | cups | cup | mug
+24 Phone | phone screen | screen
+16 Plates | plate | dishes
+12 Promise | promises | rules | a promise
+8 Bones | arm | leg | bone
+6 Windows | window | mirror
+
+Name a sport you can watch in the Winter Olympics.
+32 Skiing | ski | downhill
+24 Ice skating | figure skating | skating
+18 Ice hockey | hockey
+12 Snowboarding | snowboard
+8 Bobsled | bobsleigh | luge | sledding
+4 Curling
+
+Name something you do with a pencil.
+48 Write | writing
+30 Draw | drawing | sketch | doodle
+8 Chew | chew on it | bite
+6 Erase | rub out | sharpen
+4 Math | homework | sums
+
+Name something you'd see on a pirate ship.
+30 Pirates | pirate | captain
+22 Flag | skull and crossbones | jolly roger
+18 Treasure | treasure chest | gold | chest
+12 Parrot | parrots
+8 Cannons | cannon | cannonball
+6 Plank | walk the plank | sails | mast
+
+Name a reason people buy flowers.
+34 Birthday | birthdays
+22 Valentine's Day | valentines | valentine | love | romance
+16 Apology | sorry | say sorry | apologise | apologize
+12 Anniversary
+8 Funeral | sympathy | condolences
+5 Get well | someone is sick | hospital visit
+
+Name something you put in a sandwich.
+28 Cheese
+24 Ham | turkey | chicken | meat
+16 Lettuce | salad
+12 Tomato | tomatoes
+10 Peanut butter | jam | jelly | pb and j
+6 Butter | mayo | mayonnaise
+
+Name something a magician might pull out of a hat.
+58 Rabbit | bunny | rabbits
+16 Dove | doves | bird | pigeon
+12 Scarves | scarf | handkerchief | hankies | flags
+8 Flowers | flower | bouquet
+4 Cards | playing cards | card
+
+Name something people do in the shower.
+42 Sing | singing
+24 Wash hair | shampoo | wash their hair
+14 Think | daydream | thinking
+10 Shave | shaving
+6 Cry | relax
+
+Name something on a fast food menu.
+36 Burger | burgers | hamburger | cheeseburger
+30 Fries | french fries | chips
+14 Chicken nuggets | nuggets | chicken
+8 Milkshake | shake | soda | cola | soft drink
+6 Hot dog | hot dogs
+4 Salad
+
+Name something that runs.
+26 Water | tap | river | faucet
+22 Nose | runny nose
+18 Athlete | runner | people | person
+14 Car | engine | motor
+10 Clock | time
+6 Dog | horse | cheetah
+
+Name something you associate with Christmas.
+30 Santa | santa claus | father christmas
+24 Presents | gifts | presents under the tree
+18 Christmas tree | tree
+12 Snow
+8 Reindeer | rudolph
+5 Turkey | christmas dinner | cookies | mince pies
+
+Name something you'd find in a hotel room.
+34 Bed | beds
+22 TV | television
+16 Towels | towel
+12 Minibar | mini bar | snacks
+8 Bible | phone | notepad
+5 Kettle | coffee maker | coffee
+
+Name something people do to relax.
+30 Read | reading | read a book
+22 Bath | take a bath | bubble bath
+18 Watch TV | tv | television | netflix
+12 Sleep | nap
+10 Music | listen to music
+5 Yoga | meditate | meditation
+
+Name a pet people keep in a cage or tank.
+32 Fish | goldfish
+24 Hamster | hamsters
+16 Bird | birds | parrot | budgie | canary
+12 Guinea pig | guinea pigs
+8 Rabbit | bunny
+5 Snake | lizard | reptile | turtle
+
+Name something that's hard to open.
+32 Jar | pickle jar | jar lid
+24 Packaging | plastic packaging | clamshell | package | parcel
+16 Bottle | child proof bottle | pill bottle | medicine bottle
+12 Bag of chips | chip bag | crisp packet | chips
+8 Door | stuck door | window
+5 Present | gift | wrapping
+
+Name something people do on a road trip.
+30 Sing | singing | sing along | music
+24 Eat snacks | snacks | eat
+16 Sleep | nap
+14 Play games | i spy | car games | games
+8 Take photos | pictures | photos
+6 Ask are we there yet | are we there yet | complain
+
+Name something in a doctor's office.
+28 Stethoscope
+22 Magazines | magazine | waiting room
+18 Scale | weighing scale | scales
+14 Bed | examination table | table | couch
+10 Thermometer
+6 Needles | needle | syringe
+
+Name a bird.
+26 Eagle | bald eagle
+20 Robin
+16 Parrot | macaw
+14 Owl | owls
+10 Penguin
+8 Pigeon | dove
+4 Crow | raven
+
+Name something people forget to do.
+32 Lock the door | lock up | lock the house
+24 Turn off lights | lights | switch off lights
+16 Brush teeth | brush their teeth
+12 Pay bills | bills | pay rent
+8 Call mom | call their mother | phone home | call mum
+6 Set alarm | alarm
+
+Name something you'd find in a desk drawer.
+36 Pens | pen | pencils | pencil
+22 Paper | notepad | notebook | sticky notes
+14 Paper clips | paperclip | paperclips
+12 Stapler | staples
+8 Scissors
+5 Ruler | eraser | rubber
+
+Name a kind of nut.
+32 Peanut | peanuts
+22 Almond | almonds
+16 Walnut | walnuts
+12 Cashew | cashews
+8 Hazelnut | hazelnuts
+6 Pistachio | pistachios
+4 Pecan | pecans | coconut
+
+Name something people do at a wedding reception.
+36 Dance | dancing
+24 Eat | dinner | food | eat cake
+14 Speeches | toast | speech | toasts
+12 Drink | drinks | champagne
+8 Cut the cake | cake cutting
+4 Throw the bouquet | catch the bouquet | bouquet
+
+Name something that people wrap.
+46 Presents | gifts | gift | present
+18 Sandwiches | sandwich | food | leftovers
+12 Baby | babies | blanket
+10 Burrito | wrap | burritos
+6 Bandage | injury | wound | ankle
+4 Mummy | mummies
+
+Name something you'd see at a playground.
+36 Swings | swing
+26 Slide | slides
+14 Seesaw | see saw | teeter totter
+10 Sandbox | sandpit | sand pit
+8 Climbing frame | jungle gym | monkey bars
+4 Roundabout | merry go round
+
+Name a famous building or landmark.
+32 Eiffel Tower | eiffel
+22 Statue of Liberty | liberty
+14 Big Ben | elizabeth tower
+12 Great Wall | great wall of china
+10 Pyramids | pyramid | pyramids of giza
+6 Taj Mahal
+
+Name something that comes in a can.
+32 Soda | soft drink | coke | cola | pop
+24 Soup
+18 Beans | baked beans
+12 Tuna | fish | sardines
+8 Paint
+4 Corn | sweetcorn | vegetables | peas
+
+Name something you might find in the ocean.
+32 Fish
+22 Sharks | shark
+16 Whales | whale | dolphins | dolphin
+12 Seaweed | kelp
+8 Coral | coral reef
+6 Shipwreck | boat | ship | treasure
+
+Name a dessert.
+30 Ice cream | gelato
+24 Cake | chocolate cake | cheesecake
+18 Pie | apple pie
+12 Cookies | cookie | biscuits
+8 Brownies | brownie
+4 Pudding | custard | jelly | jello
+
+Name something people check before leaving the house.
+36 Keys | key | car keys
+24 Phone | mobile
+16 Wallet | purse | money
+12 Doors locked | door | lock | locked
+6 Stove | oven | cooker
+4 Hair | mirror | how they look
+
+Name a reason a kid might get sent to their room.
+36 Fighting | fight | hitting | fighting with siblings
+24 Talking back | back talk | rude | being rude | cheeky
+16 Lying | lie | lied
+12 Bad grades | grades | report card
+8 Not listening | disobeying | ignoring | didnt listen
+4 Mess | messy room | breaking something
+
+Name something you see at a hospital.
+30 Doctors | doctor
+24 Nurses | nurse
+18 Beds | bed | hospital bed
+12 Ambulance
+8 Wheelchair | wheelchairs
+6 Patients | sick people | patient
+
+Name something that has a tail.
+36 Dog | dogs
+24 Cat | cats
+14 Monkey | monkeys
+10 Kite | kites
+8 Horse | horses
+5 Comet | airplane | plane
+
+Name something that smells good.
+30 Flowers | flower | roses
+22 Fresh bread | bread | baking
+18 Coffee
+12 Perfume | cologne
+10 Cookies | cake
+4 Candles | candle
+
+Name something that smells bad.
+32 Garbage | trash | rubbish | bin
+24 Feet | socks | smelly feet
+14 Skunk
+12 Rotten eggs | eggs | egg
+8 Diaper | nappy | dirty diaper
+6 Gym bag | sweat | body odor | body odour
+
+Name something you might win at a fair.
+36 Teddy bear | stuffed animal | teddy | bear | plush
+22 Goldfish | fish
+16 Prize | prizes | ribbon | trophy
+12 Candy | sweets | cotton candy
+8 Balloon | balloons
+4 Toy | toys
+
+Name something you'd take on a hike.
+36 Water | water bottle | bottle
+24 Backpack | rucksack | bag
+16 Snacks | food | trail mix | sandwiches
+12 Boots | hiking boots | shoes
+8 Map | compass | gps
+4 Jacket | raincoat | coat
+
+Name an excuse for not doing homework.
+40 Dog ate it | the dog ate it | dog ate my homework | the dog
+22 Forgot | i forgot | forgot it
+14 Too busy | busy | no time | didnt have time
+12 Sick | ill | i was sick
+8 Left it at home | at home | left it
+4 Didnt understand | too hard | confused
+
+Name something people put on a Christmas tree.
+36 Lights | fairy lights | lights
+26 Ornaments | baubles | balls | decorations
+16 Star | angel | topper
+12 Tinsel
+8 Candy canes | candy cane
+
+Name a cartoon animal type.
+34 Mouse | mice
+22 Duck | ducks
+16 Dog | dogs
+12 Cat | cats
+8 Rabbit | bunny
+6 Bear | bears
+
+Name something you might see on a farm that isn't an animal.
+36 Tractor | tractors
+24 Barn | barns
+14 Hay | haystack | hay bales | straw
+12 Scarecrow
+8 Crops | corn | wheat | fields
+4 Fence | gate | silo
+
+Name something that is hot.
+34 Sun | the sun
+24 Fire | flames
+16 Oven | stove
+12 Coffee | tea | soup
+8 Desert | summer
+4 Chili | pepper | chilli | hot sauce
+
+Name a word that comes before "ball".
+30 Basket | basketball
+24 Foot | football
+16 Base | baseball
+14 Snow | snowball
+8 Beach | beach ball
+6 Volley | volleyball
+
+Name something people buy at the airport.
+32 Snacks | food | sandwich
+24 Water | drinks | bottle of water
+16 Magazines | books | magazine | book
+12 Coffee
+8 Souvenirs | gifts | perfume | duty free
+6 Neck pillow | travel pillow | pillow
+
+Name something kids play with outside.
+32 Ball | balls | football
+24 Bike | bicycle | scooter
+16 Jump rope | skipping rope | rope
+12 Chalk | sidewalk chalk
+8 Water guns | water pistol | sprinkler | hose
+5 Sandbox | sand | bucket
+
+Name something you might see at a train station.
+30 Trains | train
+24 Tickets | ticket | ticket machine
+18 Benches | bench | waiting room
+12 Clock | clocks | timetable
+8 Platform | platforms | tracks
+5 Coffee shop | cafe | kiosk
+
+Name something people put on toast.
+40 Butter
+24 Jam | jelly | marmalade
+14 Peanut butter
+10 Honey
+6 Avocado | avo
+4 Cheese | eggs | beans
+
+Name a thing people do in the snow.
+32 Build a snowman | snowman | snowmen
+26 Snowball fight | snowballs | throw snowballs
+16 Sledding | sledge | sled | tobogganing
+12 Skiing | ski | snowboarding
+8 Snow angels | snow angel
+4 Shovel | shovelling | shoveling | clear the drive
+
+Name something you see in a living room.
+32 Sofa | couch | settee
+26 TV | television
+14 Coffee table | table
+12 Rug | carpet
+8 Lamp | light
+5 Pictures | photos | paintings
+
+Name a type of transportation.
+34 Car
+22 Bus
+16 Train
+12 Plane | airplane
+8 Bike | bicycle
+5 Boat | ship | ferry
+
+Name something people get at the dentist.
+30 Cleaning | teeth cleaning | clean teeth | clean
+24 Filling | fillings
+16 Check up | checkup | exam
+12 X-ray | xray | x rays
+8 Toothbrush | free toothbrush | sticker
+6 Braces
+
+Name something people make resolutions about.
+38 Exercise | work out | gym | get fit
+24 Diet | lose weight | eat healthy | eat better
+14 Quit smoking | smoking
+10 Save money | money | budget
+8 Read more | reading | books
+4 Travel | learn something | new hobby
+
+Name something you might find in a car's glove box.
+30 Manual | owners manual | car manual
+24 Registration | insurance | papers | documents
+16 Sunglasses | glasses
+12 Napkins | tissues | wipes
+8 Maps | map
+6 Snacks | candy | mints | gum
+
+Name something people do with their hands when they talk.
+36 Wave | wave them around | waving
+28 Point | pointing
+14 Gesture | gestures | gesticulate
+10 Clap | clapping
+6 Fidget | play with hair
+
+Name a game you play with cards.
+30 Poker
+24 Go Fish
+16 Solitaire | patience
+12 Snap
+8 Rummy | gin rummy
+6 Old Maid | crazy eights
+
+Name a place you'd go to see a lot of fish.
+48 Aquarium | sea life centre | sea life center
+22 Ocean | sea | beach
+12 Lake | pond | river
+8 Pet shop | pet store
+6 Fish market | market | supermarket
+
+Name something that is purple.
+34 Grapes | grape
+22 Eggplant | aubergine
+16 Plum | plums
+12 Lavender | violet | flowers
+8 Dinosaur toy | toy dinosaur
+4 Amethyst | crayon
+
+Name something people do at a library.
+46 Read | reading | read books
+24 Borrow books | borrow | check out books | get books
+12 Study | studying | homework
+8 Use computers | computer | internet
+6 Be quiet | whisper | sleep
