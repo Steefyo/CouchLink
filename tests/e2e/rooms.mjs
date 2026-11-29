@@ -112,4 +112,23 @@ const seatsOnTV = (s) => s.tv.eval(`[...document.querySelectorAll('.lb-seat:not(
     await s.close();
   }
 }
+// 6. Voting: everyone votes, the most-voted game starts once all have voted.
+{
+  const s = await startSession({ players: 2 });
+  try {
+    const [ann, ben] = s.phones;
+    await ann.click('[data-pickmode="vote"]');
+    await ben.until(`document.querySelector('[data-vote="chess"]')`);
+    await ann.click('[data-vote="chess"]:not([disabled])');
+    await s.tv.until(`document.body.innerText.includes('1 of 2 voted')`);
+    await s.tv.until(`document.querySelectorAll('[data-start="chess"] .lb-vote').length === 1`);
+    await ben.click('[data-vote="chess"]:not([disabled])');
+    await s.tv.until(`!document.querySelector('.lb') && document.querySelector('.brand .muted')?.textContent.includes('Chess')`);
+    await ann.click('[data-menu]');
+    assert.ok(await ann.eval(`!!document.querySelector('[data-m="sound"]')`), 'sound switch in the menu');
+    console.log('voting: ok');
+  } finally {
+    await s.close();
+  }
+}
 console.log('rooms e2e: ok');

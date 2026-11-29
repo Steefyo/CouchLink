@@ -1,5 +1,9 @@
 // Small DOM helpers shared by the TV, the phone and the games.
 
+import { sound } from './sound.js';
+
+export { sound } from './sound.js';
+
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -14,8 +18,14 @@ export function onTap(root, selector, fn) {
   });
 }
 
-export function vibrate(pattern) {
+/** Buzzes the phone and plays a matching sound: a short buzz is "your
+ *  turn", a longer one or a pattern is an alert. Games can also call
+ *  sound('card'), sound('dice'), sound('win')… directly. */
+export function vibrate(pattern, { silent = false } = {}) {
   try { navigator.vibrate?.(pattern); } catch { /* not supported */ }
+  if (silent) return;
+  const total = [].concat(pattern).reduce((a, b) => a + (+b || 0), 0);
+  sound(total <= 80 ? 'turn' : 'alert');
 }
 
 export const COLS = 'ABCDEFGHIJ';

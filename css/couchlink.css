@@ -351,3 +351,12 @@ body.phone { background: var(--phone-bg); min-height: 100vh; min-height: 100dvh;
 .pl-search { width: 100%; font: inherit; font-size: 1rem; padding: .65em .8em; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); margin-bottom: .6rem; }
 .pl-cat { margin: .8rem 0 .4rem; font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 700; }
 .pl-cat:first-child { margin-top: 0; }
+
+/* Voting on a game */
+.lb-vote { width: .55rem; height: .55rem; border-radius: 50%; flex: none; box-shadow: 0 0 0 1.5px var(--surface); }
+.pl-mode { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+.pl-mode button { font: inherit; font-weight: 600; padding: .55rem; border-radius: 12px; border: 2px solid var(--line); background: var(--surface-2); color: var(--muted); cursor: pointer; }
+.pl-mode button.on { border-color: var(--me); color: var(--text); background: var(--phone-bg); }
+.pl-game.voted { background: var(--pill-bg); box-shadow: 0 0 0 2px var(--me) inset; }
+.pl-votes { color: var(--me-ink); }
+[data-theme=night] .pl-votes { color: var(--link); }

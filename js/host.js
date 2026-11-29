@@ -6,6 +6,7 @@ import { hostRoom, randomRoomCode, useLocalTransport } from './net.js';
 import { GAMES, COMING_SOON, CATEGORIES, gameById, iconFor, categoryOf } from './games/index.js';
 import { loadAll, logicFor } from './logic.js';
 import { esc, onTap, PLAYER_COLORS, colorById, avatar } from './ui.js';
+import { soundOn, setSound } from './sound.js';
 
 const SAVE_KEY = 'couchlink-host';
 const MAX_SEATS = 8;
@@ -64,6 +65,35 @@ function seatsFor(g) {
   return botsOk(g.id) ? seated().length : connected().length;
 }
 
+// ----------------------------------------------------------------- voting
+//
+// S.pick: 'lead' (the lead phone picks) or 'vote' (everyone votes on their
+// phone; when every phone has voted, the most-voted game starts).
+
+const votesFor = (id) => humans().filter((p) => links.has(p.pid) && S.votes?.[p.pid] === id);
+
+function tallyWinner() {
+  const counts = {};
+  for (const p of connected()) {
+    const v = S.votes?.[p.pid];
+    if (v) counts[v] = (counts[v] || 0) + 1;
+  }
+  const best = Math.max(0, ...Object.values(counts));
+  const top = Object.keys(counts).filter((id) => counts[id] === best && !blockedReason(gameById(id)));
+  return top.length ? top[Math.floor(Math.random() * top.length)] : null;
+}
+
+function maybeStartVote() {
+  if (S.pick !== 'vote' || S.screen !== 'lobby') return;
+  const voters = connected();
+  if (!voters.length || voters.some((p) => !S.votes?.[p.pid])) return;
+  const id = tallyWinner();
+  if (id) {
+    notice(`The table voted for ${gameById(id).name}.`);
+    startGame(id);
+  }
+}
+
 /** Why a game can't start right now, or '' when it can. Bots beyond the
  *  game's maximum simply sit out; too many people means it can't start. */
 function blockedReason(g) {
@@ -86,6 +116,7 @@ function addBot() {
 
 function removePlayer(pid) {
   S.players = S.players.filter((p) => p.pid !== pid);
+  if (S.votes) delete S.votes[pid];
   links.get(pid)?.close?.();
   links.delete(pid);
   // Nobody left on a phone: the room empties and goes back to the lobby.
@@ -211,7 +242,17 @@ function handle(pid, m, conn) {
       if (PLAYER_COLORS.some((c) => c.id === m.color) && !S.players.some((x) => x.color === m.color)) p.color = m.color;
       break;
     case 'start':
-      if (isLead && S.screen === 'lobby') startGame(m.gameId);
+      if (isLead && S.screen === 'lobby') startGame(m.gameId === '*vote*' ? tallyWinner() : m.gameId);
+      break;
+    case 'pickmode':
+      if (isLead && S.screen === 'lobby') { S.pick = S.pick === 'vote' ? 'lead' : 'vote'; S.votes = {}; }
+      break;
+    case 'vote':
+      if (S.pick === 'vote' && S.screen === 'lobby' && gameById(m.gameId)) {
+        S.votes = S.votes || {};
+        S.votes[pid] = S.votes[pid] === m.gameId ? null : m.gameId; // tap again to take it back
+        maybeStartVote();
+      }
       break;
     case 'lobby':
       if (isLead) toLobby();
@@ -256,7 +297,7 @@ function startGame(id) {
   S.screen = 'game';
   S.gameId = id;
   S.game = L.setup(seats);
-  S.notice = null;
+  S.votes = {};
 }
 
 function toLobby() {
@@ -374,9 +415,10 @@ function update() {
       conn.send({
         t: 'state', screen: 'lobby', room: S.room, me, players, notice: S.notice?.text, canAddBot: S.players.length < MAX_SEATS,
         cats: CATEGORIES.map(({ id, name }) => ({ id, name })),
+        pick: S.pick || 'lead', myVote: S.votes?.[pid] || null, voted: connected().filter((x) => S.votes?.[x.pid]).length, voters: connected().length,
         games: GAMES.map((x) => ({
           id: x.id, icon: iconFor(x.id), name: x.name, blurb: x.blurb, min: x.players[0], max: x.players[1], cat: categoryOf(x.id),
-          bots: botsOk(x.id), ok: !blockedReason(x), why: blockedReason(x),
+          bots: botsOk(x.id), ok: !blockedReason(x), why: blockedReason(x), votes: votesFor(x.id).length,
         })),
       });
     }
@@ -433,6 +475,7 @@ function renderTV() {
     const short = why.replace(/^Too many players \(max (\d+)\)$/, 'max $1').replace(/^Needs (\d+) more$/, '+$1');
     return `<button class="lb-row ${why ? 'wait' : 'ok'}" data-start="${g.id}" ${why ? 'disabled' : ''} title="${esc(why)}">
       <span class="lb-i">${iconFor(g.id)}</span><span class="lb-n">${esc(g.name)}</span>
+      ${votesFor(g.id).map((p) => `<i class="lb-vote" style="background:${colorById(p.color).hex}" title="${esc(p.name)}"></i>`).join('')}
       <small>${why ? esc(short) : g.players[0] === g.players[1] ? g.players[0] : `${g.players[0]}–${g.players[1]}`}</small></button>`;
   };
   const soonRow = (name) => `<div class="lb-row soon"><span class="lb-i">${iconFor(name)}</span><span class="lb-n">${esc(name)}</span><small>soon</small></div>`;
@@ -448,6 +491,7 @@ function renderTV() {
       <div class="brand">Couch<b>Link</b></div>
       <div class="muted">${n ? `${n} phone${n === 1 ? '' : 's'} linked` : 'Waiting for phones'}</div>
       <button class="btn ghost" data-demo title="Bots play game after game">▶ Watch a demo</button>
+      <button class="theme-btn" data-sound title="Sound on or off">${soundOn() ? '🔊' : '🔈'}</button>
       <button class="theme-btn" data-theme-toggle aria-label="Switch day or night mode"></button>
     </header>
     <aside class="lb-left">
@@ -466,7 +510,8 @@ function renderTV() {
       </section>
     </aside>
     <section class="lb-games">
-      <h3>${leader ? `<b>${esc(leader.name)}</b> picks a game on their phone` : 'Games'}</h3>
+      <h3>${S.pick === 'vote' && n ? `<b>Vote on your phones</b> · ${connected().filter((p) => S.votes?.[p.pid]).length} of ${n} voted`
+        : leader ? `<b>${esc(leader.name)}</b> picks a game on their phone` : 'Games'}</h3>
       <div class="lb-cats">${sections}</div>
     </section>
   </div>
@@ -479,6 +524,7 @@ function renderGameTV() {
     <header class="tv-head slim">
       <div class="brand">Couch<b>Link</b> <span class="muted">· ${esc(g.name)}</span>${S.demo ? ' <span class="demo-tag">Demo · bots playing</span>' : ''}</div>
       <div class="muted">Room ${esc(S.room)}</div>
+      <button class="theme-btn" data-sound title="Sound on or off">${soundOn() ? '🔊' : '🔈'}</button>
       <button class="theme-btn" data-theme-toggle aria-label="Switch day or night mode"></button>
       ${S.demo ? '<button class="btn ghost" data-demo>Next game</button>' : ''}
       <button class="btn ghost" data-lobby>${S.demo ? 'Stop demo' : 'End game'}</button>
@@ -504,6 +550,7 @@ onTap(app, '[data-start]', (b) => { startGame(b.dataset.start); update(); });
 onTap(app, '[data-lobby]', () => { toLobby(); update(); });
 onTap(app, '[data-addbot]', () => { addBot(); update(); });
 onTap(app, '[data-demo]', () => { startDemo(); update(); });
+onTap(app, '[data-sound]', () => { setSound(!soundOn()); renderTV(); });
 // For tests: start a demo of one game.
 window.couchlinkDemo = (id) => { startDemo(id); update(); };
 onTap(app, '[data-botnow]', () => {

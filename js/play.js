@@ -3,6 +3,7 @@
 import { joinRoom, normalizeRoomCode, useLocalTransport, relayConfigured } from './net.js';
 import { gameById } from './games/index.js';
 import { esc, onTap, PLAYER_COLORS, colorById, avatar } from './ui.js';
+import { soundOn, setSound } from './sound.js';
 
 const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
@@ -225,10 +226,12 @@ function renderLobby() {
 
   // Games by category, playable ones first, with a search box on top.
   const q = (ui.search || '').trim().toLowerCase();
-  const gameBtn = (g) => `<button class="pl-game ${g.ok ? '' : 'wait'}" data-start="${g.id}" ${g.ok ? '' : 'disabled'}>
+  const voting = L.pick === 'vote';
+  const gameBtn = (g) => `<button class="pl-game ${g.ok ? '' : 'wait'} ${voting && L.myVote === g.id ? 'voted' : ''}"
+      ${voting ? `data-vote="${g.id}"` : `data-start="${g.id}"`} ${g.ok ? '' : 'disabled'}>
       <span class="pl-icon">${g.icon || '🎲'}</span>
       <span class="pl-game-text"><b>${esc(g.name)}</b><span>${esc(g.blurb)}</span></span>
-      <small>${g.ok ? (g.min === g.max ? `${g.min}p` : `${g.min}–${g.max}p`) : esc(g.why || `Needs ${g.min}`)}${g.bots ? ' · 🤖' : ''}</small>
+      <small>${voting && g.votes ? `<b class="pl-votes">${g.votes} ✓</b> ` : ''}${g.ok ? (g.min === g.max ? `${g.min}p` : `${g.min}–${g.max}p`) : esc(g.why || `Needs ${g.min}`)}${g.bots ? ' · 🤖' : ''}</small>
     </button>`;
   const shown = L.games.filter((g) => !q || g.name.toLowerCase().includes(q) || g.blurb.toLowerCase().includes(q));
   const games = (L.cats || [{ id: null, name: '' }]).map((c) => {
@@ -240,8 +243,10 @@ function renderLobby() {
     ${meCard}
     <section><h3 class="pl-h">Your colour</h3><div class="swatches">${swatches}</div></section>
     <section><h3 class="pl-h">At the table</h3><div class="pl-people">${people}</div></section>
-    ${L.me.lead
-      ? `<section><h3 class="pl-h">Pick a game</h3>
+    ${L.me.lead ? `<div class="pl-mode"><button class="${voting ? '' : 'on'}" data-pickmode="lead">I pick</button><button class="${voting ? 'on' : ''}" data-pickmode="vote">Everyone votes</button></div>` : ''}
+    ${voting ? `<div class="pill">${L.myVote ? `You voted · ${L.voted} of ${L.voters} in` : 'Tap the game you want to play'}${L.me.lead && L.voted ? ' <button class="link" data-start="*vote*">Start the winner now</button>' : ''}</div>` : ''}
+    ${L.me.lead || voting
+      ? `<section><h3 class="pl-h">${voting ? 'Vote for a game' : 'Pick a game'}</h3>
           <input class="pl-search" type="search" placeholder="Search ${L.games.length} games" value="${esc(ui.search || '')}" autocomplete="off">
           <div class="ph-games">${games}</div></section>`
       : `<div class="pl-wait"><span class="pl-dots"><i></i><i></i><i></i></span>
@@ -253,6 +258,8 @@ function renderLobby() {
   onTap(scr, '[data-start]', (b) => send({ t: 'start', gameId: b.dataset.start }));
   onTap(scr, '[data-color]', (b) => send({ t: 'color', color: b.dataset.color }));
   onTap(scr, '[data-addbot]', () => send({ t: 'addbot' }));
+  onTap(scr, '[data-vote]', (b) => send({ t: 'vote', gameId: b.dataset.vote }));
+  onTap(scr, '[data-pickmode]', (b) => { if ((b.dataset.pickmode === 'vote') !== voting) send({ t: 'pickmode' }); });
   const search = scr.querySelector('.pl-search');
   if (searching != null && search) { search.focus(); search.setSelectionRange(searching, searching); }
   search?.addEventListener('input', () => {
@@ -294,6 +301,7 @@ function openMenu() {
   sheet.className = 'sheet';
   sheet.innerHTML = `<div class="sheet-card">
     <button class="btn" data-m="rename">Change name</button>
+    <button class="btn" data-m="sound">${soundOn() ? 'Sound off' : 'Sound on'}</button>
     <button class="btn" data-m="theme">${window.couchlinkTheme?.get() === 'night' ? 'Day mode' : 'Night mode'}</button>
     ${L.me.lead && L.screen === 'game' ? '<button class="btn" data-m="lobby">Back to lobby</button>' : ''}
     <button class="btn" data-m="leave">Leave room</button>
@@ -315,6 +323,7 @@ function openMenu() {
       if (n && n.trim()) { name = n.trim().slice(0, 16); idStore.setItem('couchlink-name', name); send({ t: 'rename', name }); }
     }
     if (m === 'theme') window.couchlinkTheme?.toggle();
+    if (m === 'sound') setSound(!soundOn());
     if (m === 'lobby') send({ t: 'lobby' });
     if (m === 'leave') leaveRoom();
   });

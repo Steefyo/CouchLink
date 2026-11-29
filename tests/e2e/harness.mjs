@@ -171,6 +171,13 @@ export async function startSession({ players = 2, game = null, names, peer = fal
   }
   if (!port) throw new Error('browser did not start');
 
+  // If the test dies or is killed, take the browser down with it, so no
+  // headless TV or phone tabs are left running.
+  const killBrowser = () => { try { proc.kill(); } catch { /* gone */ } };
+  process.once('exit', killBrowser);
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(sig, () => { killBrowser(); process.exit(130); });
+  process.once('uncaughtException', (e) => { killBrowser(); console.error(e); process.exit(1); });
+
   const tabs = [];
   const close = async () => {
     for (const t of tabs) try { t.ws.close(); } catch { /* gone */ }
