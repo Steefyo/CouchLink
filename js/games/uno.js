@@ -3,6 +3,9 @@
 // direction; the big moments (Draw Two / Draw Four landing, skips, reverses,
 // UNO calls and catches, the winning card) play out in the middle.
 // Phone: your hand with the playable cards lit, Draw, UNO! and Catch.
+// House rules (picked on the first phone): jump-in, +2 / +4 stacking, random
+// seat order and teams; the TV shows them as chips, the running stack and
+// the jump-ins, and teammates' phones show each other's hands.
 
 import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
 
@@ -52,6 +55,30 @@ const back = (cls = '', style = '') => `<div class="un-card un-back ${cls}" styl
 /** A little hash so stacked cards sit at slightly different angles. */
 const tilt = (id) => ((id * 37) % 19) - 9;
 
+// ---------------------------------------------------------- house rules
+
+const RULES = [
+  { k: 'jump_in', name: 'Jump-in', tip: 'Hold a card identical to the top one? Play it any time, out of turn. Play goes on from you.' },
+  { k: 'stack', name: '+2 stacking', tip: 'Answer a Draw Two with your own to pass the total on. Whoever can\'t, draws it all.' },
+  { k: 'stack4', name: '+4 stacking', sub: true, tip: 'A Wild Draw Four also answers a +2 or a +4 (never a +2 on a +4).' },
+  { k: 'random', name: 'Random seat order', tip: 'The play order is shuffled at the start.' },
+  { k: 'teams', name: 'Teams', tip: 'Seats 1 & 3 (& 5 & 7) against 2 & 4 (& 6 & 8). You see your partner\'s hand; either of you going out wins.' },
+];
+
+/** The house rules in play, as small chips. */
+function ruleChips(r, cls = '') {
+  const on = RULES.filter((x) => r?.[x.k]);
+  return on.length ? `<div class="un-rules ${cls}">${on.map((x) => `<span class="un-rule-chip" data-rule="${x.k}">${x.name}</span>`).join('')}</div>` : '';
+}
+
+const TEAM_NAME = ['A', 'B'];
+/** "Team Ann & Cas" */
+function teamName(v, players, t) {
+  return `Team ${v.order.filter((p) => v.players[p].team === t).map((p) => nameOf(players, p)).join(' & ')}`;
+}
+const handPts = (h) => (h || []).reduce((a, c) => a + (c.v <= 9 ? c.v : c.v <= DRAW2 ? 20 : 50), 0);
+const mates = (v, a, b) => a !== b && v.players[a]?.team != null && v.players[a]?.team === v.players[b]?.team;
+
 // --------------------------------------------------------------- shared
 
 const nameOf = (players, pid) => esc(players[pid]?.name || '?');
@@ -71,6 +98,9 @@ function say(m, players, v) {
   const t = m.target ? nameOf(players, m.target) : '';
   switch (m.kind) {
     case 'deal': return `${by} deals · ${esc(cardName(m.card))} starts the pile`;
+    case 'order': return `Seats shuffled · ${v.order.map((p) => nameOf(players, p)).join(' → ')}`;
+    case 'jump': return `${by} jumped in on ${t}'s turn!`;
+    case 'stack': return `+${m.n} on ${t} · stack or draw`;
     case 'play': return `${by} played ${m.card.c === 'wild' ? `a ${VNAME[m.card.v]} · ${Cap(m.color)}` : esc(cardName(m.card))}`;
     case 'draw': return `${by} drew a card`;
     case 'keep': return `${by} kept the card`;
@@ -83,7 +113,7 @@ function say(m, players, v) {
     case 'uno': return `${by}: UNO!`;
     case 'catch': return `${by} caught ${t} · +${m.n}`;
     case 'reshuffle': return 'The discard pile is shuffled into a new draw pile';
-    case 'win': return `${by} wins the round · +${m.n}`;
+    case 'win': return v.team_score ? `${by} goes out · Team ${TEAM_NAME[v.players[m.by]?.team] || ''} +${m.n}` : `${by} wins the round · +${m.n}`;
     default: return '';
   }
 }
@@ -94,7 +124,7 @@ function say(m, players, v) {
 // the time it was first seen, and every animation is delayed by minus its
 // age, so a redraw halfway through picks up where it was.
 
-const BIG = ['win', 'catch', 'challenge', 'wild4', 'draw2', 'uno', 'skip', 'reverse', 'reshuffle'];
+const BIG = ['win', 'jump', 'catch', 'challenge', 'wild4', 'draw2', 'stack', 'uno', 'skip', 'reverse', 'order', 'reshuffle'];
 const tvClock = { seen: -1, from: 0, at: 0, game: null };
 
 function freshMoments(v, clock) {
@@ -121,7 +151,8 @@ function renderTV(el, v, { players }) {
     el.innerHTML = `<div class="un-tv"><div class="un-felt un-setup">
       <div class="un-hero">${back('xl')}<div><h2>UNO</h2>
       <p><b>${nameOf(players, v.chooser)}</b> is choosing on their phone:</p>
-      <p class="un-modes"><span>Play to ${v.goal} points</span><span>or</span><span>One round</span></p></div></div>
+      <p class="un-modes"><span>Play to ${v.goal} points</span><span>or</span><span>One round</span></p>
+      ${ruleChips(v.rules, 'big') || '<p class="un-norules">Official rules · no house rules yet</p>'}</div></div>
       <div class="un-seats n${n}">${v.order.map((p) => seatChip(v, players, p, {})).join('')}</div>
     </div></div>`;
     return;
@@ -134,6 +165,7 @@ function renderTV(el, v, { players }) {
       const who = m.kind === 'challenge' ? (m.ok ? m.target : m.by) : m.target;
       hits[who] = { n: m.n, kind: m.kind };
     }
+    if (m.kind === 'stack') hits[m.target] = { n: m.n, kind: 'stack' };
     if (m.kind === 'skip') hits[m.target] = hits[m.target] || { skip: true };
     if (m.kind === 'uno') hits[m.by] = hits[m.by] || { uno: true };
   }
@@ -156,7 +188,9 @@ function renderTV(el, v, { players }) {
   const head = [...fresh].reverse().find((m) => m.kind === 'play' || m.kind === 'deal') || [...(v.log || [])].reverse().find((m) => m.kind === 'play' || m.kind === 'deal');
   const up = nameOf(players, v.turn);
   let status;
-  if (v.challenge) status = `<b>${nameOf(players, v.challenge.target)}</b>: take 4, or challenge ${nameOf(players, v.challenge.by)}?`;
+  if (v.challenge && v.stack && v.rules?.stack4) status = `<b>${nameOf(players, v.challenge.target)}</b>: stack a +4, take 4, or challenge ${nameOf(players, v.challenge.by)}?`;
+  else if (v.challenge) status = `<b>${nameOf(players, v.challenge.target)}</b>: take 4, or challenge ${nameOf(players, v.challenge.by)}?`;
+  else if (v.stack) status = `<b>${up}</b>: stack it, or draw ${v.stack.n}`;
   else if (v.drawing) status = `<b>${up}</b> drew a card that fits…`;
   else status = `<b>${up}</b> is up`;
   const dirTxt = v.dir > 0 ? '↻ Clockwise' : '↺ Counter-clockwise';
@@ -173,7 +207,7 @@ function renderTV(el, v, { players }) {
           <path d="M50 4 l-4 -3.2 M50 4 l-4 3.2" transform="rotate(0 50 50)"/><path d="M50 4 l-4 -3.2 M50 4 l-4 3.2" transform="rotate(120 50 50)"/><path d="M50 4 l-4 -3.2 M50 4 l-4 3.2" transform="rotate(240 50 50)"/></svg>
       </div>
         <div class="un-deck">${v.deck ? back('pile', '--r:-4deg') : '<div class="un-card un-empty"></div>'}${v.deck > 1 ? back('pile behind', '--r:3deg') : ''}<span class="un-count">${v.deck}</span></div>
-        <div class="un-discard" style="--col:var(--un-${v.color})">${under}${topCard}</div>
+        <div class="un-discard" style="--col:var(--un-${v.color})">${under}${topCard}${v.stack ? `<span class="un-stack ${fresh.some((m) => m.kind === 'stack') ? 'grow' : ''}" style="${delay(age, 0.2)}">+${v.stack.n}</span>` : ''}</div>
       </div>
       <div class="un-info">
         <div class="un-colour" style="--col:var(--un-${v.color})"><i></i>${Cap(v.color)}</div>
@@ -184,8 +218,15 @@ function renderTV(el, v, { players }) {
       </div>
       ${big ? burst(big, v, players, age) : ''}
     </div>
-    ${v.single === false ? `<div class="un-goal">Round ${v.round} · first to ${v.goal}</div>` : `<div class="un-goal">One round</div>`}
+    <div class="un-foot-tv">${ruleChips(v.rules)}${goalLine(v, players)}</div>
   </div></div>`;
+}
+
+function goalLine(v, players) {
+  if (v.team_score && v.single === false) {
+    return `<div class="un-goal">${[0, 1].map((t) => `<span class="un-team-score t${t}">${teamName(v, players, t)} <b>${v.team_score[t]}</b></span>`).join('')} · first to ${v.goal}</div>`;
+  }
+  return v.single === false ? `<div class="un-goal">Round ${v.round} · first to ${v.goal}</div>` : `<div class="un-goal">One round</div>`;
 }
 
 function seatChip(v, players, pid, { hit, age = 0 }) {
@@ -195,7 +236,7 @@ function seatChip(v, players, pid, { hit, age = 0 }) {
   const fan = Array.from({ length: k }, (_, i) => `<i style="--i:${i - (k - 1) / 2}"></i>`).join('');
   let sub = `${s.cards} card${s.cards === 1 ? '' : 's'}`;
   if (v.phase === 'setup') sub = isBot(players, pid) ? 'Bot' : 'Ready';
-  else if (on) sub = v.challenge ? 'deciding…' : v.drawing ? 'drew one…' : 'playing…';
+  else if (on) sub = v.challenge || v.stack ? 'deciding…' : v.drawing ? 'drew one…' : 'playing…';
   if (v.phase === 'round' || v.phase === 'over') {
     const won = v.result?.winner === pid;
     sub = v.phase === 'round' && s.ready ? 'Ready ✓' : won ? (v.phase === 'over' ? 'Winner!' : 'Won the round') : `${s.cards} card${s.cards === 1 ? '' : 's'} left`;
@@ -204,9 +245,12 @@ function seatChip(v, players, pid, { hit, age = 0 }) {
   let pop = '';
   if (hit?.n) pop = `<span class="un-pop ${hit.kind}" style="${delay(age, 0.35)}">+${hit.n}</span>`;
   else if (hit?.skip) pop = `<span class="un-pop skip" style="${delay(age, 0.3)}">${SVG.skip}</span>`;
-  const score = v.single === false && v.phase !== 'setup' ? `<span class="un-pts">${s.score}</span>` : '';
-  return `<div class="un-seat ${on ? 'on' : ''} ${hit ? (hit.uno ? 'called' : 'hit') : ''}" style="--pc:${colorById(players[pid]?.color).hex}; ${hit ? delay(age, 0.3) : ''}">
-    ${face(players, pid)}
+  const score = v.single === false && v.phase !== 'setup' && !v.team_score ? `<span class="un-pts">${s.score}</span>` : '';
+  const team = s.team != null ? ` t${s.team}` : '';
+  const pos = v.rules?.random && v.phase !== 'setup' ? `<span class="un-pos">${v.order.indexOf(pid) + 1}</span>` : '';
+  const tag = s.team != null ? `<span class="un-team-tag">Team ${TEAM_NAME[s.team]}</span>` : '';
+  return `<div class="un-seat ${on ? 'on' : ''}${team} ${hit ? (hit.uno ? 'called' : 'hit') : ''}" style="--pc:${colorById(players[pid]?.color).hex}; ${hit ? delay(age, 0.3) : ''}">
+    ${pos}${tag}${face(players, pid)}
     <div class="un-seat-text"><b>${nameOf(players, pid)}${badge}</b><small>${sub}</small></div>
     ${v.phase === 'setup' ? '' : `<div class="un-fan">${fan}</div>`}${score}${pop}</div>`;
 }
@@ -216,8 +260,16 @@ function burst(m, v, players, age) {
   const by = nameOf(players, m.by);
   let big, small = '', cls = m.kind;
   switch (m.kind) {
-    case 'draw2': big = '+2'; small = `${t} draws ${m.n}`; break;
-    case 'wild4': big = '+4'; small = `${t} draws ${m.n}`; break;
+    case 'draw2': big = `+${m.n || 2}`; small = `${t} draws ${m.n}`; break;
+    case 'wild4': big = `+${m.n || 4}`; small = `${t} draws ${m.n}`; break;
+    case 'stack': big = `+${m.n}!`; small = `${t}: stack it or draw ${m.n}`; break;
+    case 'jump': {
+      big = 'Jump in!';
+      const st = (v.log || []).find((x) => x.kind === 'stack' && x.seq > m.seq);
+      small = st ? `${by} jumps in · +${st.n} on ${nameOf(players, st.target)}` : `${by} jumps in · ${esc(cardName(m.card))}`;
+      break;
+    }
+    case 'order': big = '🔀'; small = v.order.map((p, i) => `${i + 1}. ${nameOf(players, p)}`).join(' · '); break;
     case 'challenge': big = m.ok ? 'Bluff!' : 'Wrong!'; small = m.ok ? `${t} draws ${m.n}` : `${by} draws ${m.n}`; break;
     case 'skip': big = SVG.skip; small = `${t} is skipped`; break;
     case 'reverse': big = SVG.reverse; small = 'Reverse!'; break;
@@ -238,25 +290,30 @@ function resultPanel(v, players, age, fresh) {
   const others = v.order.filter((p) => p !== R.winner);
   const rows = others.map((p, i) => {
     const h = R.hands[p] || [];
-    const pts = h.reduce((a, c) => a + (c.v <= 9 ? c.v : c.v <= DRAW2 ? 20 : 50), 0);
+    const partner = mates(v, p, R.winner);
+    const pts = partner ? 'team' : handPts(h);
     const shown = h.slice(0, 14).map((c) => card(c, { cls: 'mini' })).join('') + (h.length > 14 ? `<span class="un-more">+${h.length - 14}</span>` : '');
     return `<div class="un-hand-row" style="${delay(age, 0.6 + i * 0.12)}">${face(players, p)}<b>${nameOf(players, p)}</b>
       <div class="un-hand-cards">${shown || '<span class="muted">—</span>'}</div><span class="un-hand-pts">${pts}</span></div>`;
   }).join('');
-  const board = v.single === false
+  const board = v.team_score && v.single === false
+    ? `<div class="un-board">${[0, 1].map((t) => `<div class="un-bar t${t}" style="--w:${Math.min(100, (v.team_score[t] / v.goal) * 100).toFixed(1)}%">
+        <span>${teamName(v, players, t)}</span><i></i><b>${v.team_score[t]}</b></div>`).join('')}<div class="un-board-goal">First to ${v.goal}</div></div>`
+    : v.single === false
     ? `<div class="un-board">${[...v.order].sort((a, b) => v.players[b].score - v.players[a].score).map((p) => {
       const sc = v.players[p].score;
       return `<div class="un-bar" style="--pc:${colorById(players[p]?.color).hex}; --w:${Math.min(100, (sc / v.goal) * 100).toFixed(1)}%">
         <span>${nameOf(players, p)}</span><i></i><b>${sc}</b></div>`;
     }).join('')}<div class="un-board-goal">First to ${v.goal}</div></div>`
     : '';
-  const title = over ? `${winner} wins the game!` : `${winner} wins round ${v.round}!`;
+  const who = R.team != null ? teamName(v, players, R.team) : winner;
+  const title = over ? `${who} win${R.team != null ? '' : 's'} the game!` : `${who} win${R.team != null ? '' : 's'} round ${v.round}!`;
   const waiting = v.order.filter((p) => !v.players[p].ready).map((p) => nameOf(players, p));
   const foot = over ? 'Tap Play again on a phone' : waiting.length ? `Next round when everyone taps Next · waiting for ${waiting.join(', ')}` : 'Dealing…';
   return `<div class="un-result ${over ? 'over' : ''}">
     <div class="un-win">
       <div class="un-win-card ${landed ? 'land' : ''}" style="${landed ? delay(age) : ''}">${card(R.card, { cls: 'xl' })}</div>
-      <div><h2>${title}</h2><p class="un-plus">+${R.points} points</p><p class="muted">${foot}</p></div>
+      <div><h2>${title}</h2><p class="un-plus">+${R.points} points${R.team != null ? ` · ${winner} went out` : ''}</p><p class="muted">${foot}</p></div>
     </div>
     <div class="un-result-body"><div class="un-hands">${rows}</div>${board}</div>
     ${landed ? `<div class="un-confetti" style="${delay(age)}">${Array.from({ length: 24 }, (_, i) => `<i style="--x:${(i * 41) % 100}%; --d:${((i * 7) % 10) / 10}s; --c:var(--un-${COLOURS[i % 4]})"></i>`).join('')}</div>` : ''}
@@ -272,7 +329,7 @@ function freshRoot(el) {
   return root;
 }
 
-const ui = { wild: null, buzz: null, turnKey: null, catchKey: null, game: null };
+const ui = { wild: null, buzz: null, turnKey: null, catchKey: null, jumpKey: null, game: null };
 
 function renderPhone(el, v, ctx) {
   useGameCss('uno');
@@ -291,36 +348,59 @@ function renderPhone(el, v, ctx) {
   ui.turnKey = turnKey;
   if (v.catch && ui.catchKey !== v.catch) vibrate([30, 40, 30]);
   ui.catchKey = v.catch;
+  // A new chance to jump in: buzz and the alert sound, once.
+  const jumpKey = v.jump != null ? `${v.jump}:${v.top?.id}:${(v.log || []).filter((m) => m.kind === 'play' || m.kind === 'deal').pop()?.seq}` : null;
+  if (jumpKey && jumpKey !== ui.jumpKey) vibrate([60, 40, 60]);
+  ui.jumpKey = jumpKey;
   if (!v.playable?.includes(ui.wild)) ui.wild = null;
 
   const rerender = () => renderPhone(el, v, ctx);
   el = freshRoot(el);
 
   if (v.phase === 'setup') {
+    const r = v.rules || {};
+    const toggles = RULES.map((x) => {
+      const off = (x.k === 'stack4' && !r.stack) || (x.k === 'teams' && !v.teams_ok);
+      const tip = x.k === 'teams' && !v.teams_ok ? 'Needs 4, 6 or 8 players.' : x.tip;
+      return `<button class="un-toggle ${x.sub ? 'sub' : ''} ${r[x.k] && !off ? 'on' : ''}" data-rule="${x.k}" aria-pressed="${!!r[x.k] && !off}" ${off ? 'disabled' : ''}>
+        <span class="un-switch"></span><span><b>${x.name}</b><small>${tip}</small></span></button>`;
+    }).join('');
     el.innerHTML = `<div class="un-phone">
       <div class="un-ph-hero">${back('md')}<h2>UNO</h2></div>
       ${v.choose
-    ? `<p class="center muted">How long do you want to play?</p>
+    ? `<div class="un-cap">House rules · all off is the official game</div>
+         <div class="un-toggles">${toggles}</div>
+         <p class="center muted">How long do you want to play?</p>
          <button class="btn primary big" data-mode="points">Play to ${v.goal} points</button>
          <button class="btn big" data-mode="single">One round</button>
          <p class="muted small center">To ${v.goal}: the winner of each round scores the cards left in everyone else's hand.</p>`
-    : `<div class="pill">${nameOf(players, v.chooser)} is choosing how long to play</div>`}
+    : `<div class="pill">${nameOf(players, v.chooser)} is choosing the rules and how long to play</div>${ruleChips(r, 'center')}`}
     </div>`;
-    onTap(el, '[data-mode]', (b) => send({ type: 'mode', single: b.dataset.mode === 'single' }));
+    onTap(el, '[data-rule]', (b) => {
+      if (b.disabled) return;
+      const k = b.dataset.rule;
+      const next = { ...r, [k]: !r[k] };
+      if (k === 'stack' && !next.stack) next.stack4 = false;
+      send({ type: 'rules', rules: next });
+    });
+    onTap(el, '[data-mode]', (b) => send({ type: 'mode', single: b.dataset.mode === 'single', rules: r }));
     return;
   }
 
   if (v.phase === 'round' || v.phase === 'over') {
     const R = v.result;
-    const won = R?.winner === v.me;
+    const won = R?.winner === v.me || (R?.team != null && R.team === v.team);
     const mine = v.players[v.me];
+    const youWin = R?.team != null && R.winner !== v.me ? `Your team wins${v.phase === 'over' ? ' the game' : ''}!` : v.phase === 'over' ? 'You win the game!' : 'You win the round!';
     const head = won
-      ? `<div class="un-verdict win">${v.phase === 'over' ? 'You win the game!' : 'You win the round!'}<em>+${R.points}</em></div>`
+      ? `<div class="un-verdict win">${youWin}<em>+${R.points}${R?.team != null && R.winner !== v.me ? ` · ${nameOf(players, R.winner)} went out` : ''}</em></div>`
       : `<div class="un-verdict">${nameOf(players, R?.winner)} ${v.phase === 'over' ? 'wins the game' : 'wins the round'}<em>with ${R ? (R.card.c === 'wild' ? `a ${VNAME[R.card.v]}` : `a ${esc(cardName(R.card))}`) : ''}</em></div>`;
     const left = v.hand.length ? `<div class="un-cap">Left in your hand · ${v.hand.reduce((a, c) => a + (c.v <= 9 ? c.v : c.v <= DRAW2 ? 20 : 50), 0)} points for ${nameOf(players, R?.winner)}</div>
       <div class="un-hand small">${v.hand.map((c) => card(c)).join('')}</div>` : '';
     const pts = (p) => (R?.hands[p] || []).reduce((a, c) => a + (c.v <= 9 ? c.v : c.v <= DRAW2 ? 20 : 50), 0);
-    const rows = v.single === false
+    const rows = v.team_score && v.single === false
+      ? [0, 1].map((t) => `<div class="${t === v.team ? 'me' : ''}"><span><i class="un-team-dot t${t}"></i>${teamName(v, players, t)}</span><b>${v.team_score[t]}</b></div>`)
+      : v.single === false
       ? [...v.order].sort((a, b) => v.players[b].score - v.players[a].score)
         .map((p) => `<div class="${p === v.me ? 'me' : ''}"><span>${face(players, p)}${nameOf(players, p)}</span><b>${v.players[p].score}</b></div>`)
       : v.order.map((p) => `<div class="${p === v.me ? 'me' : ''}"><span>${face(players, p)}${nameOf(players, p)}</span>
@@ -340,7 +420,14 @@ function renderPhone(el, v, ctx) {
   const lit = new Set(v.playable);
   const up = nameOf(players, v.turn);
   let title, hint;
-  if (v.respond) {
+  const facingTxt = v.facing ? `${v.top.v === WILD4 ? 'a +4' : v.rules?.stack4 ? 'a +2 or a +4' : 'a +2'}` : '';
+  if (v.respond && v.facing && lit.size) {
+    title = `+${v.facing} coming your way!`;
+    hint = `Stack a +4 to pass +${v.facing + 4} on, take ${v.facing}, or challenge ${nameOf(players, v.respond)}.`;
+  } else if (v.facing) {
+    title = `+${v.facing} coming your way!`;
+    hint = lit.size ? `Stack ${facingTxt} to pass it on, or draw ${v.facing}.` : `You have nothing to stack. Draw ${v.facing}.`;
+  } else if (v.respond) {
     title = `${nameOf(players, v.respond)} played Wild Draw Four`;
     hint = `Take 4, or challenge: if ${nameOf(players, v.respond)} held a ${CNAME[v.challenge.prev]} card they draw 4 instead. If not, you draw 6.`;
   } else if (v.my_turn && v.drawn != null) {
@@ -364,12 +451,15 @@ function renderPhone(el, v, ctx) {
   const handHtml = v.hand.map((c) => {
     const on = lit.has(c.id);
     const fresh = c.id === v.drawn;
-    return card(c, { cls: `${on ? 'lit' : v.my_turn && !v.respond ? 'dim' : ''} ${fresh ? 'drawn' : ''} ${ui.wild === c.id ? 'picked' : ''}`, attrs: `data-card="${c.id}"` });
+    const jumpable = c.id === v.jump;
+    return card(c, { cls: `${on ? 'lit' : jumpable ? 'jumpable' : v.my_turn && !v.respond && !v.facing ? 'dim' : ''} ${fresh ? 'drawn' : ''} ${ui.wild === c.id ? 'picked' : ''}`, attrs: `data-card="${c.id}"` });
   }).join('');
 
   let buttons;
   if (v.respond) {
-    buttons = `<button class="btn big" data-a="accept">Draw 4</button><button class="btn primary big" data-a="challenge">Challenge</button>`;
+    buttons = `<button class="btn big" data-a="accept">Draw ${v.facing || 4}</button><button class="btn primary big" data-a="challenge">Challenge</button>`;
+  } else if (v.facing) {
+    buttons = `<button class="btn big ${lit.size ? '' : 'primary'}" data-a="accept">Draw ${v.facing}</button><button class="btn big un-unobtn ${urgent ? 'urgent' : ''} ${v.called && v.hand.length <= 2 ? 'done' : ''}" data-a="uno" ${v.can_uno ? '' : 'disabled'}>${v.called && v.hand.length <= 2 ? 'UNO ✓' : 'UNO!'}</button>`;
   } else {
     const drawBtn = v.can_keep
       ? '<button class="btn big" data-a="keep">Keep it</button>'
@@ -379,8 +469,13 @@ function renderPhone(el, v, ctx) {
 
   const others = v.order.filter((p) => p !== v.me).map((p) => {
     const s = v.players[p];
-    return `<span class="un-mini ${v.turn === p ? 'on' : ''}" style="--pc:${colorById(players[p]?.color).hex}">${face(players, p)}<b>${s.cards}</b>${s.uno ? '<em>UNO</em>' : ''}</span>`;
+    return `<span class="un-mini ${v.turn === p ? 'on' : ''} ${mates(v, p, v.me) ? 'mate' : ''}" style="--pc:${colorById(players[p]?.color).hex}">${face(players, p)}<b>${s.cards}</b>${s.uno ? '<em>UNO</em>' : ''}</span>`;
   }).join('');
+  const jumpBar = v.jump != null
+    ? `<button class="un-jump" data-jump="${v.jump}">${card(v.hand.find((c) => c.id === v.jump), { cls: 'mini' })}<span><b>Jump in!</b><small>You hold the same card · play it now</small></span></button>` : '';
+  const partners = (v.partners || []).map((pt) => `<div class="un-partner t${v.team}">
+      <div class="un-partner-head">${face(players, pt.pid)}<b>${v.partners.length > 1 ? `${nameOf(players, pt.pid)}'s hand` : `Partner's hand · ${nameOf(players, pt.pid)}`}</b><small>${pt.hand.length} card${pt.hand.length === 1 ? '' : 's'}</small></div>
+      <div class="un-partner-cards">${pt.hand.map((c) => card(c, { cls: 'mini' })).join('')}</div></div>`).join('');
 
   const picker = ui.wild != null ? `<div class="un-sheet"><div class="un-sheet-card">
       <h3>Pick a colour</h3>
@@ -388,7 +483,7 @@ function renderPhone(el, v, ctx) {
       <button class="btn ghost" data-a="cancel">Cancel</button></div></div>` : '';
 
   el.innerHTML = `<div class="un-phone ${v.my_turn ? 'turn' : ''}">
-    ${catchBar}
+    ${jumpBar}${catchBar}
     <div class="un-ph-top">
       <div class="un-ph-pile" style="--col:var(--un-${v.color})">${card(top, { cls: 'sm' })}</div>
       <div class="un-ph-text"><h2>${title}</h2><p>${hint}</p></div>
@@ -397,6 +492,8 @@ function renderPhone(el, v, ctx) {
     <p class="un-tip">${v.my_turn && lit.size && !v.respond ? 'Lit cards are playable. Tap one to play it.' : `${v.hand.length} card${v.hand.length === 1 ? '' : 's'} in your hand`}</p>
     <div class="un-buttons">${buttons}</div>
     <div class="un-others">${others}</div>
+    ${partners}
+    ${ruleChips(v.rules, 'center')}
     ${picker}
   </div>`;
 
@@ -407,6 +504,10 @@ function renderPhone(el, v, ctx) {
     if (cardObj.c === 'wild') { ui.wild = id; rerender(); return; }
     vibrate(12);
     send({ type: 'play', card: id });
+  });
+  onTap(el, '[data-jump], .un-hand .un-card.jumpable', (b) => {
+    vibrate(12, { silent: true });
+    send({ type: 'jump', card: +(b.dataset.jump ?? b.dataset.card) });
   });
   onTap(el, '[data-colour]', (b) => {
     const id = ui.wild;

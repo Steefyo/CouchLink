@@ -524,8 +524,11 @@ fn bots_play_whole_games() {
                 assert_eq!(s.phase, Phase::Over, "n={n} seed={seed} single={single} steps={steps}");
                 let w = s.winner.clone().unwrap();
                 if !single {
-                    // bots chose "to 500"
-                    assert!(s.seats[&w].score >= GOAL);
+                    // bots chose "to 500" (per team, if they picked teams)
+                    match s.win_team {
+                        Some(t) => assert!(s.team_score[t as usize] >= GOAL),
+                        None => assert!(s.seats[&w].score >= GOAL),
+                    }
                 }
                 assert_eq!(total(&s), DECK_SIZE);
                 assert!(steps < 60_000);
@@ -624,7 +627,7 @@ fn bot_draws_when_nothing_fits_and_answers_a_four() {
 fn first_bot_picks_the_mode() {
     let mut s = Uno::setup(&players(3), 1);
     assert!(Uno::bot(&mut s, "b").is_none());
-    assert!(matches!(Uno::bot(&mut s, "a"), Some(Action::Mode { single: false })));
+    assert!(matches!(Uno::bot(&mut s, "a"), Some(Action::Mode { single: false, .. })));
 }
 
 // ------------------------------------------------------------------- views
@@ -756,4 +759,683 @@ fn setup_view_names_the_chooser() {
     assert_eq!(b["choose"], false);
     assert_eq!(a["chooser"], "a");
     assert!(a["top"].is_null());
+}
+
+// ------------------------------------------------------------ house rules
+
+const JUMP: Rules = Rules { jump_in: true, stack: false, stack4: false, random: false, teams: false };
+const STACK: Rules = Rules { jump_in: false, stack: true, stack4: false, random: false, teams: false };
+const STACK4: Rules = Rules { jump_in: false, stack: true, stack4: true, random: false, teams: false };
+const BOTH: Rules = Rules { jump_in: true, stack: true, stack4: false, random: false, teams: false };
+const TEAMS: Rules = Rules { jump_in: false, stack: false, stack4: false, random: false, teams: true };
+
+/// `rigged` with house rules on (teams in lobby order: a & c against b & d).
+fn rigged_with(rules: Rules, n: usize, hands: &[&[(Col, u8)]], top: (Col, u8), turn: usize) -> State {
+    let mut s = rigged(n, hands, top, turn);
+    s.rules = rules.fixed(n);
+    if s.rules.teams {
+        s.team = s.order.iter().enumerate().map(|(i, p)| (p.clone(), (i % 2) as u8)).collect();
+    }
+    s
+}
+
+fn started_with(n: usize, seed: u64, single: bool, rules: Rules) -> State {
+    let mut s = Uno::setup(&players(n), seed);
+    act(&mut s, "a", json!({"type": "mode", "single": single, "rules": rules}));
+    s
+}
+
+fn jump(s: &mut State, pid: &str, c: Col, v: u8) {
+    let id = id_of(s, pid, c, v);
+    act(s, pid, json!({"type": "jump", "card": id}));
+}
+
+fn unchanged(s: &mut State, pid: &str, a: Value) {
+    let before = serde_json::to_string(&*s).unwrap();
+    act(s, pid, a.clone());
+    assert_eq!(serde_json::to_string(&*s).unwrap(), before, "{pid} {a} changed nothing");
+}
+
+#[test]
+fn rules_are_off_by_default_and_set_by_the_first_seat() {
+    let mut s = Uno::setup(&players(4), 1);
+    assert_eq!(s.rules, Rules::default());
+    unchanged(&mut s, "b", json!({"type": "rules", "rules": {"jump_in": true}}));
+    act(&mut s, "a", json!({"type": "rules", "rules": {"jump_in": true, "stack4": true, "teams": true}}));
+    // +4 stacking needs +2 stacking; four players may play in teams.
+    assert_eq!(s.rules, Rules { jump_in: true, teams: true, ..Rules::default() });
+    let v = serde_json::to_value(Uno::public_view(&s)).unwrap();
+    assert_eq!(v["rules"]["jump_in"], true, "the TV shows the rules as they are picked");
+    assert_eq!(v["teams_ok"], true);
+    act(&mut s, "a", json!({"type": "mode", "single": true}));
+    assert_eq!(s.phase, Phase::Play);
+    assert!(s.rules.jump_in && s.rules.teams, "the rules picked so far stand");
+    unchanged(&mut s, "a", json!({"type": "rules", "rules": {}}));
+    // Teams need an even table of four or more.
+    let mut s = Uno::setup(&players(3), 1);
+    act(&mut s, "a", json!({"type": "mode", "single": false, "rules": {"teams": true, "stack": true, "stack4": true}}));
+    assert_eq!(s.rules, STACK4);
+    assert!(s.team.is_empty());
+    assert_eq!(serde_json::to_value(Uno::public_view(&s)).unwrap()["teams_ok"], false);
+}
+
+// ---- jump-in
+
+#[test]
+fn jump_in_plays_out_of_turn_and_play_continues_from_the_jumper() {
+    let hands: &[&[(Col, u8)]] = &[&[(B, 3), (G, 1)], &[(B, 8), (Y, 4)], &[(B, 7), (Y, 2), (Y, 3)], &[(G, 4), (G, 5)]];
+    let mut s = rigged_with(JUMP, 4, hands, (B, 7), 0);
+    assert_eq!(s.jump_cards("c"), vec![id_of(&s, "c", B, 7)]);
+    assert!(s.jump_cards("b").is_empty(), "blue 8 is not identical");
+    assert!(s.jump_cards("a").is_empty(), "the player who is up just plays");
+    let b8 = id_of(&s, "b", B, 8);
+    unchanged(&mut s, "b", json!({"type": "jump", "card": b8}));
+    let c7 = id_of(&s, "c", B, 7);
+    unchanged(&mut s, "a", json!({"type": "jump", "card": c7}));
+    unchanged(&mut s, "c", json!({"type": "play", "card": c7}));
+    jump(&mut s, "c", B, 7);
+    assert_eq!(s.top().id, c7);
+    assert_eq!(s.hand("c").len(), 2);
+    assert_eq!(s.current(), "d", "play continues from the jumper; a is passed over");
+    let m = s.log.iter().rev().find(|m| m.kind == "jump").unwrap();
+    assert_eq!((m.by.as_str(), m.target.as_deref()), ("c", Some("a")));
+    assert_eq!(total(&s), DECK_SIZE);
+    // Off by default.
+    let mut s = rigged(4, hands, (B, 7), 0);
+    assert!(s.jump_cards("c").is_empty());
+    unchanged(&mut s, "c", json!({"type": "jump", "card": c7}));
+}
+
+#[test]
+fn jump_in_any_moment_even_after_a_draw_and_with_action_cards() {
+    // a has drawn a card that fits and is deciding; c jumps in with a Skip.
+    let mut s = rigged_with(JUMP, 4, &[&[(B, 1), (B, 2)], &[(G, 8)], &[(R, SKIP), (Y, 2)], &[(G, 4), (G, 5)]], (R, SKIP), 0);
+    let i = s.deck.iter().position(|c| c.c == R && c.v == 7).unwrap();
+    let c = s.deck.remove(i);
+    s.deck.push(c);
+    act(&mut s, "a", json!({"type": "draw"}));
+    assert_eq!(s.drawn, Some(c.id));
+    jump(&mut s, "c", R, SKIP);
+    assert!(s.drawn.is_none());
+    assert_eq!(s.current(), "a", "c's Skip skips d");
+    unchanged(&mut s, "a", json!({"type": "keep"}));
+    assert_eq!(s.hand("a").len(), 3, "a keeps the drawn card");
+    // A jumper going out wins the round.
+    let mut s = rigged_with(JUMP, 3, &[&[(B, 1), (B, 2)], &[(G, 8), (G, 9)], &[(R, 4)]], (R, 4), 0);
+    s.seats.get_mut("c").unwrap().called = true;
+    jump(&mut s, "c", R, 4);
+    assert_eq!(s.phase, Phase::Round);
+    assert_eq!(s.result.as_ref().unwrap().winner, "c");
+}
+
+#[test]
+fn no_jump_in_on_a_wild_or_a_four_waiting_to_be_challenged() {
+    let mut s = rigged_with(JUMP, 3, &[&[(W, WILD4), (G, 1), (B, 3)], &[(R, 2), (Y, 9)], &[(W, WILD4), (Y, 8)]], (R, 5), 0);
+    let id = id_of(&s, "a", W, WILD4);
+    act(&mut s, "a", json!({"type": "play", "card": id, "color": "blue"}));
+    assert!(s.challenge.is_some());
+    assert!(s.jump_cards("c").is_empty(), "wilds are never identical");
+    let c4 = id_of(&s, "c", W, WILD4);
+    unchanged(&mut s, "c", json!({"type": "jump", "card": c4}));
+}
+
+#[test]
+fn jump_in_lets_you_call_uno_first_and_closes_a_catch_window() {
+    let hands: &[&[(Col, u8)]] = &[&[(R, 1), (B, 2)], &[(B, 1), (G, 9), (G, 8)], &[(Y, 3), (Y, 4), (Y, 5)], &[(B, 1), (Y, 8)]];
+    let mut s = rigged_with(JUMP, 4, hands, (R, 5), 0);
+    play(&mut s, "a", R, 1); // a forgets UNO
+    assert_eq!(s.exposed.as_deref(), Some("a"));
+    // b is up. d holds a blue 1, not the red 1 on top: no jump.
+    assert!(s.jump_cards("d").is_empty());
+    play(&mut s, "b", B, 1);
+    assert!(s.exposed.is_none(), "b acted, the window closed");
+    // c is up; d has two cards, one identical to the top: d may call UNO
+    // before jumping in, and a jump-in closes a catch window like any play.
+    assert!(s.can_uno("d"));
+    act(&mut s, "d", json!({"type": "uno"}));
+    jump(&mut s, "d", B, 1);
+    assert!(s.exposed.is_none());
+    assert_eq!(s.hand("d").len(), 1);
+    assert_eq!(s.current(), "a", "c was passed over");
+}
+
+// ---- stacking
+
+#[test]
+fn draw_twos_stack_and_the_player_who_cannot_draws_them_all() {
+    let hands: &[&[(Col, u8)]] = &[&[(R, DRAW2), (R, 1)], &[(G, DRAW2), (R, 9), (W, WILD4)], &[(R, 3), (Y, 9)]];
+    let mut s = rigged_with(STACK, 3, hands, (R, 5), 0);
+    play(&mut s, "a", R, DRAW2);
+    assert_eq!(s.hand("b").len(), 3, "nothing drawn yet");
+    assert_eq!(s.current(), "b");
+    assert_eq!(s.stack, Some(Stack { n: 2, by: "a".into() }));
+    assert_eq!(s.playable("b"), vec![id_of(&s, "b", G, DRAW2)], "only a Draw Two answers it, any colour");
+    unchanged(&mut s, "b", json!({"type": "draw"}));
+    let r9 = id_of(&s, "b", R, 9);
+    unchanged(&mut s, "b", json!({"type": "play", "card": r9}));
+    let w4 = id_of(&s, "b", W, WILD4);
+    unchanged(&mut s, "b", json!({"type": "play", "card": w4, "color": "red"}));
+    unchanged(&mut s, "c", json!({"type": "accept"}));
+    let v = serde_json::to_value(Uno::private_view(&s, "b")).unwrap();
+    assert_eq!(v["facing"], 2);
+    assert_eq!(v["can_draw"], false);
+    play(&mut s, "b", G, DRAW2);
+    assert_eq!(s.color, G);
+    assert_eq!(s.current(), "c");
+    assert_eq!(s.stack.as_ref().unwrap().n, 4);
+    let m = s.log.last().unwrap();
+    assert_eq!((m.kind.as_str(), m.n, m.target.as_deref()), ("stack", 4, Some("c")));
+    let pv = serde_json::to_value(Uno::public_view(&s)).unwrap();
+    assert_eq!(pv["stack"]["n"], 4, "the TV shows the running stack");
+    // c has no Draw Two: takes the stack and loses the turn.
+    assert!(s.playable("c").is_empty());
+    act(&mut s, "c", json!({"type": "accept"}));
+    assert_eq!(s.hand("c").len(), 6);
+    assert_eq!(s.seats["c"].buzz, 1);
+    assert!(s.stack.is_none());
+    assert_eq!(s.current(), "a");
+    let m = s.log.last().unwrap();
+    assert_eq!((m.kind.as_str(), m.n, m.by.as_str()), ("draw2", 4, "b"));
+    assert_eq!(total(&s), DECK_SIZE);
+}
+
+#[test]
+fn without_four_stacking_a_four_does_not_answer_a_two() {
+    let mut s = rigged_with(STACK, 3, &[&[(R, DRAW2), (R, 1)], &[(W, WILD4), (R, 9)], &[(R, 3), (Y, 9)]], (R, 5), 0);
+    play(&mut s, "a", R, DRAW2);
+    assert!(s.playable("b").is_empty());
+    // and a fresh +4 is the standard one: challenge or take four.
+    let mut s = rigged_with(STACK, 3, &[&[(W, WILD4), (G, 1)], &[(W, WILD4), (R, 9)], &[(R, 3), (Y, 9)]], (R, 5), 0);
+    let id = id_of(&s, "a", W, WILD4);
+    act(&mut s, "a", json!({"type": "play", "card": id, "color": "blue"}));
+    assert!(s.stack.is_none() && s.challenge.is_some());
+    assert!(s.playable("b").is_empty());
+    act(&mut s, "b", json!({"type": "accept"}));
+    assert_eq!(s.hand("b").len(), 6);
+}
+
+#[test]
+fn four_stacking_goes_on_twos_and_fours_but_no_two_on_a_four() {
+    let hands: &[&[(Col, u8)]] = &[&[(R, DRAW2), (G, DRAW2), (R, 1)], &[(W, WILD4), (R, 9)], &[(W, WILD4), (Y, 9)]];
+    let mut s = rigged_with(STACK4, 3, hands, (R, 5), 0);
+    play(&mut s, "a", R, DRAW2);
+    let w4 = id_of(&s, "b", W, WILD4);
+    unchanged(&mut s, "b", json!({"type": "play", "card": w4}));
+    act(&mut s, "b", json!({"type": "play", "card": w4, "color": "yellow"}));
+    assert_eq!(s.color, Y);
+    assert_eq!(s.stack.as_ref().unwrap().n, 6);
+    assert!(s.challenge.is_none(), "a +4 on a stack can't be challenged");
+    unchanged(&mut s, "c", json!({"type": "challenge"}));
+    let c4 = id_of(&s, "c", W, WILD4);
+    act(&mut s, "c", json!({"type": "play", "card": c4, "color": "green"}));
+    assert_eq!(s.stack.as_ref().unwrap().n, 10);
+    assert_eq!(s.current(), "a");
+    assert!(s.playable("a").is_empty(), "no +2 on a +4");
+    act(&mut s, "a", json!({"type": "accept"}));
+    assert_eq!(s.hand("a").len(), 2 + 10);
+    let m = s.log.last().unwrap();
+    assert_eq!((m.kind.as_str(), m.n), ("wild4", 10));
+    assert_eq!(s.current(), "b");
+    assert_eq!(total(&s), DECK_SIZE);
+}
+
+#[test]
+fn a_fresh_four_can_be_stacked_or_challenged() {
+    let four = |bluff: bool| {
+        let a: &[(Col, u8)] = if bluff { &[(W, WILD4), (R, 1), (B, 3)] } else { &[(W, WILD4), (G, 1), (B, 3)] };
+        let mut s = rigged_with(STACK4, 3, &[a, &[(W, WILD4), (Y, 9)], &[(R, 3), (Y, 8)]], (R, 5), 0);
+        let id = id_of(&s, "a", W, WILD4);
+        act(&mut s, "a", json!({"type": "play", "card": id, "color": "blue"}));
+        assert_eq!(s.stack.as_ref().unwrap().n, 4);
+        assert!(s.challenge.is_some());
+        s
+    };
+    // b answers with its own +4: the challenge is gone, c faces eight.
+    let mut s = four(true);
+    let v = serde_json::to_value(Uno::private_view(&s, "b")).unwrap();
+    assert_eq!((v["respond"].as_str(), v["facing"].as_u64()), (Some("a"), Some(4)));
+    let b4 = id_of(&s, "b", W, WILD4);
+    act(&mut s, "b", json!({"type": "play", "card": b4, "color": "red"}));
+    assert!(s.challenge.is_none());
+    assert_eq!(s.stack.as_ref().unwrap().n, 8);
+    act(&mut s, "c", json!({"type": "accept"}));
+    assert_eq!(s.hand("c").len(), 10);
+    // A caught bluff: a draws four, the stack is gone, b plays on.
+    let mut s = four(true);
+    act(&mut s, "b", json!({"type": "challenge"}));
+    assert_eq!((s.hand("a").len(), s.hand("b").len()), (6, 2));
+    assert!(s.stack.is_none());
+    assert_eq!(s.current(), "b");
+    // An honest four: b draws six.
+    let mut s = four(false);
+    act(&mut s, "b", json!({"type": "challenge"}));
+    assert_eq!(s.hand("b").len(), 8);
+    assert!(s.stack.is_none());
+    assert_eq!(s.current(), "c");
+}
+
+#[test]
+fn going_out_on_a_stack_makes_the_next_player_draw_it_all() {
+    let mut s = rigged_with(STACK, 3, &[&[(R, DRAW2), (R, 1)], &[(G, DRAW2)], &[(R, 3), (Y, 9)]], (R, 5), 0);
+    play(&mut s, "a", R, DRAW2);
+    s.seats.get_mut("b").unwrap().called = true;
+    play(&mut s, "b", G, DRAW2);
+    assert_eq!(s.phase, Phase::Round);
+    assert_eq!(s.result.as_ref().unwrap().hands["c"].len(), 2 + 4);
+    assert!(s.stack.is_none());
+    assert_eq!(total(&s), DECK_SIZE);
+}
+
+#[test]
+fn a_first_card_draw_two_starts_a_stack() {
+    for seed in 0..400 {
+        let s = started_with(4, seed, false, STACK);
+        if s.top().v == DRAW2 {
+            assert_eq!(s.current(), "a");
+            assert_eq!(s.stack.as_ref().unwrap().n, 2);
+            assert_eq!(s.hand("a").len(), 7);
+            return;
+        }
+    }
+    panic!("no Draw Two start found");
+}
+
+// ---- jump-in with a +2
+
+#[test]
+fn jumping_in_with_a_draw_two_adds_to_the_stack() {
+    // a plays red +2 on b. c holds the other red +2 and jumps in: the stack
+    // becomes 4 and goes to d, the player after c; b draws nothing.
+    let hands: &[&[(Col, u8)]] = &[&[(R, DRAW2), (R, 1)], &[(B, 3), (Y, 9)], &[(R, DRAW2), (G, DRAW2), (Y, 3)], &[(G, 4), (G, 5)]];
+    let mut s = rigged_with(BOTH, 4, hands, (R, 5), 0);
+    play(&mut s, "a", R, DRAW2);
+    assert_eq!(s.current(), "b");
+    assert_eq!(s.jump_cards("c"), vec![id_of(&s, "c", R, DRAW2)], "only the identical red +2, not the green one");
+    let g2 = id_of(&s, "c", G, DRAW2);
+    unchanged(&mut s, "c", json!({"type": "jump", "card": g2}));
+    jump(&mut s, "c", R, DRAW2);
+    assert_eq!(s.stack, Some(Stack { n: 4, by: "c".into() }));
+    assert_eq!(s.current(), "d");
+    assert_eq!(s.hand("b").len(), 2, "b is off the hook");
+    let kinds: Vec<&str> = s.log.iter().rev().take(3).map(|m| m.kind.as_str()).collect();
+    assert_eq!(kinds, ["stack", "play", "jump"]);
+    // d can't stack (no +2): draws all four; play goes on from a.
+    act(&mut s, "d", json!({"type": "accept"}));
+    assert_eq!(s.hand("d").len(), 6);
+    assert_eq!(s.current(), "a");
+    assert_eq!(total(&s), DECK_SIZE);
+}
+
+#[test]
+fn the_target_of_a_stack_can_be_jumped_over_by_the_player_after() {
+    // a +2 on b; c holds the identical one... b answers first with a green +2,
+    // which c can't jump (not identical), so c faces 4 and stacks normally.
+    let hands: &[&[(Col, u8)]] = &[&[(R, DRAW2), (R, 1)], &[(G, DRAW2), (Y, 9)], &[(R, DRAW2), (Y, 3)], &[(G, 4), (G, 5)]];
+    let mut s = rigged_with(BOTH, 4, hands, (R, 5), 0);
+    play(&mut s, "a", R, DRAW2);
+    play(&mut s, "b", G, DRAW2);
+    assert!(s.jump_cards("c").is_empty());
+    play(&mut s, "c", R, DRAW2);
+    assert_eq!(s.stack.as_ref().unwrap().n, 6);
+    assert_eq!(s.current(), "d");
+}
+
+#[test]
+fn jumping_in_with_a_draw_two_without_stacking_hits_the_next_player() {
+    // No stacking: a's +2 hits b at once, c is up; d jumps in with the
+    // identical +2, which hits a (after d) and skips them: b plays.
+    let hands: &[&[(Col, u8)]] = &[&[(R, DRAW2), (R, 1)], &[(B, 3), (Y, 9)], &[(Y, 3), (Y, 4)], &[(R, DRAW2), (G, 5)]];
+    let mut s = rigged_with(JUMP, 4, hands, (R, 5), 0);
+    play(&mut s, "a", R, DRAW2);
+    assert_eq!(s.hand("b").len(), 4);
+    assert_eq!(s.current(), "c");
+    jump(&mut s, "d", R, DRAW2);
+    assert_eq!(s.hand("a").len(), 3);
+    assert_eq!(s.current(), "b");
+    assert!(s.stack.is_none());
+}
+
+// ---- random order
+
+#[test]
+fn random_order_is_shuffled_by_the_seed() {
+    let random = Rules { random: true, ..Rules::default() };
+    let a = started_with(6, 42, false, random);
+    let b = started_with(6, 42, false, random);
+    assert_eq!(a.order, b.order, "the same seed gives the same order");
+    let mut seen = std::collections::BTreeSet::new();
+    for seed in 0..20 {
+        let s = started_with(6, seed, false, random);
+        let mut sorted = s.order.clone();
+        sorted.sort();
+        assert_eq!(sorted, ["a", "b", "c", "d", "e", "f"]);
+        assert!(s.log.iter().any(|m| m.kind == "order"));
+        assert_eq!(s.dealer, 5, "the first in the new order plays first (unless the start card says otherwise)");
+        seen.insert(s.order.clone());
+    }
+    assert!(seen.len() > 10, "orders vary with the seed");
+    assert_eq!(started_with(6, 42, false, Rules::default()).order, ["a", "b", "c", "d", "e", "f"]);
+    let pv = serde_json::to_value(Uno::public_view(&a)).unwrap();
+    assert_eq!(pv["order"], json!(a.order), "the TV shows the order");
+}
+
+#[test]
+fn random_order_with_teams_keeps_teams_alternating() {
+    let rules = Rules { random: true, teams: true, ..Rules::default() };
+    let mut seen = std::collections::BTreeSet::new();
+    for seed in 0..30 {
+        let s = started_with(8, seed, false, rules);
+        for (i, p) in s.order.iter().enumerate() {
+            let lobby = (p.as_bytes()[0] - b'a') as usize;
+            assert_eq!(s.team[p] as usize, lobby % 2, "teams come from the lobby seats");
+            let next = &s.order[(i + 1) % 8];
+            assert!(!s.mates(p, next), "seed {seed}: teammates alternate");
+        }
+        seen.insert(s.order.clone());
+    }
+    assert!(seen.len() > 10);
+}
+
+// ---- teams
+
+#[test]
+fn teammates_see_each_others_hands_on_their_phones_only() {
+    let s = started_with(4, 5, false, TEAMS);
+    assert_eq!(s.order, ["a", "b", "c", "d"]);
+    assert!(s.mates("a", "c") && s.mates("b", "d") && !s.mates("a", "b") && !s.mates("a", "a"));
+    let a = serde_json::to_value(Uno::private_view(&s, "a")).unwrap();
+    let partners = a["partners"].as_array().unwrap();
+    assert_eq!(partners.len(), 1);
+    assert_eq!(partners[0]["pid"], "c");
+    assert_eq!(partners[0]["hand"].as_array().unwrap().len(), s.hand("c").len());
+    assert_eq!(a["team"], 0);
+    // b (other team) sees neither a's nor c's cards; the TV no hand at all.
+    let b = serde_json::to_value(Uno::private_view(&s, "b")).unwrap();
+    assert_eq!(b["partners"][0]["pid"], "d");
+    let bt = b.to_string();
+    let tv = serde_json::to_value(Uno::public_view(&s)).unwrap().to_string();
+    for p in ["a", "c"] {
+        for c in s.hand(p) {
+            let needle = format!("{{\"id\":{},\"c\":", c.id);
+            assert!(!bt.contains(&needle), "{p}'s card {} on b's phone", c.id);
+            assert!(!tv.contains(&needle), "{p}'s card {} on the TV", c.id);
+        }
+    }
+    assert!(!tv.contains("partners") && !tv.contains("\"hand\""));
+    let spect = serde_json::to_value(Uno::private_view(&s, "zz")).unwrap();
+    assert!(spect.get("partners").is_none());
+    // Without teams there are no partners.
+    let s = started(4, 5, false);
+    let a = serde_json::to_value(Uno::private_view(&s, "a")).unwrap();
+    assert_eq!(a["partners"], json!([]));
+}
+
+#[test]
+fn a_team_wins_when_either_teammate_goes_out_and_scores_the_opponents() {
+    let hands: &[&[(Col, u8)]] = &[&[(B, 3), (G, 1)], &[(B, 8), (Y, 4)], &[(R, 1)], &[(G, 4), (W, WILD)]];
+    let mut s = rigged_with(TEAMS, 4, hands, (R, 5), 2);
+    s.seats.get_mut("c").unwrap().called = true;
+    play(&mut s, "c", R, 1);
+    assert_eq!(s.phase, Phase::Round);
+    let r = s.result.clone().unwrap();
+    assert_eq!((r.winner.as_str(), r.team), ("c", Some(0)));
+    assert_eq!(r.points, 8 + 4 + 4 + 50, "b's and d's hands, not partner a's");
+    assert_eq!(s.team_score, [66, 0]);
+    assert_eq!(s.seats["c"].score, 0, "scores are per team");
+    let pv = serde_json::to_value(Uno::public_view(&s)).unwrap();
+    assert_eq!(pv["team_score"], json!([66, 0]));
+    assert_eq!(pv["players"]["a"]["team"], 0);
+    // To 500 as a team.
+    let mut s = rigged_with(TEAMS, 4, hands, (R, 5), 2);
+    s.team_score = [480, 300];
+    s.seats.get_mut("c").unwrap().called = true;
+    play(&mut s, "c", R, 1);
+    assert_eq!(s.phase, Phase::Over);
+    assert_eq!((s.winner.as_deref(), s.win_team), (Some("c"), Some(0)));
+    act(&mut s, "b", json!({"type": "rematch"}));
+    assert_eq!(s.team_score, [0, 0]);
+    assert!(s.win_team.is_none());
+    assert_eq!(s.team.len(), 4, "the teams stay");
+}
+
+#[test]
+fn nobody_catches_their_own_teammate() {
+    let mut s = rigged_with(TEAMS, 4, &[&[(R, 1), (B, 2)], &[(R, 2), (Y, 9)], &[(R, 3), (Y, 8)], &[(G, 3), (G, 8)]], (R, 5), 0);
+    play(&mut s, "a", R, 1);
+    assert!(s.catchable("c").is_none());
+    unchanged(&mut s, "c", json!({"type": "catch"}));
+    assert_eq!(s.catchable("d").as_deref(), Some("a"));
+}
+
+// ---- bots and the house rules
+
+const ALL_RULES: [&str; 5] = ["jump_in", "stack", "stack4", "random", "teams"];
+
+fn combo(k: usize) -> Rules {
+    let v = json!(ALL_RULES.iter().enumerate().map(|(i, r)| (r.to_string(), json!(k >> i & 1 == 1))).collect::<serde_json::Map<_, _>>());
+    serde_json::from_value(v).unwrap()
+}
+
+#[test]
+fn bots_play_whole_games_with_every_combination_of_rules() {
+    for k in 0..32 {
+        let rules = combo(k);
+        if rules.stack4 && !rules.stack {
+            continue;
+        }
+        for n in [2, 3, 4, 6, 8] {
+            for seed in 0..2u64 {
+                let single = seed == 0 || n > 4;
+                let seed = seed * 101 + k as u64 * 7 + n as u64;
+                let mut s = started_with(n, seed, single, rules);
+                assert_eq!(s.rules, rules.fixed(n));
+                let pids = s.order.clone();
+                let steps = bot_playout::<Uno>(&mut s, &pids, 80_000);
+                assert_eq!(s.phase, Phase::Over, "rules {rules:?} n={n} seed={seed} steps={steps}");
+                assert_eq!(total(&s), DECK_SIZE);
+                if s.rules.teams {
+                    let w = s.winner.clone().unwrap();
+                    assert_eq!(s.win_team, Some(s.team[&w]));
+                }
+                if !single {
+                    let best = if s.rules.teams { s.team_score[s.win_team.unwrap() as usize] } else { s.seats[s.winner.as_ref().unwrap()].score };
+                    assert!(best >= GOAL);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn bots_use_the_house_rules() {
+    // Over whole rounds, bots jump in and stack.
+    let all = Rules { jump_in: true, stack: true, stack4: true, random: true, teams: true };
+    let (mut jumps, mut stacks, mut big) = (0, 0, 0);
+    for seed in 0..16 {
+        let mut s = started_with(4, 300 + seed, true, all);
+        let pids = s.order.clone();
+        let mut last = 0;
+        for _ in 0..20_000 {
+            let mut acted = false;
+            for p in &pids {
+                let j = serde_json::to_string(&s).unwrap();
+                if let Ok(Some(next)) = json_bot_step::<Uno>(&j, p) {
+                    s = serde_json::from_str(&next).unwrap();
+                    acted = true;
+                }
+            }
+            for m in s.log.iter().filter(|m| m.seq > last) {
+                match m.kind.as_str() {
+                    "jump" => jumps += 1,
+                    "stack" if m.n > 4 => {
+                        stacks += 1;
+                        big = big.max(m.n);
+                    }
+                    _ => {}
+                }
+            }
+            last = s.seq;
+            if !acted {
+                break;
+            }
+        }
+        assert_eq!(s.phase, Phase::Over);
+    }
+    assert!(jumps > 3, "jumps {jumps}");
+    assert!(stacks > 3, "stacks {stacks} (biggest {big})");
+}
+
+#[test]
+fn bot_stacks_when_it_can_and_takes_the_stack_when_not() {
+    let mut s = rigged_with(STACK4, 3, &[&[(R, DRAW2), (R, 1)], &[(G, DRAW2), (W, WILD4), (R, 9)], &[(R, 3), (Y, 9)]], (R, 5), 0);
+    s.seats.get_mut("a").unwrap().called = true;
+    play(&mut s, "a", R, DRAW2);
+    let (mut twos, mut fours) = (0, 0);
+    for k in 0..40 {
+        let mut t = s.clone();
+        t.rng = Rng::new(k);
+        match Uno::bot(&mut t, "b") {
+            Some(Action::Play { card, .. }) if card == id_of(&s, "b", G, DRAW2) => twos += 1,
+            Some(Action::Play { .. }) => fours += 1,
+            Some(Action::Accept) => {}
+            other => panic!("{other:?}"),
+        }
+    }
+    assert!(twos > 30 && fours == 0, "a +2 before a +4: {twos} {fours}");
+    play(&mut s, "b", G, DRAW2);
+    assert!(matches!(Uno::bot(&mut s, "c"), Some(Action::Accept)));
+    assert!(Uno::bot(&mut s, "a").is_none());
+}
+
+#[test]
+fn bot_jumps_in_some_of_the_time() {
+    let s = rigged_with(JUMP, 3, &[&[(B, 3), (G, 1)], &[(B, 8), (Y, 4)], &[(B, 7), (Y, 2), (Y, 3)]], (B, 7), 0);
+    let mut jumps = 0;
+    for k in 0..200 {
+        let mut t = s.clone();
+        t.rng = Rng::new(k);
+        match Uno::bot(&mut t, "c") {
+            Some(Action::Jump { card }) => {
+                assert_eq!(card, id_of(&s, "c", B, 7));
+                jumps += 1;
+            }
+            None => {}
+            other => panic!("{other:?}"),
+        }
+        assert!(Uno::bot(&mut t, "b").is_none());
+    }
+    assert!((40..160).contains(&jumps), "jumps {jumps}/200");
+}
+
+#[test]
+fn bots_play_for_their_team() {
+    // Never a Draw Two or Skip on a teammate (teams set up so b is a's mate).
+    let mut s = rigged(4, &[&[(R, DRAW2), (R, SKIP), (R, 1), (G, 2)], &[(Y, 8), (Y, 4)], &[(G, 6), (Y, 2)], &[(G, 4), (B, 5)]], (R, 5), 0);
+    s.rules = TEAMS;
+    s.team = [("a", 0), ("b", 0), ("c", 1), ("d", 1)].into_iter().map(|(p, t)| (p.to_string(), t)).collect();
+    for k in 0..20 {
+        let mut t = s.clone();
+        t.rng = Rng::new(k);
+        match Uno::bot(&mut t, "a") {
+            Some(Action::Play { card, .. }) => assert_eq!(card, id_of(&s, "a", R, 1)),
+            other => panic!("{other:?}"),
+        }
+    }
+    // ...while on an opponent it plays them as usual.
+    s.team.clear();
+    s.rules = Rules::default();
+    let mut hits = 0;
+    for k in 0..20 {
+        let mut t = s.clone();
+        t.rng = Rng::new(k);
+        if let Some(Action::Play { card, .. }) = Uno::bot(&mut t, "a") {
+            hits += (card != id_of(&s, "a", R, 1)) as usize;
+        }
+    }
+    assert_eq!(hits, 20);
+    // A wild in the colour of a teammate about to go out.
+    let s = rigged_with(TEAMS, 4, &[&[(W, WILD), (B, 3), (B, 8), (B, 2)], &[(Y, 8), (Y, 4), (Y, 5)], &[(G, 6)], &[(G, 4), (B, 5), (Y, 1)]], (R, 5), 0);
+    match Uno::bot(&mut s.clone(), "a") {
+        Some(Action::Play { color, .. }) => assert_eq!(color, Some(G)),
+        other => panic!("{other:?}"),
+    }
+    // No jumping in on a teammate's turn, and no catching them.
+    let mut s = rigged_with(Rules { jump_in: true, ..TEAMS }, 4, &[&[(B, 3), (G, 1)], &[(B, 8), (Y, 4)], &[(B, 7), (Y, 2)], &[(G, 4), (G, 5)]], (B, 7), 0);
+    for k in 0..50 {
+        s.rng = Rng::new(k);
+        assert!(Uno::bot(&mut s.clone(), "c").is_none());
+    }
+    // ...but jumping in with a +2 takes a stack off a teammate.
+    let both_teams = Rules { jump_in: true, stack: true, teams: true, ..Rules::default() };
+    let mut s = rigged_with(both_teams, 4, &[&[(B, 3), (G, 1)], &[(R, DRAW2), (Y, 4), (Y, 5)], &[(B, 8), (Y, 2)], &[(R, DRAW2), (G, 5), (G, 7)]], (R, 5), 1);
+    play(&mut s, "b", R, DRAW2);
+    assert_eq!(s.current(), "c");
+    let mut jumps = 0;
+    for k in 0..50 {
+        let mut t = s.clone();
+        t.rng = Rng::new(k);
+        // d is c's opponent here: the stack sits on d's opponent, so d may jump in
+        // with half the usual eagerness; a (c's mate) can't (no +2).
+        jumps += matches!(Uno::bot(&mut t, "d"), Some(Action::Jump { .. })) as usize;
+        assert!(Uno::bot(&mut t, "a").is_none());
+    }
+    assert!(jumps > 5, "{jumps}");
+    let mut s = rigged_with(both_teams, 4, &[&[(R, DRAW2), (G, 1), (G, 2)], &[(R, DRAW2), (Y, 4), (Y, 5)], &[(B, 8), (Y, 2)], &[(G, 5), (G, 7)]], (R, 5), 1);
+    play(&mut s, "b", R, DRAW2);
+    // The stack is on c; a is c's teammate and jumps in to save them.
+    let mut saves = 0;
+    for k in 0..50 {
+        let mut t = s.clone();
+        t.rng = Rng::new(k);
+        saves += matches!(Uno::bot(&mut t, "a"), Some(Action::Jump { .. })) as usize;
+    }
+    assert!(saves > 35, "{saves}");
+}
+
+#[test]
+fn first_bot_picks_house_rules_now_and_then() {
+    let mut picked = [0; 5];
+    for seed in 0..60 {
+        let mut s = Uno::setup(&players(4), seed);
+        let Some(Action::Mode { single: false, rules: Some(r) }) = Uno::bot(&mut s, "a") else { panic!() };
+        assert_eq!(r, r.fixed(4));
+        for (i, on) in [r.jump_in, r.stack, r.stack4, r.random, r.teams].into_iter().enumerate() {
+            picked[i] += on as usize;
+        }
+    }
+    assert!(picked.iter().all(|&k| k > 5 && k < 55), "{picked:?}");
+}
+
+#[test]
+fn public_view_never_shows_a_hand_with_house_rules() {
+    let all = Rules { jump_in: true, stack: true, stack4: true, random: true, teams: true };
+    for seed in 0..20 {
+        let mut s = started_with(6, seed, false, all);
+        let pids = s.order.clone();
+        bot_playout::<Uno>(&mut s, &pids, (seed as usize * 13) % 120);
+        if s.phase != Phase::Play {
+            continue;
+        }
+        let mut public_ids: Vec<u64> = s.log.iter().filter_map(|m| m.card.map(|c| c.id as u64)).collect();
+        public_ids.push(s.top().id as u64);
+        let tv = serde_json::to_value(Uno::public_view(&s)).unwrap();
+        let mut ids = vec![];
+        collect_ids(&tv, &mut ids);
+        for id in ids {
+            assert!(public_ids.contains(&id), "seed {seed}: card {id} on the TV");
+        }
+        // Each phone: its own hand and its teammates', never an opponent's.
+        for me in &s.order {
+            let v = serde_json::to_value(Uno::private_view(&s, me)).unwrap();
+            let mut ids = vec![];
+            collect_ids(&v, &mut ids);
+            for id in ids {
+                let owner = s.order.iter().find(|p| s.hand(p).iter().any(|c| c.id as u64 == id));
+                match owner {
+                    Some(o) => assert!(o == me || s.mates(me, o) || public_ids.contains(&id), "seed {seed}: {o}'s card {id} on {me}'s phone"),
+                    None => assert!(public_ids.contains(&id), "seed {seed}: card {id} on {me}'s phone"),
+                }
+            }
+        }
+    }
 }

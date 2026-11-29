@@ -12,6 +12,18 @@
   <img src="phone-hand-night.png" alt="A phone in night mode, waiting for its turn" width="200">
 </p>
 
+With house rules:
+
+| Stacking at night | A jump-in | Teams |
+| --- | --- | --- |
+| <img src="tv-stack-night.png" alt="The TV at night with a +4 stack on the discard pile" width="280"> | <img src="tv-jump.png" alt="The TV as a player jumps in" width="280"> | <img src="tv-teams.png" alt="The TV in a team game: team tags on the seats and team scores" width="280"> |
+
+<p>
+  <img src="phone-rules.png" alt="The first phone picking house rules" width="200">
+  <img src="phone-jump.png" alt="A phone flashing the Jump in button" width="200">
+  <img src="phone-partner.png" alt="A phone in a team game with the partner's hand below" width="200">
+</p>
+
 ## On the TV
 
 Every player along the top with their card count, a little fan of card backs and an UNO badge once they have called it; the player whose turn it is is outlined. In the middle, the draw pile and the discard pile glowing in the colour in play, inside a ring of arrows that turns with the direction of play. Beside them: the colour, the last card played, who is up and the last few things that happened. The big moments play out in the middle: a +2 or +4 landing (the victim's seat shakes and shows the cards drawn), a skip, a reverse spinning the ring the other way, UNO calls, catches, challenges, and the winning card with every other hand turned over for the scoring.
@@ -23,6 +35,7 @@ Every player along the top with their card count, a little fan of card backs and
 - **Catch!:** when someone holds one card without calling UNO, every other phone flashes a Catch button. The first tap makes them draw two.
 - **Wild Draw Four:** if one is played on you, choose **Draw 4** or **Challenge**.
 - Your phone vibrates whenever you have to draw, and when it becomes your turn.
+- With house rules: a big **Jump in!** button when you hold the card just played (with a buzz and an alert, once per chance); **Draw N** or a lit +2 / +4 when a stack comes your way; and in teams a **Partner's hand** strip under your own.
 
 ## Rules
 
@@ -34,11 +47,23 @@ Every player along the top with their card count, a little fan of card backs and
 - When the draw pile runs out, the discard pile (all but the top card) is shuffled into a new one.
 - The first player out of cards wins the round and scores the cards left in the other hands: numbers at face value, Skip / Reverse / Draw Two 20, Wilds 50. A final Draw Two or Draw Four still makes the next player draw.
 - The first player picks the length on their phone: **to 500 points** (rounds continue, the deal passing on, until someone reaches 500) or **one round**.
-- Simplifications: no stacking of Draw cards (as in the official rules), and a Wild turned up as the first card goes back into the deck. The first card otherwise counts as if the dealer had played it.
+- Simplifications: no stacking of Draw cards (as in the official rules; see House rules), and a Wild turned up as the first card goes back into the deck. The first card otherwise counts as if the dealer had played it.
+
+## House rules
+
+The first phone picks them in the setup, next to the length of the game; each is off by default, so the plain setup is the official game. The TV shows the ones in play as chips (live while they are picked, then along the bottom of the table).
+
+- **Jump-in:** if you hold a card identical to the top of the discard pile (same colour and same number or symbol; never a Wild or Wild Draw Four), you may play it at any moment, out of turn: your phone flashes **Jump in!**. It counts as if you had played it on your own turn, so play continues from you and whoever was up is passed over; a Skip, Reverse or Draw Two you jump in with acts from your seat. Not while a Wild Draw Four waits to be challenged. A jump-in closes an open "catch them without UNO" window like any play, and you may call UNO before jumping in with your second-to-last card. The TV makes it a big moment.
+- **+2 stacking:** a Draw Two no longer lands at once. Its target may answer with any Draw Two (any colour), passing the total on to the next player (+2 each time), or tap **Draw N** to take the whole stack and miss their turn. A Draw Two turned up as the first card starts a stack of two for the first player. The TV shows the running stack on the pile ("+6").
+  - **+4 stacking** (an extra, with +2 stacking only): a Wild Draw Four may also answer a stack, on a +4 or on a +2 (never a +2 on a +4); its player still picks the colour. Only a fresh Wild Draw Four can be challenged; whoever answers one with their own +4 gives up the challenge, and a +4 played on a stack can't be challenged. A challenge settles the four (bluff: the bluffer draws 4) or six (honest: the challenger draws 6) as usual and ends the stack.
+  - Going out with a Draw card on a stack makes the next player draw the whole stack.
+- **Jump-in with a +2:** with both rules on, a Draw Two identical to the one on a pending stack (same colour) can be jumped in by anyone: the stack grows by two and passes to the player after the one who jumped in, and the player it was aimed at is off the hook.
+- **Random seat order:** the play order is shuffled when the game starts (and again on Play again). The TV announces the new order and numbers the seats.
+- **Teams** (4, 6 or 8 players): lobby seats 1, 3, 5, 7 play against seats 2, 4, 6, 8, and teammates alternate in the order (with random order on, each team is shuffled and the starting team drawn). Your phone shows your teammates' hands; the TV and the other team never see them. You can't catch your own teammate without UNO. When either teammate goes out, the team wins the round and scores the opponents' hands (not the partner's); the team score goes to 500.
 
 ## Bots
 
-Bots can fill any seat. A bot plays the card that keeps play in the colour it holds most of and sheds high-scoring cards early; it saves its wilds for when nothing else fits, and turns on Skips, Reverses and Draw cards when the next player is down to one or two cards. It never bluffs a Wild Draw Four, challenges one now and then, picks the colour it holds most of after a wild, usually calls UNO in time (sometimes late, so you can catch it) and catches anyone who forgets. It only sees its own hand and the table.
+Bots can fill any seat. A bot plays the card that keeps play in the colour it holds most of and sheds high-scoring cards early; it saves its wilds for when nothing else fits, and turns on Skips, Reverses and Draw cards when the next player is down to one or two cards. It never bluffs a Wild Draw Four, challenges one now and then, picks the colour it holds most of after a wild, usually calls UNO in time (sometimes late, so you can catch it) and catches anyone who forgets. With house rules it jumps in about half the times it can (so people get the first chance; the TV asks bots about once a second), answers a stack with a +2 when it holds one (a +4 only when it has no +2), and in teams plays for its side: it never hits a teammate with a Skip or a Draw card, calls a wild in the colour of a teammate about to go out, doesn't jump in on a teammate's turn except to take a stack off them, and never catches its partner. An all-bot table picks the house rules at random. It only sees its own hand, its teammates' hands and the table.
 
 ## Code
 
