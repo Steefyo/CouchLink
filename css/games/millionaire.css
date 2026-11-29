@@ -101,7 +101,7 @@
 .mm-lights i:nth-child(1) { left: 2%; transform: rotate(18deg); animation-delay: -3s; opacity: .35; }
 .mm-lights i:nth-child(3) { left: 68%; transform: rotate(-18deg); animation-delay: -6s; opacity: .35; }
 @keyframes mm-sweep { from { translate: -1.5em 0; } to { translate: 1.5em 0; } }
-.mm-stage > *:not(.mm-lights):not(.mm-confetti):not(.mm-banner) { position: relative; z-index: 1; }
+.mm-stage > *:not(.mm-lights):not(.mm-confetti):not(.mm-banner):not(.mm-spot) { position: relative; z-index: 1; }
 
 /* Plates: the question bar and the four answers. */
 .mm-plate {
