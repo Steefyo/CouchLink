@@ -41,6 +41,7 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | ⚫ | **[Go](docs/games/go/README.md)** | 2 | <img src="docs/games/go/tv-night.png" width="220" alt="Go on the main screen"> |
 | 🧑 | **[Guess Who](docs/games/guess-who/README.md)** | 2–8 | <img src="docs/games/guess-who/tv-night.png" width="220" alt="Guess Who on the main screen"> |
 | 🪢 | **[Hangman](docs/games/hangman/README.md)** | 1–8 | <img src="docs/games/hangman/tv-night.png" width="220" alt="Hangman on the main screen"> |
+| 🏇 | **[Horse Race](docs/games/horse-race/README.md)** | 2–8 | <img src="docs/games/horse-race/tv-night.png" width="220" alt="Horse Race on the main screen"> |
 | 🤥 | **[Liar's Dice](docs/games/liars-dice/README.md)** | 2–8 | <img src="docs/games/liars-dice/tv-night.png" width="220" alt="Liar's Dice on the main screen"> |
 | 🟩 | **[Lingo](docs/games/lingo/README.md)** | 1–8 | <img src="docs/games/lingo/tv-night.png" width="220" alt="Lingo on the main screen"> |
 | 🏠 | **[Ludo](docs/games/ludo/README.md)** | 2–4 | <img src="docs/games/ludo/tv-night.png" width="220" alt="Ludo on the main screen"> |
@@ -62,7 +63,7 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | 🔠 | **[Wordle](docs/games/wordle/README.md)** | 1–8 | <img src="docs/games/wordle/tv-night.png" width="220" alt="Wordle on the main screen"> |
 | 帥 | **[Xiangqi](docs/games/xiangqi/README.md)** | 2 | <img src="docs/games/xiangqi/tv-night.png" width="220" alt="Xiangqi on the main screen"> |
 | 🎲 | **[Yahtzee](docs/games/yahtzee/README.md)** | 1–8 | <img src="docs/games/yahtzee/tv-night.png" width="220" alt="Yahtzee on the main screen"> |
-| | Bridge, Card Draft, Clue, Family Feud, The Game of Life, Ganzenbord, Hitster, Horse Race, Labyrinth, Old Maid, Rummikub, Rummy, Spell Duel, Wheel of Fortune, Who Wants to Be a Millionaire | | Coming soon |
+| | Bridge, Card Draft, Clue, Family Feud, The Game of Life, Ganzenbord, Hitster, Labyrinth, Old Maid, Rummikub, Rummy, Spell Duel, Wheel of Fortune, Who Wants to Be a Millionaire | | Coming soon |
 <!-- /games -->
 
 ## Hosting on GitHub Pages
