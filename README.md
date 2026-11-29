@@ -35,7 +35,7 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | 🕵️ | **[Codenames](docs/games/codenames/README.md)** | 4–8 | <img src="docs/games/codenames/tv-night.png" width="220" alt="Codenames on the TV"> |
 | 🟡 | **[Connect 4](docs/games/connect-four/README.md)** | 2 | <img src="docs/games/connect-four/tv-night.png" width="220" alt="Connect 4 on the TV"> |
 | 🁣 | **[Dominoes](docs/games/dominoes/README.md)** | 2–4 | <img src="docs/games/dominoes/tv-night.png" width="220" alt="Dominoes on the TV"> |
-| 🚗 | **The Game of Life** | 2–6 |  |
+| 🚗 | **[The Game of Life](docs/games/game-of-life/README.md)** | 2–6 | <img src="docs/games/game-of-life/tv-night.png" width="220" alt="The Game of Life on the TV"> |
 | 🎤 | **[Game Show](docs/games/game-show/README.md)** | 1–8 | <img src="docs/games/game-show/tv-night.png" width="220" alt="Game Show on the TV"> |
 | ⚫ | **[Go](docs/games/go/README.md)** | 2 | <img src="docs/games/go/tv-night.png" width="220" alt="Go on the TV"> |
 | 🪢 | **[Hangman](docs/games/hangman/README.md)** | 1–8 | <img src="docs/games/hangman/tv-night.png" width="220" alt="Hangman on the TV"> |

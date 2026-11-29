@@ -1,4 +1,4 @@
-// Plays The Game of Life through real TV and phone tabs.
+// Plays The Game of Life through real main-screen and phone tabs.
 //   node tests/e2e/game-of-life.mjs                # check
 //   node tests/e2e/game-of-life.mjs --screenshots  # also refresh docs/games/game-of-life/*.png
 import assert from 'node:assert/strict';
@@ -51,10 +51,10 @@ const handTexts = (p) => p.eval(`[...document.querySelectorAll('.gl-acard span')
         if (did === 'spin') spins++;
         else if (did !== 'done') choices++;
         log(`${['Ann', 'Ben', 'Cas'][i]}: ${did}`);
-        // The TV never shows a held action card.
+        // The main screen never shows a held action card.
         const tvText = await s.tv.text();
-        for (const ph of phones) for (const t of await handTexts(ph)) assert.ok(!tvText.includes(t), `TV leaks a held card: ${t}`);
-        assert.equal(await has(s.tv, '.gl-acard, [data-a]'), false, 'TV shows phone-only controls');
+        for (const ph of phones) for (const t of await handTexts(ph)) assert.ok(!tvText.includes(t), `main screen leaks a held card: ${t}`);
+        assert.equal(await has(s.tv, '.gl-acard, [data-a]'), false, 'main screen shows phone-only controls');
         if (DOCS && !shotTv && did === 'spin' && spins >= 14) {
           shotTv = true;
           await s.theme('night');

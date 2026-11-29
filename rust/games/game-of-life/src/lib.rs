@@ -680,7 +680,9 @@ fn act(s: &mut State, p: usize, a: Action) {
             let Some(&c) = options.get(pick as usize) else { return };
             s.players[p].career = Some(c);
             s.players[p].salary = CAREERS[c as usize].salary;
-            s.say(format!("{who} becomes a {} earning {}.", CAREERS[c as usize].name, money(CAREERS[c as usize].salary)));
+            let job = CAREERS[c as usize].name;
+            let a = if job.starts_with(['A', 'E', 'I', 'O', 'U']) { "an" } else { "a" };
+            s.say(format!("{who} becomes {a} {job} earning {}.", money(CAREERS[c as usize].salary)));
             s.ev(Ev::Career { pid: s.pid(p), career: c });
             s.buzz(p);
             s.next_turn();

@@ -296,30 +296,29 @@ pub struct Career {
     pub name: &'static str,
     pub salary: i64,
     pub degree: bool,
-    pub icon: &'static str,
 }
 
-const fn job(name: &'static str, salary: i64, degree: bool, icon: &'static str) -> Career {
-    Career { name, salary, degree, icon }
+const fn job(name: &'static str, salary: i64, degree: bool) -> Career {
+    Career { name, salary, degree }
 }
 
 pub const CAREERS: [Career; 16] = [
-    job("Bike Courier", 30_000, false, "🚲"),
-    job("Lifeguard", 35_000, false, "🛟"),
-    job("Food Truck Cook", 40_000, false, "🌮"),
-    job("Tour Guide", 35_000, false, "🗺️"),
-    job("Carpenter", 45_000, false, "🪚"),
-    job("Gardener", 40_000, false, "🌻"),
-    job("Bus Driver", 45_000, false, "🚌"),
-    job("Baker", 40_000, false, "🥐"),
-    job("Architect", 85_000, true, "📐"),
-    job("Marine Biologist", 70_000, true, "🐋"),
-    job("Software Engineer", 100_000, true, "💻"),
-    job("Pharmacist", 80_000, true, "💊"),
-    job("Airline Pilot", 110_000, true, "✈️"),
-    job("Journalist", 65_000, true, "📰"),
-    job("Astronomer", 75_000, true, "🔭"),
-    job("Dentist", 95_000, true, "🦷"),
+    job("Bike Courier", 30_000, false),
+    job("Lifeguard", 35_000, false),
+    job("Food Truck Cook", 40_000, false),
+    job("Tour Guide", 35_000, false),
+    job("Carpenter", 45_000, false),
+    job("Gardener", 40_000, false),
+    job("Bus Driver", 45_000, false),
+    job("Baker", 40_000, false),
+    job("Architect", 85_000, true),
+    job("Marine Biologist", 70_000, true),
+    job("Software Engineer", 100_000, true),
+    job("Pharmacist", 80_000, true),
+    job("Airline Pilot", 110_000, true),
+    job("Journalist", 65_000, true),
+    job("Astronomer", 75_000, true),
+    job("Dentist", 95_000, true),
 ];
 
 // -------------------------------------------------------------- houses
@@ -331,24 +330,23 @@ pub struct HouseCard {
     /// Sale price at retirement on a spin of 1–5 / 6–10.
     pub low: i64,
     pub high: i64,
-    pub icon: &'static str,
 }
 
-const fn home(name: &'static str, price: i64, low: i64, high: i64, icon: &'static str) -> HouseCard {
-    HouseCard { name, price, low, high, icon }
+const fn home(name: &'static str, price: i64, low: i64, high: i64) -> HouseCard {
+    HouseCard { name, price, low, high }
 }
 
 pub const HOUSES: [HouseCard; 10] = [
-    home("Treehouse Loft", 60_000, 45_000, 95_000, "🌳"),
-    home("Canal Houseboat", 90_000, 70_000, 130_000, "⛵"),
-    home("Brick Row House", 140_000, 110_000, 190_000, "🧱"),
-    home("Prairie Farmhouse", 180_000, 150_000, 250_000, "🌾"),
-    home("Seaside Cottage", 240_000, 190_000, 330_000, "🐚"),
-    home("Desert Dome", 200_000, 140_000, 300_000, "🌵"),
-    home("City Penthouse", 320_000, 260_000, 440_000, "🏙️"),
-    home("Hillside Villa", 420_000, 330_000, 580_000, "🏡"),
-    home("Lighthouse Retreat", 520_000, 400_000, 720_000, "🗼"),
-    home("Mountain Chalet", 360_000, 280_000, 500_000, "🏔️"),
+    home("Treehouse Loft", 60_000, 45_000, 95_000),
+    home("Canal Houseboat", 90_000, 70_000, 130_000),
+    home("Brick Row House", 140_000, 110_000, 190_000),
+    home("Prairie Farmhouse", 180_000, 150_000, 250_000),
+    home("Seaside Cottage", 240_000, 190_000, 330_000),
+    home("Desert Dome", 200_000, 140_000, 300_000),
+    home("City Penthouse", 320_000, 260_000, 440_000),
+    home("Hillside Villa", 420_000, 330_000, 580_000),
+    home("Lighthouse Retreat", 520_000, 400_000, 720_000),
+    home("Mountain Chalet", 360_000, 280_000, 500_000),
 ];
 
 // -------------------------------------------------------- action cards

@@ -21,26 +21,51 @@ const LANE_BLURB = {
 
 const STOP_LABEL = { start: 'Start', jobfair: 'Job fair', graduation: 'Graduation', wedding: 'Wedding', house: 'Buy a house', retire: 'Retire' };
 
+// Line icons (24x24, currentColor): drawn, so every screen renders them the same.
+const ICON = {
+  start: '<path d="M6 21V4"/><path d="M6 4h11l-2.5 4 2.5 4H6"/>',
+  fork: '<path d="M12 21v-8M12 13L6 4M12 13l6-9"/>',
+  kids: '<circle cx="8" cy="7" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M2.5 20c0-3.5 2.5-6 5.5-6s5.5 2.5 5.5 6M13.5 20c0-2.8 1.6-5 3.5-5s3.5 2.2 3.5 5"/>',
+  baby: '<circle cx="12" cy="8" r="4.2"/><path d="M5 21c0-4 3.1-6.8 7-6.8s7 2.8 7 6.8"/>',
+  card: '<rect x="5.5" y="3" width="13" height="18" rx="2"/><path d="M12 7.5l1.3 2.7 3 .4-2.2 2 .6 2.9-2.7-1.5-2.7 1.5.6-2.9-2.2-2 3-.4z" fill="currentColor" stroke="none"/>',
+  shield: '<path d="M12 3l7.5 3v5.5c0 4.8-3.2 8-7.5 9.8-4.3-1.8-7.5-5-7.5-9.8V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+  chart: '<path d="M3 20h18"/><path d="M5 16l5-5 3.5 3L20 7"/><path d="M15 7h5v5"/>',
+  key: '<circle cx="8" cy="12" r="4.5"/><path d="M12.5 12H21M18 12v3.5M21 12v2.5"/>',
+  warn: '<path d="M12 3.5L21.5 20h-19z"/><path d="M12 10v4.5M12 17.4v.2"/>',
+  dice: '<rect x="4" y="4" width="16" height="16" rx="3.5"/><g fill="currentColor" stroke="none"><circle cx="8.5" cy="8.5" r="1.4"/><circle cx="15.5" cy="15.5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="15.5" cy="8.5" r="1.4"/><circle cx="8.5" cy="15.5" r="1.4"/></g>',
+  raise: '<path d="M12 20V5M6 11l6-6 6 6"/>',
+  job: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V4.5h6V7M3 13h18"/>',
+  cap: '<path d="M2 9.5l10-5 10 5-10 5z"/><path d="M6 11.5v5c3.5 2.3 8.5 2.3 12 0v-5M22 9.5v6"/>',
+  ring: '<circle cx="12" cy="15" r="6"/><path d="M9.5 5.5l2.5 3 2.5-3L12 3z"/>',
+  house: '<path d="M3 11.5l9-8 9 8"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/>',
+  sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  car: '<path d="M3 16v-4l2.5-5h13l2.5 5v4z"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M5 12h14"/>',
+  family: '<circle cx="8" cy="6.5" r="3"/><circle cx="16" cy="6.5" r="3"/><path d="M2.5 20c0-4 2.4-7 5.5-7s5.5 3 5.5 7M10.5 20c0-4 2.4-7 5.5-7s5.5 3 5.5 7"/>',
+  bag: '<rect x="4" y="8" width="16" height="12" rx="2"/><path d="M9 8V5.5h6V8"/>',
+};
+const ico = (name, cls = '') => `<svg viewBox="0 0 24 24" class="gl-i ${cls}" aria-hidden="true">${ICON[name] || ''}</svg>`;
+
+/** A space's mark: a character, or an icon name prefixed with '@'. */
 function glyph(q) {
   switch (q.k) {
-    case 'start': return '🚦';
-    case 'fork': return '⑂';
+    case 'start': return '@start';
+    case 'fork': return '@fork';
     case 'payday': return '$';
     case 'event': return q.amount >= 0 ? '+' : '−';
-    case 'kids': return '👨‍👧';
-    case 'baby': return '👶';
-    case 'action': return '★';
-    case 'insure': return '🛡️';
-    case 'invest': return '📈';
-    case 'open': return '🔑';
-    case 'risk': return '⚠️';
-    case 'gamble': return '🎲';
-    case 'raise': return '⬆';
-    case 'jobfair': return '💼';
-    case 'graduation': return '🎓';
-    case 'wedding': return '💍';
-    case 'house': return '🏠';
-    case 'retire': return '🌴';
+    case 'kids': return '@kids';
+    case 'baby': return '@baby';
+    case 'action': return '@card';
+    case 'insure': return '@shield';
+    case 'invest': return '@chart';
+    case 'open': return '@key';
+    case 'risk': return '@warn';
+    case 'gamble': return '@dice';
+    case 'raise': return '@raise';
+    case 'jobfair': return '@job';
+    case 'graduation': return '@cap';
+    case 'wedding': return '@ring';
+    case 'house': return '@house';
+    case 'retire': return '@sun';
     default: return '';
   }
 }
@@ -195,16 +220,16 @@ function displayAt(now) {
       case 'covered': if (live) banner = { k, cls: 'good', html: `<span>${esc(e.text)}</span><b>Covered!</b><small>${who}</small>` }; break;
       case 'loan': if (live) banner = { k, cls: 'bad small', html: `${who} borrows <b>${money(e.count * v.rules.loan)}</b> from the bank` }; break;
       case 'repay': if (live) banner = { k, cls: 'small', html: `${who} repays a loan` }; break;
-      case 'baby': if (live) banner = { k, cls: 'baby big', html: `<span class="gl-bemoji">${'👶'.repeat(e.kids)}</span><b>${esc(e.text)}</b><small>${who}</small>` }; break;
-      case 'wedding': if (live) banner = { k, cls: 'wed big', html: `<span class="gl-bemoji">💍</span><b>${nm(e.pid)} gets married!</b><span>Gifts of ${money(e.gift)} from everyone · ${signed(e.total)}</span>` }; break;
+      case 'baby': if (live) banner = { k, cls: 'baby big', html: `<span class="gl-bemoji">${ico('baby').repeat(e.kids)}</span><b>${esc(e.text)}</b><small>${who}</small>` }; break;
+      case 'wedding': if (live) banner = { k, cls: 'wed big', html: `<span class="gl-bemoji">${ico('ring')}</span><b>${nm(e.pid)} gets married!</b><span>Gifts of ${money(e.gift)} from everyone · ${signed(e.total)}</span>` }; break;
       case 'career': {
         const c = v.careers[e.career];
-        if (live) banner = { k, cls: 'big', html: `<span class="gl-bemoji">${c.icon}</span><b>${esc(c.name)}</b><span>${who} · salary ${money(c.salary)}</span>` };
+        if (live) banner = { k, cls: 'big', html: `<span class="gl-bemoji">${ico('job')}</span><b>${esc(c.name)}</b><span>${who} · salary ${money(c.salary)}</span>` };
         break;
       }
       case 'house': {
         const h = v.houses[e.house];
-        if (live) banner = { k, cls: 'big', html: `<span class="gl-bemoji">${h.icon}</span><b>${esc(h.name)}</b><span>${who} buys it for ${money(h.price)}</span>` };
+        if (live) banner = { k, cls: 'big', html: `<span class="gl-bemoji">${ico('house')}</span><b>${esc(h.name)}</b><span>${who} buys it for ${money(h.price)}</span>` };
         break;
       }
       case 'sell': {
@@ -219,7 +244,7 @@ function displayAt(now) {
       case 'play': if (live) banner = { k, cls: 'card', html: `<small>Action card</small><b>${esc(CARD_TITLE[e.card] || e.card)}</b><span>${who}</span>` }; break;
       case 'gamble': if (live) banner = { k, cls: e.win ? 'good big' : 'bad big', html: `<span>${esc(e.text)}</span><b>${signed(e.amount)}</b><small>${who} ${e.win ? 'wins' : 'loses'}</small>` }; break;
       case 'raise': if (live) banner = { k, cls: 'good', html: `<span>${esc(e.text)}</span><b>+${money(e.amount)} salary</b><small>${who}</small>` }; break;
-      case 'retire': if (live) banner = { k, cls: 'wed big', html: `<span class="gl-bemoji">🌴</span><b>${nm(e.pid)} retires ${ordinal(e.place)}</b><span>Bonus ${money(e.bonus)}${e.kids ? ` · kids ${signed(e.kids)}` : ''}${e.repaid ? ` · loans −${money(e.repaid)}` : ''}</span>` }; break;
+      case 'retire': if (live) banner = { k, cls: 'wed big', html: `<span class="gl-bemoji">${ico('sun')}</span><b>${nm(e.pid)} retires ${ordinal(e.place)}</b><span>Bonus ${money(e.bonus)}${e.kids ? ` · kids ${signed(e.kids)}` : ''}${e.repaid ? ` · loans −${money(e.repaid)}` : ''}</span>` }; break;
       default: break;
     }
   }
@@ -246,6 +271,16 @@ function tvSounds(now) {
   }
 }
 
+function markSvg(q, big) {
+  const g = glyph(q);
+  if (g.startsWith('@')) {
+    const sz = big ? 32 : 22;
+    return `<svg x="${q.x - sz / 2}" y="${q.y - sz / 2}" width="${sz}" height="${sz}" viewBox="0 0 24 24" class="gl-mark">${ICON[g.slice(1)]}</svg>`;
+  }
+  return `<text x="${q.x}" y="${q.y}" class="gl-gl ${big ? 'big' : ''}">${g}</text>`;
+}
+const markHtml = (q) => { const g = glyph(q); return g.startsWith('@') ? ico(g.slice(1)) : esc(g); };
+
 function boardSvg(v) {
   const B = v.board;
   const roads = [], tint = [], spaces = [], labels = [];
@@ -261,7 +296,7 @@ function boardSvg(v) {
     const c = cat(q);
     const big = c === 'stop';
     const r = big ? 27 : 18;
-    spaces.push(`<g class="gl-sp ${c} k-${q.k}" data-sp="${q.i}"><circle cx="${q.x}" cy="${q.y}" r="${r}"/><text x="${q.x}" y="${q.y}" class="gl-gl ${big ? 'big' : ''}">${glyph(q)}</text></g>`);
+    spaces.push(`<g class="gl-sp ${c} k-${q.k}" data-sp="${q.i}"><circle cx="${q.x}" cy="${q.y}" r="${r}"/>${markSvg(q, big)}</g>`);
     if (STOP_LABEL[q.k]) {
       // Below the stop, unless another space sits there: then above, or to the left.
       const free = (x, y) => !B.some((o) => o.i !== q.i && Math.hypot(o.x - x, o.y - y) < 40);
@@ -324,7 +359,7 @@ function statusLine(v) {
 function centerParts(d) {
   return {
     wheel: wheelHtml(tv.v, d.spin, 'tv'),
-    status: tv.anim ? '<div class="gl-status muted">…</div>' : `<div class="gl-status">${statusLine(tv.v)}</div>`,
+    status: tv.anim ? `<div class="gl-status muted">${nm(tv.v.cur)}'s turn</div>` : `<div class="gl-status">${statusLine(tv.v)}</div>`,
     banner: d.banner ? `<div class="gl-banner ${d.banner.cls}${d.banner.still ? ' still' : ''}">${d.banner.html}</div>` : '',
   };
 }
@@ -351,11 +386,11 @@ function updateSlots(root, d) {
 function playerRow(v, p) {
   const c = p.career != null ? v.careers[p.career] : null;
   const chips = [];
-  if (p.college) chips.push('<span title="College">🎓</span>');
-  if (p.married) chips.push('<span title="Married">💍</span>');
-  if (p.kids) chips.push(`<span title="Kids">👶${p.kids > 1 ? '×' + p.kids : ''}</span>`);
-  for (const h of p.houses) chips.push(`<span title="${esc(v.houses[h].name)}">${v.houses[h].icon}</span>`);
-  if (p.car || p.home) chips.push(`<span title="Insured">🛡️${p.car && p.home ? '×2' : ''}</span>`);
+  if (p.college) chips.push(`<span title="College">${ico('cap')}</span>`);
+  if (p.married) chips.push(`<span title="Married">${ico('ring')}</span>`);
+  if (p.kids) chips.push(`<span title="Kids">${ico('baby')}${p.kids > 1 ? '×' + p.kids : ''}</span>`);
+  for (const h of p.houses) chips.push(`<span title="${esc(v.houses[h].name)}">${ico('house')}</span>`);
+  if (p.car || p.home) chips.push(`<span title="Insured">${ico('shield')}${p.car && p.home ? '×2' : ''}</span>`);
   if (p.cards) chips.push(`<span class="gl-cardchip" title="Action cards">${p.cards}</span>`);
   if (p.loans) chips.push(`<span class="gl-loan" title="Loans">${p.loans} loan${p.loans > 1 ? 's' : ''}</span>`);
   const over = v.phase.t === 'over';
@@ -363,7 +398,7 @@ function playerRow(v, p) {
   return `<div class="gl-pl ${p.pid === v.cur && !over ? 'cur' : ''} ${win ? 'win' : ''}" style="--pc:${pc(p.pid)}">
     <span class="gl-dot">${nm(p.pid).slice(0, 1)}</span>
     <div class="gl-pl-n"><b>${nm(p.pid)}${isBot(p.pid) ? ' <span title="Bot">🤖</span>' : ''}${p.retired ? ` <em>${win ? 'wins!' : 'retired ' + ordinal(p.place)}</em>` : ''}</b>
-      <small>${c ? `${c.icon} ${esc(c.name)} · ${money(p.salary)}` : p.college ? 'At college' : 'No job yet'}</small>
+      <small>${c ? `${esc(c.name)} · ${money(p.salary)}` : p.college ? 'At college' : 'No job yet'}</small>
       <div class="gl-chips">${chips.join('')}</div></div>
     <span class="gl-cash">${money(p.cash)}</span></div>`;
 }
@@ -380,7 +415,7 @@ function hereHtml(v) {
   if (!p || v.phase.t === 'over') return '';
   const q = v.board[p.pos];
   const t = spaceText(q, v.rules);
-  return t ? `<div class="gl-here"><span class="gl-here-g ${cat(q)}">${glyph(q)}</span><span>${esc(t)}</span></div>` : '';
+  return t ? `<div class="gl-here"><span class="gl-here-g ${cat(q)}">${markHtml(q)}</span><span>${esc(t)}</span></div>` : '';
 }
 
 function overHtml(v) {
@@ -392,7 +427,6 @@ function overHtml(v) {
 }
 
 function renderTV(el, v, { players }) {
-  console.log('TRACE tv in');
   useGameCss('game-of-life');
   PL.players = players;
   const now = performance.now();
@@ -431,7 +465,6 @@ function renderTV(el, v, { players }) {
 }
 
 function frame() {
-  console.log('TRACE frame');
   tv.raf = 0;
   if (!tv.anim || !tv.el || !tv.el.isConnected) return;
   const now = performance.now();
@@ -463,14 +496,13 @@ function rerenderPhone() {
 }
 
 function renderPhone(el, v, ctx) {
-  console.log('TRACE phone in');
   useGameCss('game-of-life');
   const { send, players } = ctx;
   PL.players = players;
   ui.last = { el, v, ctx };
   const root = freshRoot(el);
   if (v.spectator) {
-    root.innerHTML = `<div class="gl-phone"><div class="gl-panel wait"><b>Watching this game</b><span class="muted">The board is on the TV.</span></div></div>`;
+    root.innerHTML = `<div class="gl-phone"><div class="gl-panel wait"><b>Watching this game</b><span class="muted">The board is on the main screen.</span></div></div>`;
     return;
   }
   const now = performance.now();
@@ -506,7 +538,6 @@ function renderPhone(el, v, ctx) {
   const panel = busy ? busyPanel(v, now) : decisionPanel(v, me);
   root.innerHTML = `<div class="gl-phone">${wallet}${panel}${lifePanel(v, me, busy)}</div>`;
   bindPhone(root, v, send);
-  console.log('TRACE phone out');
 }
 
 function phoneWheel(v, now) {
@@ -520,7 +551,9 @@ function phoneWheel(v, now) {
 
 function busyPanel(v, now) {
   const mine = ui.mySpin && now < ui.mySpin.start + 4000;
-  return `<div class="gl-panel busy">${mine ? phoneWheel(v, now) + `<b>You spun ${ui.mySpin.value}</b>` : '<b>Watch the TV</b>'}<span class="muted">${mine ? 'Your car is on its way…' : 'Something is happening on the board…'}</span></div>`;
+  const landed = mine && now >= ui.mySpin.start + 1300;
+  if (mine && !landed) setTimeout(rerenderPhone, ui.mySpin.start + 1320 - now);
+  return `<div class="gl-panel busy">${mine ? phoneWheel(v, now) + `<b>${landed ? `You spun ${ui.mySpin.value}` : 'Spinning…'}</b>` : '<b>Watch the main screen</b>'}<span class="muted">${mine ? 'Your car is on its way…' : 'Something is happening on the board…'}</span></div>`;
 }
 
 function decisionPanel(v, me) {
@@ -532,7 +565,7 @@ function decisionPanel(v, me) {
       <ol class="gl-rank">${rank.map((p) => `<li class="${p.pid === v.me ? 'me' : ''}"><i style="background:${pc(p.pid)}"></i>${nm(p.pid)}<span>${money(p.cash)}</span></li>`).join('')}</ol>
       <button class="btn primary gl-big" data-a="rematch">New game</button></div>`;
   }
-  if (me.retired) return `<div class="gl-panel"><h2>Retired ${ordinal(me.place)} 🌴</h2><span class="muted">Your investments still pay while the others finish.</span></div>`;
+  if (me.retired) return `<div class="gl-panel"><h2>Retired ${ordinal(me.place)}</h2><span class="muted">Your investments still pay while the others finish.</span></div>`;
   if (o.route.length) {
     const start = me.pos === 0;
     return `<div class="gl-panel"><small>${start ? 'Your life begins' : 'A fork in the road'}</small><h2>Which way?</h2>
@@ -542,12 +575,12 @@ function decisionPanel(v, me) {
   if (o.careers.length) {
     return `<div class="gl-panel"><small>${o.careers.length > 2 ? 'Graduation day' : 'The job fair'}</small><h2>Pick your career</h2>
       <div class="gl-choices">${o.careers.map((c, k) => { const x = v.careers[c]; return `<button class="gl-choice gl-job" data-a="career" data-k="${k}">
-        <span class="gl-ico">${x.icon}</span><b>${esc(x.name)}</b><span>Salary <b>${money(x.salary)}</b> every payday</span></button>`; }).join('')}</div></div>`;
+        <span class="gl-ico">${ico('job')}</span><b>${esc(x.name)}</b><span>Salary <b>${money(x.salary)}</b> every payday</span></button>`; }).join('')}</div></div>`;
   }
   if (o.houses.length) {
     return `<div class="gl-panel"><small>${o.optional ? 'Open house' : 'Time to buy a house'}</small><h2>${o.optional ? 'Buy another house?' : 'Pick your house'}</h2>
       <div class="gl-choices">${o.houses.map((h, k) => { const x = v.houses[h]; const short = Math.max(0, x.price - me.cash);
-        return `<button class="gl-choice gl-home" data-a="buy" data-k="${k}"><span class="gl-ico">${x.icon}</span><b>${esc(x.name)}</b>
+        return `<button class="gl-choice gl-home" data-a="buy" data-k="${k}"><span class="gl-ico">${ico('house')}</span><b>${esc(x.name)}</b>
         <span>Price <b>${money(x.price)}</b> · sells for ${money(x.low)}–${money(x.high)}</span>
         ${short ? `<span class="gl-warn">Needs ${Math.ceil(short / R.loan)} loan${Math.ceil(short / R.loan) > 1 ? 's' : ''}</span>` : ''}</button>`; }).join('')}</div>
       ${o.optional ? '<button class="btn gl-big" data-a="done">No thanks</button>' : ''}</div>`;
@@ -555,8 +588,8 @@ function decisionPanel(v, me) {
   if (v.phase.t === 'insure' && o.done) {
     return `<div class="gl-panel"><small>Insurance office</small><h2>Get covered?</h2>
       <span class="muted">Cover protects you from matching disasters for the rest of the game.</span>
-      <div class="gl-row">${o.car != null ? `<button class="btn primary" data-a="cover" data-c="car">🚗 Car cover ${money(o.car)}</button>` : ''}
-      ${o.home != null ? `<button class="btn primary" data-a="cover" data-c="home">🏠 Home cover ${money(o.home)}</button>` : ''}</div>
+      <div class="gl-row">${o.car != null ? `<button class="btn primary" data-a="cover" data-c="car">${ico('car')} Car cover ${money(o.car)}</button>` : ''}
+      ${o.home != null ? `<button class="btn primary" data-a="cover" data-c="home">${ico('house')} Home cover ${money(o.home)}</button>` : ''}</div>
       <button class="btn gl-big" data-a="done">Done</button></div>`;
   }
   if (v.phase.t === 'invest' && o.done) {
@@ -578,7 +611,7 @@ function decisionPanel(v, me) {
       <span class="gl-hint">Tap or flick the wheel to spin</span>
       ${o.repay ? `<button class="link" data-a="repay">Repay a loan (${money(R.loan)})</button>` : ''}</div>`;
   }
-  return `<div class="gl-panel wait"><b>${statusLine(v)}</b><span class="muted">Look at the TV</span></div>`;
+  return `<div class="gl-panel wait"><b>${statusLine(v)}</b><span class="muted">Look at the main screen</span></div>`;
 }
 
 function lifePanel(v, me, busy) {
@@ -587,14 +620,14 @@ function lifePanel(v, me, busy) {
   const cards = v.hand.length
     ? v.hand.map((h, k) => `<div class="gl-acard"><div><b>${esc(h.title)}</b><span>${esc(h.text)}</span></div>
         ${h.playable && !busy ? `<button class="btn primary" data-a="play" data-k="${k}">Play</button>` : ''}</div>`).join('')
-    : '<p class="muted small">None yet. Land on ★ to draw one. Unplayed cards pay ' + money(v.rules.card_bonus) + ' each at retirement.</p>';
+    : '<p class="muted small">None yet. Land on a purple card space to draw one. Unplayed cards pay ' + money(v.rules.card_bonus) + ' each at retirement.</p>';
   return `<div class="gl-sec"><div class="gl-sec-h">Your life</div>
     <div class="gl-tiles">
-      <div class="gl-tile"><span class="gl-ico">${c ? c.icon : me.college ? '🎓' : '🧳'}</span><div><small>Career</small><b>${c ? esc(c.name) : me.college ? 'Student' : 'Job hunting'}</b></div></div>
-      <div class="gl-tile"><span class="gl-ico">👪</span><div><small>Family</small><b>${me.married ? 'Married' : 'Single'}${me.kids ? ` · ${me.kids} kid${me.kids > 1 ? 's' : ''}` : ''}</b></div></div>
-      ${me.houses.map((h) => `<div class="gl-tile"><span class="gl-ico">${v.houses[h].icon}</span><div><small>House</small><b>${esc(v.houses[h].name)}</b></div></div>`).join('') || '<div class="gl-tile"><span class="gl-ico">🏚️</span><div><small>House</small><b>None yet</b></div></div>'}
-      <div class="gl-tile"><span class="gl-ico">🛡️</span><div><small>Cover</small><b>${[me.car && 'Car', me.home && 'Home'].filter(Boolean).join(' + ') || 'None'}</b></div></div>
-      <div class="gl-tile"><span class="gl-ico">📈</span><div><small>Investments</small><b>${mine.length ? mine.join(', ') : 'None'}</b></div></div>
+      <div class="gl-tile"><span class="gl-ico">${ico(c ? 'job' : me.college ? 'cap' : 'bag')}</span><div><small>Career</small><b>${c ? esc(c.name) : me.college ? 'Student' : 'Job hunting'}</b></div></div>
+      <div class="gl-tile"><span class="gl-ico">${ico('family')}</span><div><small>Family</small><b>${me.married ? 'Married' : 'Single'}${me.kids ? ` · ${me.kids} kid${me.kids > 1 ? 's' : ''}` : ''}</b></div></div>
+      ${me.houses.map((h) => `<div class="gl-tile"><span class="gl-ico">${ico('house')}</span><div><small>House</small><b>${esc(v.houses[h].name)}</b></div></div>`).join('') || `<div class="gl-tile"><span class="gl-ico">${ico('house')}</span><div><small>House</small><b>None yet</b></div></div>`}
+      <div class="gl-tile"><span class="gl-ico">${ico('shield')}</span><div><small>Cover</small><b>${[me.car && 'Car', me.home && 'Home'].filter(Boolean).join(' + ') || 'None'}</b></div></div>
+      <div class="gl-tile"><span class="gl-ico">${ico('chart')}</span><div><small>Investments</small><b>${mine.length ? mine.join(', ') : 'None'}</b></div></div>
     </div></div>
     <div class="gl-sec"><div class="gl-sec-h">Action cards <span class="muted">· only you can see these</span></div>${cards}</div>`;
 }

@@ -4,7 +4,7 @@
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: the life path with every car, the spinner and everyone's money" width="420"> | <img src="tv-day.png" alt="The TV by day: the life path with every car, the spinner and everyone's money" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: the life path with every car, the spinner and everyone's money" width="420"> | <img src="tv-day.png" alt="The main screen by day: the life path with every car, the spinner and everyone's money" width="420"> |
 
 <p>
   <img src="phone-route.png" alt="A phone choosing between college and a career" width="200">
@@ -13,13 +13,13 @@
   <img src="phone-life-night.png" alt="A phone at night showing money, career, family and action cards" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
 The whole life path: College and Career lanes at the start, then the long road with its two forks (Family Way or Wanderlust, Easy Street or the High Road), down to Retire. Each player is a car in their colour, with a peg for themselves, their partner and every child. The spinner sits beside the board with coloured dots on the numbers people invested in, above the status line, what the current space does, and every player's cash, career, salary, family, houses, cover, loans and how many action cards they hold. Paydays, weddings, babies, new careers, houses, gambles and retirements pop up over the board.
 
 ## On your phone
 
-- **Your turn:** tap or flick the spinner. It spins on your phone and on the TV, and your car drives off.
+- **Your turn:** tap or flick the spinner. It spins on your phone and on the main screen, and your car drives off.
 - **Decisions:** college or career, which route at a fork, which career, which house, insurance and investments. Each one comes as big buttons.
 - **Your life:** cash, salary, loans, career, family, houses, cover and investment numbers.
 - **Action cards:** face-down cards only you can see. Play them before you spin.
