@@ -32,6 +32,7 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | 🂡 | **[Blackjack](docs/games/blackjack/README.md)** | 1–7 | <img src="docs/games/blackjack/tv-night.png" width="220" alt="Blackjack on the TV"> |
 | 🌾 | **[Catan](docs/games/catan/README.md)** | 3–4 | <img src="docs/games/catan/tv-night.png" width="220" alt="Catan on the TV"> |
 | ♞ | **[Chess](docs/games/chess/README.md)** | 2 | <img src="docs/games/chess/tv-night.png" width="220" alt="Chess on the TV"> |
+| 🔎 | **Clue** | 2–6 |  |
 | 🕵️ | **[Codenames](docs/games/codenames/README.md)** | 4–8 | <img src="docs/games/codenames/tv-night.png" width="220" alt="Codenames on the TV"> |
 | 🁣 | **[Dominoes](docs/games/dominoes/README.md)** | 2–4 | <img src="docs/games/dominoes/tv-night.png" width="220" alt="Dominoes on the TV"> |
 | 🎤 | **[Game Show](docs/games/game-show/README.md)** | 1–8 | <img src="docs/games/game-show/tv-night.png" width="220" alt="Game Show on the TV"> |
@@ -55,7 +56,7 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | 🐺 | **[Werewolf](docs/games/werewolf/README.md)** | 5–8 | <img src="docs/games/werewolf/tv-night.png" width="220" alt="Werewolf on the TV"> |
 | 帥 | **[Xiangqi](docs/games/xiangqi/README.md)** | 2 | <img src="docs/games/xiangqi/tv-night.png" width="220" alt="Xiangqi on the TV"> |
 | 🎲 | **[Yahtzee](docs/games/yahtzee/README.md)** | 1–8 | <img src="docs/games/yahtzee/tv-night.png" width="220" alt="Yahtzee on the TV"> |
-| | Bridge, Card Draft, Checkers, Clue, Connect 4, Crazy Eights, Family Feud, The Game of Life, Ganzenbord, Guess Who, Hitster, Horse Race, Labyrinth, Lingo, Mastermind, Old Maid, Rummikub, Rummy, Spell Duel, Wheel of Fortune, Who Wants to Be a Millionaire, Wordle | | Coming soon |
+| | Bridge, Card Draft, Checkers, Connect 4, Crazy Eights, Family Feud, The Game of Life, Ganzenbord, Guess Who, Hitster, Horse Race, Labyrinth, Lingo, Mastermind, Old Maid, Rummikub, Rummy, Spell Duel, Wheel of Fortune, Who Wants to Be a Millionaire, Wordle | | Coming soon |
 <!-- /games -->
 
 ## Hosting on GitHub Pages
