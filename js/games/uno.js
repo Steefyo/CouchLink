@@ -3,9 +3,10 @@
 // direction; the big moments (Draw Two / Draw Four landing, skips, reverses,
 // UNO calls and catches, the winning card) play out in the middle.
 // Phone: your hand with the playable cards lit, Draw, UNO! and Catch.
-// House rules (picked on the first phone): jump-in, +2 / +4 stacking, random
-// seat order and teams; the main screen shows them as chips, the running stack and
-// the jump-ins, and teammates' phones show each other's hands.
+// House rules (picked on the first phone): jump-in, +2 / +4 stacking, 0/7
+// swaps, random seat order and teams; the main screen shows them as chips, the
+// running stack, the jump-ins and the hands flying between seats, and
+// teammates' phones show each other's hands.
 
 import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
 
@@ -61,6 +62,7 @@ const RULES = [
   { k: 'jump_in', name: 'Jump-in', tip: 'Hold a card identical to the top one? Play it any time, out of turn. Play goes on from you.' },
   { k: 'stack', name: '+2 stacking', tip: 'Answer a Draw Two with your own to pass the total on. Whoever can\'t, draws it all.' },
   { k: 'stack4', name: '+4 stacking', sub: true, tip: 'A Wild Draw Four also answers a +2 or a +4 (never a +2 on a +4).' },
+  { k: 'seven_zero', name: '7 swap · 0 pass', tip: 'Play a 7: swap hands with a player you pick. Play a 0: everyone passes their hand on, the way play goes.' },
   { k: 'random', name: 'Random seat order', tip: 'The play order is shuffled at the start.' },
   { k: 'teams', name: 'Teams', tip: 'Seats 1 & 3 (& 5 & 7) against 2 & 4 (& 6 & 8). You see your partner\'s hand; either of you going out wins.' },
 ];
@@ -113,6 +115,8 @@ function say(m, players, v) {
     case 'uno': return `${by}: UNO!`;
     case 'catch': return `${by} caught ${t} · +${m.n}`;
     case 'reshuffle': return 'The discard pile is shuffled into a new draw pile';
+    case 'swap': return `${by} swapped hands with ${t}`;
+    case 'rotate': return `Every hand moves on ${m.dir < 0 ? '↺' : '↻'}`;
     case 'win': return v.team_score ? `${by} goes out · Team ${TEAM_NAME[v.players[m.by]?.team] || ''} +${m.n}` : `${by} wins the round · +${m.n}`;
     default: return '';
   }
@@ -124,7 +128,7 @@ function say(m, players, v) {
 // the time it was first seen, and every animation is delayed by minus its
 // age, so a redraw halfway through picks up where it was.
 
-const BIG = ['win', 'jump', 'catch', 'challenge', 'wild4', 'draw2', 'stack', 'uno', 'skip', 'reverse', 'order', 'reshuffle'];
+const BIG = ['win', 'swap', 'rotate', 'jump', 'catch', 'challenge', 'wild4', 'draw2', 'stack', 'uno', 'skip', 'reverse', 'order', 'reshuffle'];
 const tvClock = { seen: -1, from: 0, at: 0, game: null };
 
 function freshMoments(v, clock) {
@@ -139,6 +143,48 @@ function freshMoments(v, clock) {
 }
 
 const delay = (age, d = 0) => `animation-delay:${(d - age).toFixed(2)}s`;
+
+// 0/7: the hands flying between the seats keep their own clock, so the next
+// move (a bot's, a second later) doesn't cut them off mid-air.
+const FLY_S = 1.9;
+const flyClock = { seq: -1, at: 0 };
+
+function flyingMove(v) {
+  const last = [...(v.log || [])].reverse().find((m) => m.kind === 'swap' || m.kind === 'rotate');
+  const now = performance.now();
+  const seq = last?.seq ?? 0;
+  if (flyClock.seq < 0 || seq < flyClock.seq) { flyClock.seq = seq; flyClock.at = -1e9; }
+  if (seq > flyClock.seq) { flyClock.seq = seq; flyClock.at = now; }
+  const age = (now - flyClock.at) / 1000;
+  return last && age < FLY_S ? { m: last, age } : null;
+}
+
+/** Face-down hands flying from seat to seat, laid over the felt. */
+function flyHands(felt, v, { m, age }) {
+  const n = v.order.length;
+  const moves = m.kind === 'swap'
+    ? [[m.by, m.target], [m.target, m.by]]
+    : v.order.map((p, i) => [p, v.order[(((i + (m.dir || 1)) % n) + n) % n]]);
+  const box = felt.getBoundingClientRect();
+  const at = (pid) => {
+    const seat = [...felt.querySelectorAll('.un-seat')].find((x) => x.dataset.pid === pid);
+    if (!seat) return null;
+    const r = seat.getBoundingClientRect();
+    return [r.left + r.width / 2 - box.left, r.top + r.height / 2 - box.top];
+  };
+  const html = moves.map(([from, to], i) => {
+    const a = at(from), b = at(to);
+    if (!a || !b) return '';
+    const k = Math.max(1, Math.min(5, v.players[to]?.cards || 1));
+    const dip = Math.max(a[1], b[1]) + 70 + Math.min(150, Math.abs(a[0] - b[0]) * 0.22);
+    const cards = Array.from({ length: k }, (_, j) => back('', `--j:${(j - (k - 1) / 2).toFixed(1)}`)).join('');
+    return `<div class="un-fly" style="--x0:${a[0].toFixed(0)}px; --y0:${a[1].toFixed(0)}px; --x1:${b[0].toFixed(0)}px; --y1:${b[1].toFixed(0)}px; --ym:${dip.toFixed(0)}px; ${delay(age, 0.25 + (i % 2) * 0.08)}">${cards}</div>`;
+  }).join('');
+  const layer = document.createElement('div');
+  layer.className = 'un-flights';
+  layer.innerHTML = html;
+  felt.appendChild(layer);
+}
 
 // -------------------------------------------------------------------- TV
 
@@ -168,7 +214,10 @@ function renderTV(el, v, { players }) {
     if (m.kind === 'stack') hits[m.target] = { n: m.n, kind: 'stack' };
     if (m.kind === 'skip') hits[m.target] = hits[m.target] || { skip: true };
     if (m.kind === 'uno') hits[m.by] = hits[m.by] || { uno: true };
+    if (m.kind === 'swap') for (const p of [m.by, m.target]) hits[p] = hits[p] || { moved: true };
+    if (m.kind === 'rotate') for (const p of v.order) hits[p] = hits[p] || { moved: true };
   }
+  const flying = v.phase === 'play' ? flyingMove(v) : null;
 
   const chips = `<div class="un-seats n${n}">${v.order.map((p) => seatChip(v, players, p, { hit: hits[p], age })).join('')}</div>`;
 
@@ -220,6 +269,7 @@ function renderTV(el, v, { players }) {
     </div>
     <div class="un-foot-tv">${ruleChips(v.rules)}${goalLine(v, players)}</div>
   </div></div>`;
+  if (flying) flyHands(el.querySelector('.un-felt'), v, flying);
 }
 
 function goalLine(v, players) {
@@ -241,7 +291,7 @@ function seatChip(v, players, pid, { hit, age = 0 }) {
     const won = v.result?.winner === pid;
     sub = v.phase === 'round' && s.ready ? 'Ready ✓' : won ? (v.phase === 'over' ? 'Winner!' : 'Won the round') : `${s.cards} card${s.cards === 1 ? '' : 's'} left`;
   }
-  const badge = s.uno ? '<span class="un-badge">UNO</span>' : v.exposed === pid ? '<span class="un-badge forgot">no UNO!</span>' : '';
+  const badge = s.uno ? '<span class="un-badge">UNO</span>' : v.exposed?.includes(pid) ?'<span class="un-badge forgot">no UNO!</span>' : '';
   let pop = '';
   if (hit?.n) pop = `<span class="un-pop ${hit.kind}" style="${delay(age, 0.35)}">+${hit.n}</span>`;
   else if (hit?.skip) pop = `<span class="un-pop skip" style="${delay(age, 0.3)}">${SVG.skip}</span>`;
@@ -249,7 +299,7 @@ function seatChip(v, players, pid, { hit, age = 0 }) {
   const team = s.team != null ? ` t${s.team}` : '';
   const pos = v.rules?.random && v.phase !== 'setup' ? `<span class="un-pos">${v.order.indexOf(pid) + 1}</span>` : '';
   const tag = s.team != null ? `<span class="un-team-tag">Team ${TEAM_NAME[s.team]}</span>` : '';
-  return `<div class="un-seat ${on ? 'on' : ''}${team} ${hit ? (hit.uno ? 'called' : 'hit') : ''}" style="--pc:${colorById(players[pid]?.color).hex}; ${hit ? delay(age, 0.3) : ''}">
+  return `<div class="un-seat ${on ? 'on' : ''}${team} ${hit ? (hit.uno ? 'called' : hit.moved ? 'moved' : 'hit') : ''}" data-pid="${esc(pid)}" style="--pc:${colorById(players[pid]?.color).hex}; ${hit ? delay(age, 0.3) : ''}">
     ${pos}${tag}${face(players, pid)}
     <div class="un-seat-text"><b>${nameOf(players, pid)}${badge}</b><small>${sub}</small></div>
     ${v.phase === 'setup' ? '' : `<div class="un-fan">${fan}</div>`}${score}${pop}</div>`;
@@ -276,6 +326,13 @@ function burst(m, v, players, age) {
     case 'uno': big = 'UNO!'; small = by; break;
     case 'catch': big = 'Caught!'; small = `${by} caught ${t} · +${m.n}`; break;
     case 'reshuffle': big = '↻'; small = 'Reshuffled'; break;
+    case 'swap': {
+      big = 'Swap!';
+      const jumped = (v.log || []).some((x) => x.kind === 'jump' && x.by === m.by && x.seq < m.seq && x.seq >= m.seq - 2);
+      small = `${by} ${jumped ? 'jumps in with a 7 and swaps' : 'swaps hands'} with ${t}`;
+      break;
+    }
+    case 'rotate': big = 'Pass it on!'; small = `${by} played a 0 · every hand moves one seat ${m.dir < 0 ? '↺' : '↻'}`; break;
     default: return '';
   }
   return `<div class="un-burst ${cls}" style="${delay(age, 0.15)}"><div class="un-burst-big">${big}</div><div class="un-burst-small">${small}</div></div>`;
@@ -329,7 +386,31 @@ function freshRoot(el) {
   return root;
 }
 
-const ui = { wild: null, buzz: null, turnKey: null, catchKey: null, jumpKey: null, game: null };
+const ui = { wild: null, seven: null, buzz: null, turnKey: null, catchKey: null, jumpKey: null, moveKey: null, game: null };
+
+/** 0/7: playing this card needs a player to swap with (a 7 that doesn't go out). */
+const needsTarget = (v, c) => !!v.rules?.seven_zero && c?.v === 7 && v.hand.length > 1;
+
+/** The last 0/7 swap or pass, until the next card is played. */
+function lastMove(v) {
+  const log = v.log || [];
+  const i = log.findLastIndex((m) => m.kind === 'swap' || m.kind === 'rotate');
+  if (i < 0 || log.slice(i + 1).some((m) => m.kind === 'play' || m.kind === 'deal' || m.kind === 'win')) return null;
+  return log[i];
+}
+
+/** What a swap or pass meant for this phone. */
+function moveNote(m, v, players) {
+  const by = nameOf(players, m.by), t = nameOf(players, m.target);
+  if (m.kind === 'swap') {
+    if (m.by === v.me) return `You swapped hands with ${t} · ${m.n} card${m.n === 1 ? '' : 's'} for you`;
+    if (m.target === v.me) return `${by} swapped hands with you`;
+    return `${by} and ${t} swapped hands`;
+  }
+  const n = v.order.length, i = v.order.indexOf(v.me);
+  const from = v.order[(((i - (m.dir || 1)) % n) + n) % n];
+  return `${by} played a 0 · you got ${nameOf(players, from)}'s hand`;
+}
 
 function renderPhone(el, v, ctx) {
   useGameCss('uno');
@@ -353,6 +434,15 @@ function renderPhone(el, v, ctx) {
   if (jumpKey && jumpKey !== ui.jumpKey) vibrate([60, 40, 60]);
   ui.jumpKey = jumpKey;
   if (!v.playable?.includes(ui.wild)) ui.wild = null;
+  if (ui.seven && !(ui.seven.jump ? v.jump === ui.seven.id : v.playable?.includes(ui.seven.id))) ui.seven = null;
+  // 0/7: buzz once when your hand is swapped or passed on.
+  const move = v.phase === 'play' ? lastMove(v) : null;
+  const myMove = move && (move.kind === 'rotate' || move.by === v.me || move.target === v.me);
+  const moveKey = myMove ? move.seq : null;
+  const arrived = moveKey != null && moveKey !== ui.moveKey && ui.game === v.round;
+  if (arrived) vibrate([80, 50, 80]);
+  ui.moveKey = moveKey;
+  ui.game = v.round;
 
   const host = el; // el becomes a fresh root below; redraws must start from the original
   const rerender = () => renderPhone(host, v, ctx);
@@ -446,14 +536,14 @@ function renderPhone(el, v, ctx) {
   }
 
   const catchBar = v.catch
-    ? `<button class="un-catch" data-a="catch"><b>Catch ${nameOf(players, v.catch)}!</b><span>No UNO called · +2 for them</span></button>` : '';
+    ? `<button class="un-catch" data-catch="${esc(v.catch)}"><b>Catch ${nameOf(players, v.catch)}!</b><span>No UNO called · +2 for them</span></button>` : '';
   const urgent = v.can_uno && v.hand.length === 1;
 
   const handHtml = v.hand.map((c) => {
     const on = lit.has(c.id);
     const fresh = c.id === v.drawn;
     const jumpable = c.id === v.jump;
-    return card(c, { cls: `${on ? 'lit' : jumpable ? 'jumpable' : v.my_turn && !v.respond && !v.facing ? 'dim' : ''} ${fresh ? 'drawn' : ''} ${ui.wild === c.id ? 'picked' : ''}`, attrs: `data-card="${c.id}"` });
+    return card(c, { cls: `${on ? 'lit' : jumpable ? 'jumpable' : v.my_turn && !v.respond && !v.facing ? 'dim' : ''} ${fresh ? 'drawn' : ''} ${ui.wild === c.id || ui.seven?.id === c.id ? 'picked' : ''}`, attrs: `data-card="${c.id}"` });
   }).join('');
 
   let buttons;
@@ -483,19 +573,41 @@ function renderPhone(el, v, ctx) {
       <div class="un-swatches">${COLOURS.map((c) => `<button class="un-sw un-${c}" data-colour="${c}">${Cap(c)}</button>`).join('')}</div>
       <button class="btn ghost" data-a="cancel">Cancel</button></div></div>` : '';
 
+  // 0/7: who to swap hands with, in play order from you.
+  let sevenSheet = '';
+  if (ui.seven) {
+    const i = v.order.indexOf(v.me), n = v.order.length;
+    const step = v.dir < 0 ? -1 : 1;
+    const others = Array.from({ length: n - 1 }, (_, k) => v.order[(((i + step * (k + 1)) % n) + n) % n]);
+    const keep = v.hand.length - 1;
+    sevenSheet = `<div class="un-sheet"><div class="un-sheet-card un-swap-sheet">
+      <h3>Swap hands with…</h3>
+      <p class="un-sheet-sub">You give your other ${keep} card${keep === 1 ? '' : 's'} and take theirs.</p>
+      <div class="un-targets">${others.map((p) => {
+        const k = v.players[p].cards;
+        const mate = mates(v, p, v.me);
+        return `<button class="un-target ${mate ? 'mate' : ''} ${k < keep ? 'good' : ''}" data-target="${esc(p)}" style="--pc:${colorById(players[p]?.color).hex}">
+          ${face(players, p)}<span class="un-target-name"><b>${nameOf(players, p)}</b><small>${mate ? 'Your partner · ' : ''}${k < keep ? `${keep - k} fewer than you` : k === keep ? 'same as you' : `${k - keep} more than you`}</small></span>
+          <span class="un-target-count"><b>${k}</b><small>card${k === 1 ? '' : 's'}</small></span></button>`;
+      }).join('')}</div>
+      <button class="btn ghost" data-a="cancel">Cancel</button></div></div>`;
+  }
+  const note = move ? `<div class="un-moved ${arrived ? 'fresh' : ''}"><span>${move.kind === 'swap' ? '⇄' : move.dir < 0 ? '↺' : '↻'}</span>${moveNote(move, v, players)}</div>` : '';
+
   el.innerHTML = `<div class="un-phone ${v.my_turn ? 'turn' : ''}">
     ${jumpBar}${catchBar}
     <div class="un-ph-top">
       <div class="un-ph-pile" style="--col:var(--un-${v.color})">${card(top, { cls: 'sm' })}</div>
       <div class="un-ph-text"><h2>${title}</h2><p>${hint}</p></div>
     </div>
-    <div class="un-hand ${v.my_turn ? 'live' : ''}">${handHtml}</div>
+    ${note}
+    <div class="un-hand ${v.my_turn ? 'live' : ''} ${arrived ? 'arrive' : ''}">${handHtml}</div>
     <p class="un-tip">${v.my_turn && lit.size && !v.respond ? 'Lit cards are playable. Tap one to play it.' : `${v.hand.length} card${v.hand.length === 1 ? '' : 's'} in your hand`}</p>
     <div class="un-buttons">${buttons}</div>
     <div class="un-others">${others}</div>
     ${partners}
     ${ruleChips(v.rules, 'center')}
-    ${picker}
+    ${picker}${sevenSheet}
   </div>`;
 
   onTap(el, '.un-hand.live .un-card.lit', (c) => {
@@ -503,13 +615,24 @@ function renderPhone(el, v, ctx) {
     const cardObj = v.hand.find((x) => x.id === id);
     if (!cardObj) return;
     if (cardObj.c === 'wild') { ui.wild = id; rerender(); return; }
+    if (needsTarget(v, cardObj)) { ui.seven = { id, jump: false }; rerender(); return; }
     vibrate(12);
     send({ type: 'play', card: id });
   });
   onTap(el, '[data-jump], .un-hand .un-card.jumpable', (b) => {
+    const id = +(b.dataset.jump ?? b.dataset.card);
+    if (needsTarget(v, v.hand.find((x) => x.id === id))) { ui.seven = { id, jump: true }; rerender(); return; }
     vibrate(12, { silent: true });
-    send({ type: 'jump', card: +(b.dataset.jump ?? b.dataset.card) });
+    send({ type: 'jump', card: id });
   });
+  onTap(el, '[data-target]', (b) => {
+    const pick = ui.seven;
+    ui.seven = null;
+    if (!pick) return;
+    vibrate(12);
+    send({ type: pick.jump ? 'jump' : 'play', card: pick.id, target: b.dataset.target });
+  });
+  onTap(el, '[data-catch]', (b) => send({ type: 'catch', target: b.dataset.catch }));
   onTap(el, '[data-colour]', (b) => {
     const id = ui.wild;
     ui.wild = null;
@@ -520,7 +643,7 @@ function renderPhone(el, v, ctx) {
   onTap(el, '[data-a]', (b) => {
     if (b.disabled) return;
     const a = b.dataset.a;
-    if (a === 'cancel') { ui.wild = null; rerender(); return; }
+    if (a === 'cancel') { ui.wild = null; ui.seven = null; rerender(); return; }
     send({ type: a });
   });
 }

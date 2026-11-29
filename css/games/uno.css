@@ -426,3 +426,67 @@
 @media (prefers-reduced-motion: reduce) {
   .un-ring svg { animation: none; }
 }
+
+/* ------------------------------------------------------- 0/7: swap, pass */
+
+.un-flights { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+.un-fly {
+  position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0;
+  animation: un-fly 1.25s cubic-bezier(.45, .05, .35, 1) both;
+}
+.un-fly .un-card {
+  --w: 3.6rem; position: absolute; left: calc(var(--w) * -.5); top: calc(var(--w) * -.75);
+  transform-origin: 50% 130%; transform: rotate(calc(var(--j) * 11deg)); box-shadow: var(--un-shadow);
+}
+.un-seat.moved { animation: un-moved 1.6s ease-out both; }
+.un-burst.swap .un-burst-big { color: var(--un-blue); font-style: italic; }
+.un-burst.rotate .un-burst-big { color: var(--un-green); font-style: italic; font-size: 6.5rem; }
+
+/* phone: who to swap with */
+.un-sheet-sub { margin: -.4rem 0 0; text-align: center; color: var(--muted); font-size: .9rem; }
+.un-targets { display: flex; flex-direction: column; gap: .55rem; max-height: 60vh; overflow-y: auto; }
+.un-target {
+  display: flex; align-items: center; gap: .75rem; min-height: 68px; width: 100%; text-align: left; cursor: pointer;
+  background: var(--surface-2); color: var(--text); border: 2px solid var(--line); border-radius: 16px; padding: .55rem .9rem .55rem .6rem;
+  font: inherit;
+}
+.un-target:active { transform: scale(.98); }
+.un-target .un-av { width: 2.6rem; height: 2.6rem; font-size: 1.1rem; flex: none; }
+.un-target-name { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.un-target-name b { font-size: 1.15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.un-target-name small { color: var(--muted); font-size: .85rem; }
+.un-target-count { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.un-target-count b { font-family: var(--display); font-size: 2rem; }
+.un-target-count small { color: var(--muted); font-size: .75rem; }
+.un-target.good { border-color: var(--un-green); }
+.un-target.good .un-target-name small { color: var(--un-green); font-weight: 700; }
+.un-target.mate { box-shadow: inset 4px 0 0 var(--un-team0); }
+
+/* phone: the last swap or pass */
+.un-moved {
+  display: flex; align-items: center; gap: .5rem; align-self: center; max-width: 100%;
+  background: var(--surface-2); border-radius: 999px; padding: .3rem .9rem .3rem .35rem; font-size: .9rem; font-weight: 600;
+}
+.un-moved span {
+  display: grid; place-items: center; width: 1.7rem; height: 1.7rem; flex: none; border-radius: 50%;
+  background: var(--un-blue); color: #FFFFFF; font-size: 1rem;
+}
+.un-moved.fresh { animation: un-rise .45s ease-out both; }
+.un-hand.arrive .un-card { animation: un-arrive .55s cubic-bezier(.2, .8, .3, 1.1) both; }
+
+@keyframes un-fly {
+  0% { transform: translate(var(--x0), var(--y0)) scale(.45); opacity: 0; }
+  10% { transform: translate(var(--x0), calc(var(--y0) + 18px)) scale(1); opacity: 1; }
+  55% { transform: translate(calc((var(--x0) + var(--x1)) / 2), var(--ym)) scale(1.25) rotate(6deg); opacity: 1; }
+  88% { transform: translate(var(--x1), calc(var(--y1) + 18px)) scale(.9); opacity: 1; }
+  100% { transform: translate(var(--x1), var(--y1)) scale(.45); opacity: 0; }
+}
+@keyframes un-moved {
+  0%, 20% { box-shadow: 0 0 0 0 var(--un-blue); }
+  100% { box-shadow: 0 0 0 1.4rem transparent; }
+}
+@keyframes un-arrive { from { transform: translateY(-2.4rem) rotate(-8deg) scale(.8); opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .un-fly { animation-duration: .01s; }
+}
