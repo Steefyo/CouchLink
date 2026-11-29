@@ -7,7 +7,7 @@
 // Letters: K general, A advisor, B elephant, N horse, R chariot, C cannon,
 // P soldier; upper case Red, lower case Black, '.' empty.
 
-import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
 
 const CHARS = {
   red: { K: '帥', A: '仕', B: '相', N: '傌', R: '俥', C: '炮', P: '兵' },
@@ -148,7 +148,7 @@ function resultText(v, name) {
 
 // -------------------------------------------------------------------- TV
 
-let tvSeenSeq = 0;
+let tvSeenSeq = 0, tvOver = null;
 
 function renderTV(el, v, { players }) {
   useGameCss('xiangqi');
@@ -159,6 +159,10 @@ function renderTV(el, v, { players }) {
   const over = v.phase === 'over';
   const side = toMove(v);
   const check = v.check ? generalSq(v.board, side) : -1;
+  // Sounds once per event: the result, a check, a capture.
+  if (over) { if (tvOver !== v.round) sound('win'); tvOver = v.round; }
+  else if (animate && v.check) sound('alert');
+  else if (animate && v.last.captured) sound('card');
 
   const card = (pid, s) => {
     const active = !over && v.turn === pid;
@@ -228,7 +232,18 @@ function freshRoot(el) {
   return root;
 }
 
-const ui = { sel: null, seq: -1, buzz: null, turnSeen: null, resign: false };
+const ui = { sel: null, seq: -1, buzz: null, turnSeen: null, resign: false, over: null };
+
+/** The last move in words, from this phone's side: "You moved your Horse
+ *  b0–c2 · took a Chariot · Check!" */
+function lastLine(L, me, name) {
+  const mine = L.by === me;
+  const bits = [`${mine ? 'You' : name(L.by)} moved ${moveText(L)}`];
+  if (L.captured) bits.push(mine ? `took a ${pieceName(L.captured)}` : `took your ${pieceName(L.captured)}`);
+  if (L.check) bits.push('<b>Check!</b>');
+  const cls = L.captured || L.check ? (mine ? 'good' : 'bad') : '';
+  return `<div class="xq-lastline ${cls}">${bits.map((b) => `<span>${b}</span>`).join('')}</div>`;
+}
 
 function renderPhone(el, v, ctx) {
   useGameCss('xiangqi');
@@ -246,8 +261,16 @@ function renderPhone(el, v, ctx) {
   const anim = fresh && ui.seq !== -1 && v.last.by !== v.me;
   ui.seq = v.last ? v.last.seq : 0;
 
-  // Check buzzes the checked phone; a quick tap says it's your move.
-  if (ui.buzz !== null && v.buzz > ui.buzz) vibrate(v.phase === 'over' ? [200, 80, 200, 80, 400] : [120, 60, 120, 60, 240]);
+  // Check buzzes the checked phone; a quick tap says it's your move; the
+  // game's end plays a win or lose sound once.
+  if (v.phase === 'over') {
+    if (ui.buzz !== null && ui.over !== v.round) {
+      const won = v.winner === v.me;
+      vibrate(won ? 60 : [200, 80, 200, 80, 400], { silent: true });
+      sound(v.reason === 'draw' ? 'tick' : won ? 'win' : 'lose');
+    }
+    ui.over = v.round;
+  } else if (ui.buzz !== null && v.buzz > ui.buzz) vibrate([120, 60, 120, 60, 240]);
   else if (v.my_turn && ui.turnSeen !== ui.seq) vibrate(40);
   ui.buzz = v.buzz;
   ui.turnSeen = v.my_turn ? ui.seq : null;
@@ -301,7 +324,7 @@ function renderPhone(el, v, ctx) {
     ${strip(v.opp, oppSide, takenBy(oppSide))}
     <div class="xq-ph-board">${boardSvg(v.board, { flip, M: 34, sel: ui.sel, targets, last: v.last, check, anim, taps: v.my_turn })}</div>
     ${strip(v.me, mine, takenBy(mine))}
-    ${v.last ? `<div class="xq-lastline">${v.last.by === v.me ? 'You' : name(v.last.by)} moved ${moveText(v.last)}</div>` : ''}
+    ${v.last ? lastLine(v.last, v.me, name) : ''}
     <div class="xq-foot">${foot}</div>
   </div>`;
 

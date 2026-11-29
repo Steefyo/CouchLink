@@ -164,7 +164,11 @@
 .xq-row2 { display: flex; gap: .6rem; }
 .xq-row2 .btn { flex: 1; min-height: 48px; }
 .xq-foot .btn.danger { background: var(--danger); border-color: var(--danger); color: var(--on-primary); }
-.xq-lastline { display: flex; align-items: center; justify-content: center; gap: .3rem; color: var(--muted); font-size: .95rem; font-variant-numeric: tabular-nums; }
+.xq-lastline { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .1rem .35rem; color: var(--muted); font-size: .95rem; font-variant-numeric: tabular-nums; }
+.xq-lastline > span { display: inline-flex; align-items: center; gap: .3rem; }
+.xq-lastline > span + span::before { content: '·'; }
+.xq-lastline.good > span + span { color: var(--text); font-weight: 600; }
+.xq-lastline.bad > span + span { color: var(--xq-check); font-weight: 600; }
 .xq-lastline .xq-mini { width: 1.45rem; height: 1.45rem; font-size: .8rem; }
 .xq-offer { text-align: center; font-weight: 600; background: var(--pill-bg); color: var(--pill-ink); border-radius: 12px; padding: .6rem; }
 
