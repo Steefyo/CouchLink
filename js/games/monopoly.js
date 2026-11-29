@@ -3,7 +3,7 @@
 // Phone: your cash, your deeds and the decision in front of you. The phone is
 // the dice: the current player taps to roll and the roll plays out on the TV.
 
-import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
 
 // ------------------------------------------------------------------ shared
 
@@ -156,38 +156,57 @@ function displayAt(now) {
         if (live) hop = e.pid;
         break;
       }
-      case 'go': if (t - s.t0 < 1400) banner = { cls: 'good small', html: `${tvName(e.pid)} passes GO <b>+$200</b>` }; break;
-      case 'jail': pos[e.pid] = 'jail'; if (live) banner = { cls: 'jail', html: `${tvName(e.pid)} goes to <b>Jail!</b>` }; break;
-      case 'free': pos[e.pid] = 10; if (live) banner = { cls: 'good small', html: `${tvName(e.pid)} is out of Jail` }; break;
+      case 'go': if (t - s.t0 < 1400) banner = { k, cls: 'good small', html: `${tvName(e.pid)} passes GO <b>+$200</b>` }; break;
+      case 'jail': pos[e.pid] = 'jail'; if (live) banner = { k, cls: 'jail', html: `${tvName(e.pid)} goes to <b>Jail!</b>` }; break;
+      case 'free': pos[e.pid] = 10; if (live) banner = { k, cls: 'good small', html: `${tvName(e.pid)} is out of Jail` }; break;
       case 'card': if (live) card = { ...e, k }; break;
       case 'pay':
         if (live) {
           const to = e.to ? tvName(e.to) : 'the bank';
           const big = e.to && e.amount >= 100;
-          banner = { cls: `pay ${big ? 'big' : ''}`, html: `<span>${tvName(e.from)} pays ${to}</span><b>${money(e.amount)}</b><small>${esc(e.why)}</small>` };
+          banner = { k, cls: `pay ${big ? 'big' : ''}`, html: `<span>${tvName(e.from)} pays ${to}</span><b>${money(e.amount)}</b><small>${esc(e.why)}</small>` };
         }
         break;
-      case 'buy': if (live) banner = { cls: 'good', html: `${tvName(e.pid)} buys <b>${esc(v.squares[e.sq].name)}</b>` }; break;
+      case 'buy': if (live) banner = { k, cls: 'good', html: `${tvName(e.pid)} buys <b>${esc(v.squares[e.sq].name)}</b>` }; break;
       case 'auction':
         if (live) {
           const bids = e.bids.slice().sort((x, y) => y[1] - x[1]).map(([p, b]) =>
             `<span class="${p === e.winner ? 'win' : ''}"><i style="background:${tvColor(p)}"></i>${tvName(p)} ${b ? money(b) : 'pass'}</span>`).join('');
           banner = {
+            k,
             cls: 'auction',
             html: `<small>Sealed bids for ${esc(v.squares[e.sq].name)}</small>
               <b>${e.winner ? `${tvName(e.winner)} wins at ${money(e.price)}` : 'No bids: stays with the bank'}</b><div class="mo-bids">${bids}</div>`,
           };
         }
         break;
-      case 'trade': if (live) banner = { cls: 'good', html: `<small>Deal done</small><span>${esc(e.text)}</span>` }; break;
+      case 'trade': if (live) banner = { k, cls: 'good', html: `<small>Deal done</small><span>${esc(e.text)}</span>` }; break;
       case 'bankrupt':
         pos[e.pid] = null;
-        if (live) banner = { cls: 'bust', html: `<b>${tvName(e.pid)} is bankrupt!</b><small>${e.to ? `Everything goes to ${tvName(e.to)}` : 'Everything goes back to the bank'}</small>` };
+        if (live) banner = { k, cls: 'bust', html: `<b>${tvName(e.pid)} is bankrupt!</b><small>${e.to ? `Everything goes to ${tvName(e.to)}` : 'Everything goes back to the bank'}</small>` };
         break;
       default: break;
     }
   }
+  if (banner) banner.still = banner.k > 80; // a redraw must not pop it again
   return { pos, dice, rolling, card, banner, hop, done: t >= a.total };
+}
+
+const TV_SOUND = { roll: 'dice', card: 'card', bankrupt: 'lose', buy: 'tick', auction: 'tick', win: 'win' };
+/** Each event's sound plays once, as its step starts on the board. */
+function tvSounds(now) {
+  const a = tv.anim;
+  if (!a) return;
+  const t = now - a.start;
+  for (const s of a.steps) {
+    if (s.t0 > t) break;
+    if (s.played) continue;
+    s.played = true;
+    if (t - s.t0 > 600) continue; // long gone (the page was hidden)
+    const e = s.e;
+    const name = e.t === 'pay' ? (e.to && e.amount >= 100 ? 'alert' : null) : TV_SOUND[e.t];
+    if (name) sound(name);
+  }
 }
 
 function tokenHtml(v) {
@@ -238,7 +257,7 @@ function centerParts(d) {
     dice,
     status: tv.anim ? '' : `<div class="mo-status">${statusLine(tv.v)}</div>`,
     card,
-    banner: d.banner ? `<div class="mo-banner ${d.banner.cls}">${d.banner.html}</div>` : '',
+    banner: d.banner ? `<div class="mo-banner ${d.banner.cls}${d.banner.still ? ' still' : ''}">${d.banner.html}</div>` : '',
   };
 }
 
@@ -363,6 +382,7 @@ function renderTV(el, v, { players }) {
   // An animation that ran out while the page was hidden is over.
   if (tv.anim && displayAt(now).done) tv.anim = null;
 
+  tvSounds(now);
   const d = displayAt(now);
   const focus = v.phase.t === 'buy' || v.phase.t === 'auction' ? v.phase.sq : null;
   el.innerHTML = `<div class="mo-tv">
@@ -390,6 +410,7 @@ function frame() {
     renderTV(root, tv.v, { players: PL.players });
     return;
   }
+  tvSounds(performance.now());
   placeTokens(root, d.pos, d.hop);
   tv.shown = d.pos;
   updateCenter(root, d);
@@ -451,6 +472,8 @@ function renderPhone(el, v, ctx) {
   if (ui.seen < 0 || n < ui.seen) ui.seen = n;
   const fresh = v.events.filter((e) => e.n > ui.seen);
   if (fresh.length) {
+    // Your own roll rattles on your phone as it lands on the TV.
+    if (ui.seen >= 0 && fresh.some((e) => e.t === 'roll' && e.pid === v.me)) sound('dice');
     ui.until = Math.max(ui.until, now) + Math.min(timeline(fresh).total, 9000);
     ui.seen = n;
     ui.bid = null;
@@ -469,6 +492,13 @@ function renderPhone(el, v, ctx) {
   if (offerKey && ui.offerKey !== offerKey) vibrate([50, 40, 50]);
   ui.offerKey = offerKey;
   if (!o.propose) ui.trade = null;
+  // Game over: a fanfare or a sigh, once.
+  const overKey = v.phase.t === 'over' ? `${v.round}` : null;
+  if (ui.overKey === undefined) ui.overKey = overKey; // nothing to celebrate on a fresh page
+  if (overKey && ui.overKey !== overKey && !busy) {
+    ui.overKey = overKey;
+    sound(v.phase.winner === v.me ? 'win' : 'lose');
+  }
 
   const me = v.players.find((p) => p.pid === v.me);
   const here = v.squares[me.pos];
@@ -477,7 +507,7 @@ function renderPhone(el, v, ctx) {
     <div class="mo-wallet-r"><small>${me.bankrupt ? 'Bankrupt' : me.jail ? 'In Jail' : `On ${esc(here.name)}`}</small>
       ${v.cards ? `<span class="mo-chip">Jail card ×${v.cards}</span>` : ''}<span class="mo-chip">${v.deeds.length} deed${v.deeds.length === 1 ? '' : 's'}</span></div></div>`;
 
-  const panel = busy ? busyPanel(v, name) : decisionPanel(v, name);
+  const panel = busy ? busyPanel(v, name) : myRoll(v, name) + decisionPanel(v, name);
   const below = ui.trade ? tradePanel(v, name) : deedsPanel(v);
 
   root.innerHTML = `<div class="mo-phone">${wallet}${panel}${below}</div>`;
@@ -488,6 +518,42 @@ function busyPanel(v, name) {
   const roll = [...v.events].reverse().find((e) => e.t === 'roll');
   const dice = roll ? `<div class="mo-dice small">${die(roll.dice[0])}${die(roll.dice[1])}</div>` : '';
   return `<div class="mo-panel busy">${dice}<b>Watch the TV</b><span class="muted">${roll ? `${name(roll.pid)} rolled ${roll.dice[0] + roll.dice[1]}` : 'Something is happening…'}</span></div>`;
+}
+
+/** What your latest roll did: where you landed, what you paid or collected.
+ *  It stays on your phone until your next roll. */
+function myRoll(v, name) {
+  let k = -1;
+  for (let i = v.events.length - 1; i >= 0; i--) if (v.events[i].t === 'roll' && v.events[i].pid === v.me) { k = i; break; }
+  if (k < 0) return '';
+  const roll = v.events[k];
+  const lines = [];
+  let land = null;
+  for (const e of v.events.slice(k + 1)) {
+    if (e.t === 'roll') break; // the next roll (yours again on doubles, or theirs)
+    switch (e.t) {
+      case 'move': if (e.pid === v.me) land = e.to; break;
+      case 'go': if (e.pid === v.me) lines.push('<li class="good">Passed GO · <b>+$200</b></li>'); break;
+      case 'jail': if (e.pid === v.me) { land = null; lines.push('<li class="bad">Sent to <b>Jail</b></li>'); } break;
+      case 'free': if (e.pid === v.me) lines.push('<li class="good">Out of Jail</li>'); break;
+      case 'card': if (e.pid === v.me) lines.push(`<li><small>${e.deck === 'chance' ? 'Chance' : 'Community Chest'}</small> ${esc(e.text)}</li>`); break;
+      case 'pay':
+        if (e.from === v.me) lines.push(`<li class="bad">Paid ${e.to ? name(e.to) : 'the bank'} <b>${money(e.amount)}</b> <small>${esc(e.why)}</small></li>`);
+        else if (e.to === v.me) lines.push(`<li class="good">Collected <b>${money(e.amount)}</b> from ${name(e.from)} <small>${esc(e.why)}</small></li>`);
+        break;
+      case 'buy': if (e.pid === v.me) lines.push(`<li class="good">Bought <b>${esc(v.squares[e.sq].name)}</b> for ${money(e.price)}</li>`); break;
+      case 'auction':
+        if (e.winner === v.me) lines.push(`<li class="good">Won the auction for <b>${esc(v.squares[e.sq].name)}</b> at ${money(e.price)}</li>`);
+        else lines.push(`<li>${esc(v.squares[e.sq].name)} went to ${e.winner ? `${name(e.winner)} at ${money(e.price)}` : 'nobody'}</li>`);
+        break;
+      case 'bankrupt': if (e.pid === v.me) lines.push('<li class="bad"><b>Bankrupt</b></li>'); break;
+      default: break;
+    }
+  }
+  if (land != null) lines.unshift(`<li>Landed on <b>${esc(v.squares[land].name)}</b></li>`);
+  const [a, b] = roll.dice;
+  return `<div class="mo-myroll"><div class="mo-dice small">${die(a)}${die(b)}</div>
+    <div><small>Your roll · ${a + b}${a === b ? ' · doubles' : ''}</small><ul>${lines.join('') || `<li class="muted">${v.players.find((p) => p.pid === v.me)?.jail ? 'No doubles: still in Jail' : 'Nothing happened'}</li>`}</ul></div></div>`;
 }
 
 function decisionPanel(v, name) {
