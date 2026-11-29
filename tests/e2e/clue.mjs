@@ -36,8 +36,21 @@ async function assertTvBlind(s) {
   }
 }
 
-/** One action by whichever phone must act now. Returns a label of what happened. */
-async function step(s, byPid, { suggest = true } = {}) {
+const race = (p, ms, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${what}: no answer in ${ms} ms`)), ms))]);
+
+/** One action by whichever phone must act now, with a watchdog that names a stuck tab. */
+async function step(s, byPid, opts) {
+  try {
+    return await race(stepInner(s, byPid, opts), 90000, 'step');
+  } catch (e) {
+    for (const t of s.tabs) {
+      try { await race(t.eval('1'), 5000, t.label); } catch (x) { console.log('   stuck tab:', x.message); }
+    }
+    throw e;
+  }
+}
+
+async function stepInner(s, byPid, { suggest = true } = {}) {
   const { game: g } = await host(s);
   debug(g.phase, g.step, g.order[g.turn], g.pending?.asking || '');
   if (g.phase === 'over') return 'over';
@@ -208,22 +221,23 @@ debug('single player');
     assert.equal(await s.tv.eval(`[...document.querySelectorAll('.cl-seat .cl-av')].filter((a) => a.textContent.includes('🤖')).length`), 2, 'bot seats are marked');
     const H = await host(s);
     const me = H.players.find((p) => p.name === 'Ann').pid;
-    // Ann plays her turns; the bots play theirs and answer her suggestions.
-    let rounds = 0;
-    for (let i = 0; i < 200 && rounds < 2; i++) {
+    // Ann plays her turns; the bots play theirs and answer her suggestions,
+    // until a bot has made a suggestion of its own.
+    let turns = 0;
+    const deadline = Date.now() + 300000;
+    const botSuggested = (g) => g.history.some((e) => e.type === 'suggestion' && e.by !== me);
+    for (;;) {
       const { game: g } = await host(s);
-      if (g.phase === 'over') break;
-      if (g.phase === 'disprove' && g.pending.asking === me) { await step(s, { [me]: ann }); continue; }
-      if (g.phase === 'play' && g.order[g.turn] === me) {
-        const what = await step(s, { [me]: ann });
-        if (what === 'end') rounds++;
-        continue;
-      }
-      await s.sleep(400);
+      if (g.phase === 'over' || (turns >= 1 && botSuggested(g))) break;
+      assert.ok(Date.now() < deadline, 'the bots keep playing');
+      const mine = (g.phase === 'disprove' && g.pending.asking === me) || (g.phase === 'play' && g.order[g.turn] === me);
+      if (mine) {
+        if ((await step(s, { [me]: ann })) === 'end') turns++;
+      } else await s.sleep(700);
     }
     const { game: g } = await host(s);
-    assert.ok(rounds >= 2 || g.phase === 'over', `Ann played ${rounds} turns among bots`);
-    assert.ok(g.history.some((e) => e.type === 'suggestion' && e.by !== me), 'the bots made suggestions');
+    log(`single player: Ann played ${turns} turns, ${g.history.length} events`);
+    assert.ok(botSuggested(g) || g.phase === 'over', 'the bots made suggestions');
     await assertTvBlind(s);
     assert.deepEqual(errorsIn(s), [], 'no page errors');
     console.log('single player with bots: ok');

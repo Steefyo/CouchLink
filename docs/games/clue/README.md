@@ -4,7 +4,7 @@
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: the house, a suggestion and who has passed" width="420"> | <img src="tv-day.png" alt="The TV by day: the house, a suggestion and who has passed" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: the house, a suggestion and who has passed" width="420"> | <img src="tv-day.png" alt="The main screen by day: the house, a suggestion and who has passed" width="420"> |
 
 <p>
   <img src="phone-suggest.png" alt="A phone picking a suspect and a weapon for a suggestion" width="200">
@@ -13,7 +13,7 @@
   <img src="phone-show-night.png" alt="The same choice in night mode" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
 The house: nine rooms in a 3×3 plan and the Foyer, joined by corridors whose steps are marked, with secret passages in the corners. Every player's token, the four unplayed suspects and the six weapons stand where they are. After a roll, the rooms within reach light up. A suggestion fills the screen, then the side panel follows it around the table: who had no card, who is choosing, and "Ben showed Ann a card", never which card. An accusation gets the big reveal: the three named cards turn over and are stamped **Solved!** or **Wrong**. The envelope itself only opens when the case is solved.
 

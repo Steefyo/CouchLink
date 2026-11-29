@@ -400,7 +400,7 @@ function knowledge(v) {
 function renderPhone(el, v, ctx) {
   useGameCss('clue');
   const { send, players } = ctx;
-  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this case on the TV.</p>'; return; }
+  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this case on the main screen.</p>'; return; }
   const B = v.board;
   const me = v.me;
   const name = (pid) => plain(players, pid);
@@ -578,7 +578,7 @@ function playScreen(v, players, know, { myTurn, asked, name }) {
   } else {
     if (v.out) h += '<div class="cl-note out">You accused wrongly and are out of the running. Keep showing cards when asked.</div>';
     const t = v.turn;
-    let sub = 'Watch the TV.';
+    let sub = 'Watch the main screen.';
     if (v.phase === 'disprove') sub = `${name(P.asking)} is choosing a card to show ${name(P.by)}.`;
     else if (P?.shown_by) sub = `${name(P.shown_by)} showed ${name(P.by)} a card.`;
     else if (P?.done) sub = `Nobody could disprove ${name(P.by)}'s suggestion.`;
