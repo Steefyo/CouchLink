@@ -37,6 +37,7 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | 🟡 | **[Connect 4](docs/games/connect-four/README.md)** | 2 | <img src="docs/games/connect-four/tv-night.png" width="220" alt="Connect 4 on the TV"> |
 | 🁣 | **[Dominoes](docs/games/dominoes/README.md)** | 2–4 | <img src="docs/games/dominoes/tv-night.png" width="220" alt="Dominoes on the TV"> |
 | 🎤 | **[Game Show](docs/games/game-show/README.md)** | 1–8 | <img src="docs/games/game-show/tv-night.png" width="220" alt="Game Show on the TV"> |
+| 🪿 | **Ganzenbord** | 2–6 |  |
 | ⚫ | **[Go](docs/games/go/README.md)** | 2 | <img src="docs/games/go/tv-night.png" width="220" alt="Go on the TV"> |
 | 🪢 | **[Hangman](docs/games/hangman/README.md)** | 1–8 | <img src="docs/games/hangman/tv-night.png" width="220" alt="Hangman on the TV"> |
 | 🤥 | **[Liar's Dice](docs/games/liars-dice/README.md)** | 2–8 | <img src="docs/games/liars-dice/tv-night.png" width="220" alt="Liar's Dice on the TV"> |
@@ -57,7 +58,7 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | 🐺 | **[Werewolf](docs/games/werewolf/README.md)** | 5–8 | <img src="docs/games/werewolf/tv-night.png" width="220" alt="Werewolf on the TV"> |
 | 帥 | **[Xiangqi](docs/games/xiangqi/README.md)** | 2 | <img src="docs/games/xiangqi/tv-night.png" width="220" alt="Xiangqi on the TV"> |
 | 🎲 | **[Yahtzee](docs/games/yahtzee/README.md)** | 1–8 | <img src="docs/games/yahtzee/tv-night.png" width="220" alt="Yahtzee on the TV"> |
-| | Bridge, Card Draft, Clue, Crazy Eights, Family Feud, The Game of Life, Ganzenbord, Guess Who, Hitster, Horse Race, Labyrinth, Lingo, Mastermind, Old Maid, Rummikub, Rummy, Spell Duel, Wheel of Fortune, Who Wants to Be a Millionaire, Wordle | | Coming soon |
+| | Bridge, Card Draft, Clue, Crazy Eights, Family Feud, The Game of Life, Guess Who, Hitster, Horse Race, Labyrinth, Lingo, Mastermind, Old Maid, Rummikub, Rummy, Spell Duel, Wheel of Fortune, Who Wants to Be a Millionaire, Wordle | | Coming soon |
 <!-- /games -->
 
 ## Hosting on GitHub Pages
