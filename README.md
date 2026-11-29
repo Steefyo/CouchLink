@@ -68,10 +68,11 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | 🟥 | **[UNO](docs/games/uno/README.md)** | 2–8 | <img src="docs/games/uno/tv-night.png" width="220" alt="UNO on the main screen"> |
 | 🐺 | **[Werewolf](docs/games/werewolf/README.md)** | 5–8 | <img src="docs/games/werewolf/tv-night.png" width="220" alt="Werewolf on the main screen"> |
 | 🎡 | **[Wheel of Fortune](docs/games/wheel-of-fortune/README.md)** | 1–8 | <img src="docs/games/wheel-of-fortune/tv-night.png" width="220" alt="Wheel of Fortune on the main screen"> |
+| 💰 | **[Who Wants to Be a Millionaire](docs/games/millionaire/README.md)** | 1–8 | <img src="docs/games/millionaire/tv-night.png" width="220" alt="Who Wants to Be a Millionaire on the main screen"> |
 | 🔠 | **[Wordle](docs/games/wordle/README.md)** | 1–8 | <img src="docs/games/wordle/tv-night.png" width="220" alt="Wordle on the main screen"> |
 | 帥 | **[Xiangqi](docs/games/xiangqi/README.md)** | 2 | <img src="docs/games/xiangqi/tv-night.png" width="220" alt="Xiangqi on the main screen"> |
 | 🎲 | **[Yahtzee](docs/games/yahtzee/README.md)** | 1–8 | <img src="docs/games/yahtzee/tv-night.png" width="220" alt="Yahtzee on the main screen"> |
-| | Card Draft, Hitster, Labyrinth, Rummikub, Skip-Bo, Spell Duel, Who Wants to Be a Millionaire | | Coming soon |
+| | Card Draft, Hitster, Labyrinth, Rummikub, Skip-Bo, Spell Duel | | Coming soon |
 <!-- /games -->
 
 ## Hosting on GitHub Pages
