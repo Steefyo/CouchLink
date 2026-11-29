@@ -9,7 +9,7 @@
 // The countdown is only a pacing aid: the rules move on when everyone has
 // answered, or when the host seat taps "Reveal now".
 
-import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
 
 const SHAPES = ['▲', '◆', '●', '■'];
 const SLOT = ['Red', 'Blue', 'Yellow', 'Green'];
@@ -40,10 +40,10 @@ function who(players) {
   };
 }
 
-function av(players, pid, cls = '') {
+function av(players, pid, cls = '', style = '') {
   const p = players[pid] || {};
   const initial = p.bot ? '🤖' : esc((String(p.name || '?').trim()[0] || '?').toUpperCase());
-  return `<span class="tq-av ${cls} ${p.bot ? 'bot' : ''}" style="--pc:${colorById(p.color).hex}" title="${esc(p.name || '')}">${initial}</span>`;
+  return `<span class="tq-av ${cls} ${p.bot ? 'bot' : ''}" style="--pc:${colorById(p.color).hex};${style}" title="${esc(p.name || '')}">${initial}</span>`;
 }
 
 /** Players from first to last; ties keep seat order. */
@@ -56,16 +56,24 @@ const rankedBefore = (v) => [...v.order].sort((a, b) =>
 // -------------------------------------------------------------------- TV
 
 // When this TV first saw the current question, reveal and scoreboard.
-const tv = { key: null, qAt: 0, revealAt: 0, boardAt: 0, phase: null, timer: 0 };
+const tv = { key: null, qAt: 0, revealAt: 0, boardAt: 0, phase: null, timer: 0, inAt: new Map(), secs: null, init: false };
 
 function track(t, v) {
   const key = `${v.game}:${v.q}`;
   const now = performance.now();
   if (t.key !== key) { t.key = key; t.qAt = now; t.revealAt = -1e9; t.boardAt = -1e9; t.seenReveal = false; t.seenBoard = false; }
   if (v.phase === 'question' && t.phase !== 'question') t.qAt = now;
-  if (v.reveal && !t.seenReveal) { t.seenReveal = true; t.revealAt = now; }
-  if (v.phase === 'board' && !t.seenBoard) { t.seenBoard = true; t.boardAt = now; }
+  if (v.reveal && !t.seenReveal) {
+    t.seenReveal = true; t.revealAt = now;
+    if (t.init) sound(v.order.some((p) => v.reveal.gains[p] > 0) ? 'win' : 'lose');
+  }
+  if (v.phase === 'board' && !t.seenBoard) { t.seenBoard = true; t.boardAt = now; if (t.init) sound('card'); }
+  if (v.phase === 'over' && t.phase !== 'over' && t.init) sound('win');
+  // When each player locked in, so their dot pops once.
+  if (v.phase === 'question') for (const p of v.answered) if (!t.inAt.has(`${key}:${p}`)) t.inAt.set(`${key}:${p}`, now);
+  if (t.inAt.size > 80) t.inAt.delete(t.inAt.keys().next().value);
   t.phase = v.phase;
+  t.init = true;
 }
 
 /** Updates the countdown text without re-rendering the page. */
@@ -77,6 +85,10 @@ function tick() {
   const txt = `0:${String(Math.ceil(left)).padStart(2, '0')}`;
   if (b && b.textContent !== txt) b.textContent = txt;
   clock.classList.toggle('low', left <= 5 && left > 0);
+  // The last five seconds tick.
+  const sec = Math.ceil(left);
+  if (sec <= 5 && sec > 0 && tv.secs !== sec) sound('tick');
+  tv.secs = sec;
   const done = left <= 0;
   if (clock.classList.contains('done') !== done) {
     clock.classList.toggle('done', done);
@@ -163,7 +175,10 @@ function renderTV(el, v, ctx) {
         ? `<div class="tq-status reveal"><span>${right.length} of ${total} got it right</span>${fastest && total > 1 ? `<span class="tq-fast" style="--pc:${W.color(fastest)}">⚡ ${W.name(fastest)} was fastest</span>` : ''}</div>`
         : `<div class="tq-status reveal"><span>Nobody got this one</span></div>`;
     } else {
-      const dots = v.order.map((p) => av(players, p, v.answered.includes(p) ? 'in' : 'out')).join('');
+      const dots = v.order.map((p) => {
+        const at = tv.inAt.get(`${tv.key}:${p}`);
+        return av(players, p, at != null ? 'in' : 'out', at != null ? since(at) : '');
+      }).join('');
       status = `<div class="tq-status"><span class="tq-lbl">Locked in</span><span class="tq-dots">${dots}</span>
         <span class="tq-n"><b>${n}</b> of ${total}</span>
         <span class="tq-hint">${players[v.host]?.bot ? 'Answer on your phones' : `${W.name(v.host)} can reveal now`}</span></div>`;
@@ -229,7 +244,7 @@ function freshRoot(el) {
   return root;
 }
 
-const ph = { buzzed: null, pending: null };
+const ph = { buzzed: null, pending: null, shown: null };
 
 function renderPhone(el, v, ctx) {
   useGameCss('trivia');
@@ -248,8 +263,8 @@ function renderPhone(el, v, ctx) {
   // Buzz once per reveal: right or wrong.
   if (v.reveal && ph.buzzed !== key) {
     ph.buzzed = key;
-    if (v.reveal.gains[v.me] > 0) vibrate([60, 50, 60, 50, 120]);
-    else if (v.reveal.picks[v.me] != null) vibrate(400);
+    if (v.reveal.gains[v.me] > 0) { vibrate([60, 50, 60, 50, 120], { silent: true }); sound('win'); }
+    else { if (v.reveal.picks[v.me] != null) vibrate(400, { silent: true }); sound('lose'); }
   }
 
   let body = '';
@@ -294,12 +309,13 @@ function renderPhone(el, v, ctx) {
     const right = r ? `<span class="tq-mini tq-s${r.correct}">${SHAPES[r.correct]}</span> ${esc(v.question.answers[r.correct])}` : '';
     let card;
     if (v.phase === 'board') {
-      card = `<div class="tq-card"><h2>You're ${ord(v.rank)}</h2><p class="muted">${v.points} points after ${v.q} of ${v.count} questions</p></div>`;
+      card = `<div class="tq-card"><h2>You're ${ord(v.rank)}</h2><p class="muted">${gain > 0 ? `+${gain} on that one · ` : ''}${v.points} points after ${v.q} of ${v.count} questions</p></div>`;
     } else if (gain > 0) {
       card = `<div class="tq-result good"><div class="tq-big">Right!</div><div class="tq-plus">+${gain}</div>
         <p>${gain > 100 ? `Speed bonus +${gain - 100}` : 'No speed bonus this time'}</p></div>`;
     } else if (picked != null) {
-      card = `<div class="tq-result bad"><div class="tq-big">Not quite</div><p>It was ${right}</p></div>`;
+      const said = `<span class="tq-mini tq-s${picked}">${SHAPES[picked]}</span> ${esc(v.question.answers[picked])}`;
+      card = `<div class="tq-result bad"><div class="tq-big">Not quite</div><p>You said ${said} · +0</p><p>It was ${right}</p></div>`;
     } else {
       card = `<div class="tq-result none"><div class="tq-big">Too late</div><p>It was ${right}</p></div>`;
     }
@@ -314,6 +330,11 @@ function renderPhone(el, v, ctx) {
       <button class="btn primary big tq-go" data-a="rematch">Rematch</button>`;
   }
 
+  // The result card pops in once per question, not on every re-render.
+  const shownKey = `${key}:${v.phase}`;
+  if (ph.shown === shownKey) body = body.replace('class="tq-result ', 'class="tq-result seen ');
+  ph.shown = shownKey;
+
   el = freshRoot(el);
   el.innerHTML = `<div class="tq-phone">${status}${body}</div>`;
 
@@ -321,7 +342,8 @@ function renderPhone(el, v, ctx) {
     if (mine != null || !v.can_answer) return;
     const choice = +b.dataset.choice;
     ph.pending = { key, choice };
-    vibrate(20);
+    vibrate(20, { silent: true });
+    sound('tick');
     send({ type: 'answer', choice, q: v.q - 1 });
     renderPhone(el.parentNode, v, ctx);
   });
