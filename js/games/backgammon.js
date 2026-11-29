@@ -6,7 +6,7 @@
 // go, tap a destination, undo, confirm. The board on the phone is turned so
 // its owner always moves up the left and down the right into the home board.
 
-import { esc, onTap, vibrate, colorById, avatar, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, colorById, avatar, useGameCss } from '../ui.js';
 
 const SIDE = ['White', 'Black'];
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
@@ -26,6 +26,7 @@ function dieHTML(n, cls = '') {
 }
 
 const pt = (p) => (p === 25 ? 'bar' : p === 0 ? 'off' : p);
+const hits = (e) => e.steps.filter((s) => s.hit).length;
 
 // "24/18*/15 13/10": one checker's steps chained together.
 function notation(steps) {
@@ -256,12 +257,19 @@ function renderTV(el, v, ctx) {
     if ((last.type === 'step' || last.type === 'undo') && last.seq === v.seq && tv.prev) {
       tv.anim = { at: now, slides: slides(tv.prev, v, last) };
     }
+    let noise = null;
     for (const e of fresh) {
       if (e.type === 'opening') tv.tumble = { until: now + TUMBLE, seat: seatOf(v, e.by) };
       if (e.type === 'roll' || e.type === 'start') tv.tumble = { until: now + TUMBLE, seat: seatOf(v, e.by) };
       const m = momentFor(e, v, name, color);
       if (m) tv.moment = { ...m, at: now + (m.delay || 0) };
+      // One sound per update: the game's end beats a hit beats the dice.
+      if (e.type === 'win') noise = 'win';
+      else if (e.type === 'step' && e.step.hit && noise !== 'win') noise = 'alert';
+      else if (['opening', 'roll', 'start'].includes(e.type) && !noise) noise = 'dice';
     }
+    if (noise === 'alert') setTimeout(() => sound('alert'), SLIDE * 0.6);
+    else if (noise) sound(noise);
     tv.seen = v.seq;
   }
   tv.prev = v;
@@ -515,7 +523,7 @@ function phoneBoard(v, me, { sel, sources, dests }) {
   return `<svg class="bg-psvg" viewBox="0 0 ${P.W} ${PH_H}">${h}</svg>`;
 }
 
-const ph = { sel: null, buzz: null, tapAt: 0, replySeq: -1, rollSeen: null, answerSeen: null, turnSeen: null, args: null, timer: 0, game: null, doublesSeen: null };
+const ph = { sel: null, buzz: null, tapAt: 0, replySeq: -1, rollSeen: null, answerSeen: null, turnSeen: null, args: null, timer: 0, game: null, doublesSeen: null, over: null };
 
 function rerenderPhone() {
   if (ph.args && ph.args[0].isConnected) renderPhone(...ph.args);
@@ -531,7 +539,14 @@ function renderPhone(el, v, ctx) {
   const oppName = name(v.opp);
   const now = performance.now();
   const key = v.order.join(',');
-  if (ph.game !== key) { ph.game = key; ph.buzz = v.buzz; ph.rollSeen = v.seq; ph.sel = null; }
+  if (ph.game !== key) { ph.game = key; ph.buzz = v.buzz; ph.rollSeen = v.seq; ph.sel = null; ph.over = v.phase === 'over' ? v.game_no : null; }
+  // The game's end: a win or lose sound, once.
+  if (v.phase === 'over' && ph.over !== v.game_no) {
+    ph.over = v.game_no;
+    const won = v.result.winner === v.my_seat;
+    vibrate(won ? 60 : [220, 90, 420], { silent: true });
+    sound(won ? 'win' : 'lose');
+  }
 
   // Buzzes: hit, a double offered to me, my turn, my doubles.
   if (v.buzz > ph.buzz) vibrate([220, 90, 420]);
@@ -581,6 +596,10 @@ function renderPhone(el, v, ctx) {
   } else if (v.phase === 'roll' && myTurn) {
     head = 'Your roll';
     cap = tumbling ? 'Rolling…' : v.my_double ? 'Tap the dice to roll, or double first' : 'Tap the dice to roll';
+    // They just hit me: say so above the cup.
+    if (!tumbling && lastEv?.type === 'play' && lastEv.by === v.opp && hits(lastEv)) {
+      cap = `<b class="bg-hitmsg">${oppName} hit you</b> (${notation(lastEv.steps)}) · ${cap.toLowerCase()}`;
+    }
     dice = `<button class="bg-cup ${tumbling ? '' : 'live'}" data-a="${tumbling ? '' : 'roll'}" aria-label="Roll the dice">
       ${dieHTML(rollFace(5), `s${me} big ${tumbling ? 'tumble' : 'idle'}`)}${dieHTML(rollFace(2), `s${me} big ${tumbling ? 'tumble' : 'idle'}`)}</button>`;
     if (!tumbling) foot = `<button class="btn primary" data-a="roll">Roll</button>${v.my_double ? `<button class="btn" data-a="double">Double to ${v.cube * 2}</button>` : ''}`;
@@ -620,10 +639,13 @@ function renderPhone(el, v, ctx) {
     foot = `<button class="btn primary" data-a="next">${v.match_winner != null ? 'Rematch' : 'Next game'}</button>
       ${v.match_winner != null && v.is_host ? '<button class="btn" data-a="settings">Change the match</button>' : ''}`;
   } else {
-    // The other player's turn.
+    // The other player's turn. Until they roll, my own last turn stays here.
     head = `${oppName}'s turn`;
     const rolled = v.phase === 'move' ? v.dice : null;
-    cap = v.phase === 'move' ? (v.steps.length ? notation(v.steps) : `${oppName} is moving…`) : `${oppName} is rolling…`;
+    const mine = lastEv?.type === 'play' && lastEv.by === v.me ? lastEv : null;
+    cap = v.phase === 'move' ? (v.steps.length ? notation(v.steps) : `${oppName} is moving…`)
+      : mine ? `You played ${mine.dice.join('–')}: ${notation(mine.steps)}${hits(mine) ? ` · <b>${hits(mine) > 1 ? `${hits(mine)} hits!` : 'Hit!'}</b>` : ''}`
+        : `${oppName} is rolling…`;
     dice = rolled ? `<div class="bg-cup small">${rolled.map((d) => dieHTML(d, `s${opp} mid`)).join('')}</div>` : '';
   }
   const blocked = lastEv && (lastEv.type === 'roll') && lastEv.blocked && v.phase === 'roll';
@@ -659,7 +681,8 @@ function renderPhone(el, v, ctx) {
     const p = +t.dataset.p;
     const go = dests.get(p);
     if (ph.sel != null && go) {
-      vibrate(15);
+      vibrate(15, { silent: true });
+      sound(go.hit ? 'alert' : 'tick');
       send({ type: 'move', from: go.from, die: go.die });
       ph.sel = go.to === 0 ? null : go.to;
       return;
@@ -674,7 +697,8 @@ function renderPhone(el, v, ctx) {
       if (!v.can_roll || tumbling) return;
       ph.tapAt = performance.now();
       ph.landAt = 0;
-      vibrate(25);
+      vibrate(25, { silent: true });
+      sound('dice');
       send({ type: 'roll' });
       rerenderPhone();
       return;
