@@ -14,7 +14,7 @@
 // Also a CLI that starts a game and screenshots every screen:
 //   node tests/e2e/harness.mjs <game-id> <players> [out-dir]
 
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -151,10 +151,24 @@ class Tab {
   }
 }
 
+// Test browsers whose test was killed (e.g. by a time limit, which on Windows
+// skips exit handlers) would otherwise run on forever. Each new session
+// closes those first: test browsers whose parent Node process is gone.
+function reapOrphans() {
+  if (process.platform !== 'win32') return;
+  const ps = `$live=@{}; Get-CimInstance Win32_Process | % { $live[[int]$_.ProcessId]=$_ };
+    Get-CimInstance Win32_Process -Filter "Name='msedge.exe' OR Name='chrome.exe'" |
+    ? { $_.CommandLine -like '*couchlink-e2e-*' -and $_.CommandLine -like '*--remote-debugging-port*' } |
+    ? { $p=$live[[int]$_.ParentProcessId]; -not $p -or $p.Name -ne 'node.exe' } |
+    % { taskkill /PID $_.ProcessId /T /F | Out-Null }`;
+  try { spawnSync('powershell', ['-NoProfile', '-Command', ps], { stdio: 'ignore', timeout: 20000 }); } catch { /* best effort */ }
+}
+
 export async function startSession({ players = 2, game = null, names, peer = false, relay = false } = {}) {
   // peer: link through PeerJS / WebRTC (needs internet) instead of ?local=1.
   // relay: also force TURN-relayed links (?relay=1).
   const q = peer ? (relay ? 'relay=1' : '') : 'local=1';
+  reapOrphans();
   const server = await serve();
   const base = `http://127.0.0.1:${server.address().port}`;
   const profile = mkdtempSync(join(tmpdir(), 'couchlink-e2e-'));
