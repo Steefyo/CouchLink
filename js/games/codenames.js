@@ -1,6 +1,7 @@
-// Word Spies renderers. The rules live in rust/games/word-spies (wasm).
+// Codenames renderers. The rules live in rust/games/codenames (wasm).
 // TV: the 25 words, the clue, the votes and how many words each team has left.
 // Phone: spymasters get the key and a clue entry; guessers vote on the grid.
+// Before a round any phone can paste its own word list (kept in localStorage).
 
 import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
 
@@ -9,23 +10,71 @@ const TEAM_ID = ['blue', 'orange'];
 const PASS = 25;
 
 const cap = (w) => esc(String(w).charAt(0).toUpperCase() + String(w).slice(1));
-const lenCls = (w) => (w.length >= 11 ? 'l11' : w.length >= 9 ? 'l9' : '');
+const lenCls = (w) => (w.length >= 14 ? 'l14' : w.length >= 11 ? 'l11' : w.length >= 9 ? 'l9' : '');
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const KIND_LABEL = { blue: 'Blue agent', orange: 'Orange agent', bystander: 'Bystander', assassin: 'The assassin' };
+
+const parts = (w) => w.split(/[ -]/).filter(Boolean);
 
 /** Mirrors clue_problem in the Rust rules, for instant feedback. */
 export function clueProblem(word, board) {
   const c = String(word || '').trim().toLowerCase();
   if (!c) return 'Type a clue';
   if (!/^\p{L}+$/u.test(c)) return 'One word, letters only';
-  if (c.length < 2 || c.length > 20) return '2 to 20 letters';
+  if ([...c].length < 2 || [...c].length > 20) return '2 to 20 letters';
   const pl = (a, b) => a === b + 's' || a === b + 'es' || (b.endsWith('y') && a === b.slice(0, -1) + 'ies');
+  const close = (w) => w.includes(c) || c.includes(w) || pl(c, w) || pl(w, c);
   for (const w0 of board) {
     const w = w0.toLowerCase();
     if (c === w) return 'That word is on the board';
-    if (w.includes(c) || c.includes(w) || pl(c, w) || pl(w, c)) return 'Too close to a word on the board';
+    const ps = parts(w);
+    if (close(w) || close(ps.join(''))) return 'Too close to a word on the board';
+    if (ps.length > 1 && ps.some((p) => c === p || ([...p].length >= 3 && close(p)))) return 'Too close to a word on the board';
   }
   return null;
+}
+
+// ------------------------------------------------------------- word lists
+
+export const MIN_MINE = 25;
+const MAX_CUSTOM = 400;
+const MAX_TEXT = 12000;
+const STORE = 'couchlink.codenames.words';
+
+const wordOk = (w) => {
+  const n = [...w].length;
+  return n >= 2 && n <= 20 && /^\p{L}+(?:[ -]\p{L}+)*$/u.test(w);
+};
+
+/** Mirrors parse_word_list in the Rust rules: { ok: [words], bad: [entries] }.
+ *  Commas, semicolons or new lines separate entries (so short phrases work);
+ *  text with none of those is split on spaces. */
+export function parseWordList(text) {
+  const t = [...String(text || '')].slice(0, MAX_TEXT).join('');
+  const pieces = /[,;\n\r]/.test(t) ? t.split(/[,;\n\r]/) : t.split(/\s+/);
+  const ok = [], bad = [], seen = new Set();
+  for (const p of pieces) {
+    const w = p.trim().split(/\s+/).filter(Boolean).join(' ').toLowerCase();
+    if (!w) continue;
+    if (!wordOk(w)) bad.push(w);
+    else if (!seen.has(w) && ok.length < MAX_CUSTOM) { seen.add(w); ok.push(w); }
+  }
+  return { ok, bad };
+}
+
+const loadList = () => {
+  try { return JSON.parse(localStorage.getItem(STORE) || 'null') || {}; } catch { return {}; }
+};
+const saveList = (text, mode) => {
+  try { localStorage.setItem(STORE, JSON.stringify({ text, mode })); } catch { /* private mode */ }
+};
+
+/** "Built-in · 553 words", "Ann's list · 30 words" or "Mix · 30 words from Ann's list + built-in". */
+function listLine(list, players) {
+  const whose = list.by ? `${nameOf(players, list.by)}'s list` : 'your list';
+  if (list.mode === 'mine') return `<b>${list.by ? whose : 'Own list'}</b> · ${plural(list.custom, 'word')}`;
+  if (list.mode === 'mix') return `<b>Mix</b> · ${plural(list.custom, 'word')} from ${whose} + built-in`;
+  return `<b>Built-in</b> · ${plural(list.size, 'word')}`;
 }
 
 function nameOf(players, pid) {
@@ -45,15 +94,15 @@ function dots(v, i, players) {
 let tvSeenSeq = 0;
 
 function renderTV(el, v, { players }) {
-  useGameCss('word-spies');
+  useGameCss('codenames');
   const fresh = v.last && v.last.seq !== tvSeenSeq ? v.last : null;
   if (v.last) tvSeenSeq = v.last.seq;
 
   if (v.phase === 'teams') {
     el.innerHTML = `<div class="ws-tv ws-setup">
-      <div class="ws-setup-head"><h2>Word Spies</h2><p>Pick your team on your phone. Each team needs a spymaster and at least one guesser.</p></div>
+      <div class="ws-setup-head"><h2>Codenames</h2><p>Pick your team on your phone. Each team needs a spymaster and at least one guesser.</p></div>
       <div class="ws-setup-teams">${[0, 1].map((t) => teamPanel(v, t, players, true)).join('')}</div>
-      <div class="ws-setup-foot">${v.can_start ? 'Ready: start on any phone' : 'Each team needs at least two players'}</div>
+      <div class="ws-setup-foot"><div class="ws-list">Word list: ${listLine(v.list, players)}</div>${v.can_start ? 'Ready: start on any phone' : 'Each team needs at least two players'}</div>
     </div>`;
     return;
   }
@@ -135,10 +184,10 @@ function freshRoot(el) {
   return root;
 }
 
-const ui = { draft: '', num: 1, buzz: null, round: 0, turnKey: null, confirmPass: false };
+const ui = { draft: '', num: 1, buzz: null, round: 0, turnKey: null, confirmPass: false, listOpen: false, listText: null, listMode: null };
 
 function renderPhone(el, v, ctx) {
-  useGameCss('word-spies');
+  useGameCss('codenames');
   const { send, players } = ctx;
   if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this round on the TV.</p>'; return; }
   const t = v.team;
@@ -155,11 +204,14 @@ function renderPhone(el, v, ctx) {
   ui.turnKey = turnKey;
 
   const focused = document.activeElement?.classList?.contains('ws-input');
+  const ae = document.activeElement;
+  ui.listSel = ae?.classList?.contains('ws-words') ? [ae.selectionStart, ae.selectionEnd, ae.scrollTop] : null;
+  if (v.phase !== 'teams') ui.listOpen = false;
   const root = freshRoot(el);
   const rerender = () => renderPhone(el, v, ctx);
   const me = `<div class="ws-me"><span class="ws-chip">${TEAM[t]}</span>${nameOf(players, v.me)} · ${spy ? 'spymaster' : 'guesser'}</div>`;
 
-  if (v.phase === 'teams') return phoneTeams(root, v, ctx, me);
+  if (v.phase === 'teams') return ui.listOpen ? phoneList(root, v, ctx, me, rerender) : phoneTeams(root, v, ctx, me, rerender);
 
   let head = '', body = '', foot = '';
   const board = v.cards.filter((c) => !c.revealed).map((c) => c.word);
@@ -266,7 +318,69 @@ function wordGrid(v, players, live) {
   return `<div class="ws-grid ws-pgrid ${live ? 'live' : ''}">${cells}</div>`;
 }
 
-function phoneTeams(root, v, { send, players }, me) {
+/** The word list editor: a textarea (remembered on this phone) and a mode. */
+function phoneList(root, v, { send }, me, rerender) {
+  const t = v.team;
+  if (ui.listText == null) { const saved = loadList(); ui.listText = saved.text || ''; ui.listMode = saved.mode || null; }
+  const sel = ui.listSel;
+  const { ok, bad } = parseWordList(ui.listText);
+  const allowed = (m) => m === 'builtin' || (m === 'mine' ? ok.length >= MIN_MINE : ok.length >= 1);
+  let mode = ui.listMode || (v.list.mode !== 'builtin' ? v.list.mode : ok.length >= MIN_MINE ? 'mine' : 'mix');
+  if (!allowed(mode)) mode = allowed('mix') ? 'mix' : 'builtin';
+  const opt = (m, label, sub) => `<label class="ws-mode ${allowed(m) ? '' : 'off'}">
+      <input type="radio" name="ws-mode" value="${m}" ${mode === m ? 'checked' : ''} ${allowed(m) ? '' : 'disabled'}>
+      <span><b>${label}</b><small>${sub}</small></span></label>`;
+  const count = () => {
+    const { ok: o, bad: b } = parseWordList(ui.listText);
+    return `${plural(o.length, 'word')}${b.length ? ` · ${b.length} skipped: ${esc(b.slice(0, 3).join(', '))}${b.length > 3 ? '…' : ''}` : ''}`;
+  };
+  root.innerHTML = `<div class="ws-phone t-${TEAM_ID[t]}">${me}
+    <h2 class="ws-ph-title">Word list</h2>
+    <p class="muted ws-ph-sub">Paste your own words, separated by commas, spaces or new lines. With commas or new lines, short phrases like <i>ice cream</i> work too. 2 to 20 letters each; hyphens are fine. The TV only shows how many there are.</p>
+    <textarea class="ws-words" rows="7" maxlength="${MAX_TEXT}" spellcheck="false" autocapitalize="none" placeholder="pizza, robot, castle, …" aria-label="Your words">${esc(ui.listText)}</textarea>
+    <p class="ws-why ws-count-line ${bad.length ? 'bad' : ''}">${count()}</p>
+    <div class="ws-modes">
+      ${opt('builtin', 'Built-in only', 'The game\'s own words')}
+      ${opt('mine', 'Mine only', ok.length >= MIN_MINE ? `Deal only from these ${ok.length}` : `Needs ${MIN_MINE} words (${ok.length} so far)`)}
+      ${opt('mix', 'Mix', `Up to 13 of these, the rest built-in`)}
+    </div>
+    <div class="ws-foot">
+      <button class="btn primary" data-a="use">Use this list</button>
+      <button class="btn" data-a="back">Back to teams</button>
+    </div></div>`;
+  const ta = root.querySelector('.ws-words');
+  if (sel) { ta.focus(); ta.setSelectionRange(sel[0], sel[1]); ta.scrollTop = sel[2]; }
+  let wasMine = ok.length >= MIN_MINE, hadAny = ok.length >= 1;
+  ta.addEventListener('input', () => {
+    ui.listText = ta.value;
+    saveList(ui.listText, ui.listMode);
+    const { ok: o, bad: b } = parseWordList(ui.listText);
+    const line = root.querySelector('.ws-count-line');
+    line.innerHTML = count();
+    line.classList.toggle('bad', b.length > 0);
+    // Crossing 25 or 1 word changes which modes are allowed.
+    if ((o.length >= MIN_MINE) !== wasMine || (o.length >= 1) !== hadAny) rerender();
+    wasMine = o.length >= MIN_MINE; hadAny = o.length >= 1;
+  });
+  root.querySelectorAll('input[name="ws-mode"]').forEach((r) => r.addEventListener('change', () => {
+    ui.listMode = r.value;
+    saveList(ui.listText, ui.listMode);
+    rerender();
+  }));
+  onTap(root, '[data-a]', (b) => {
+    if (b.dataset.a === 'back') { ui.listOpen = false; rerender(); }
+    if (b.dataset.a === 'use') {
+      const m = root.querySelector('input[name="ws-mode"]:checked')?.value || 'builtin';
+      ui.listMode = m;
+      saveList(ui.listText, m);
+      send({ type: 'words', mode: m, text: m === 'builtin' ? '' : ui.listText });
+      ui.listOpen = false;
+      rerender();
+    }
+  });
+}
+
+function phoneTeams(root, v, { send, players }, me, rerender) {
   const t = v.team;
   const team = (i) => {
     const T = v.teams[i];
@@ -282,6 +396,7 @@ function phoneTeams(root, v, { send, players }, me) {
     <h2 class="ws-ph-title">Pick teams</h2>
     <p class="muted ws-ph-sub">Spymasters see the secret key and give the clues. Everyone else guesses.</p>
     ${team(0)}${team(1)}
+    <div class="ws-plist"><span>${listLine(v.list, players)}</span><button class="btn" data-a="list">Word list</button></div>
     <div class="ws-foot">
       ${v.role === 'spymaster' ? '<div class="pill">You are the spymaster</div>' : '<button class="btn" data-a="spy">Be our spymaster</button>'}
       <button class="btn primary" data-a="start" ${v.can_start ? '' : 'disabled'}>${v.can_start ? 'Start' : 'Each team needs two players'}</button>
@@ -290,12 +405,13 @@ function phoneTeams(root, v, { send, players }, me) {
   onTap(root, '[data-a]', (b) => {
     if (b.dataset.a === 'spy') send({ type: 'spymaster' });
     if (b.dataset.a === 'start') send({ type: 'start' });
+    if (b.dataset.a === 'list') { ui.listOpen = true; rerender(); }
   });
 }
 
 export default {
-  id: 'word-spies',
-  name: 'Word Spies',
+  id: 'codenames',
+  name: 'Codenames',
   blurb: 'Two teams, one-word clues. Only the spymasters see the key.',
   players: [4, 8],
   renderTV,

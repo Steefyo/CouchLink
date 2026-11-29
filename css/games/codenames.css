@@ -1,4 +1,4 @@
-/* Word Spies. Loaded by js/games/word-spies.js with useGameCss('word-spies'). */
+/* Codenames. Loaded by js/games/codenames.js with useGameCss('codenames'). */
 
 :root, [data-theme=day] {
   --ws-blue: #2A5FD6;
@@ -76,6 +76,8 @@
 .ws-tv .ws-card { font-size: clamp(16px, 1.75vw, 40px); border-radius: .5vw; }
 .ws-tv .ws-card.l9 { font-size: clamp(14px, 1.45vw, 34px); }
 .ws-tv .ws-card.l11 { font-size: clamp(12px, 1.25vw, 30px); }
+.ws-tv .ws-card.l14 { font-size: clamp(11px, 1.05vw, 25px); }
+.ws-card.l14 .ws-word { white-space: normal; line-height: 1.1; overflow-wrap: anywhere; }
 .ws-tv .ws-dots i { width: clamp(10px, .9vw, 20px); height: clamp(10px, .9vw, 20px); }
 .ws-tv .ws-card.key { opacity: .5; }
 .ws-tv .ws-card.up:not(.flip) .ws-word { opacity: .85; }
@@ -152,7 +154,9 @@
 .ws-setup-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 3vw; width: min(100%, 70vw); align-self: start; margin-top: 4vh; }
 .ws-setup .ws-team { padding: 3vh 2vw; }
 .ws-setup .ws-members li { font-size: clamp(17px, 1.5vw, 36px); }
-.ws-setup-foot { font-size: clamp(15px, 1.3vw, 30px); color: var(--ws-muted); font-weight: 600; }
+.ws-setup-foot { font-size: clamp(15px, 1.3vw, 30px); color: var(--ws-muted); font-weight: 600; text-align: center; display: flex; flex-direction: column; gap: 1.2vh; align-items: center; }
+.ws-list { font-weight: 500; background: var(--ws-panel); border-radius: 999px; padding: .4em 1.1em; box-shadow: var(--shadow); }
+.ws-list b { color: var(--text); }
 
 /* ---------------------------------------------------------------- phone */
 
@@ -168,6 +172,7 @@
 .ws-pgrid .ws-card { height: 52px; font-size: 12.5px; border-radius: 7px; }
 .ws-pgrid .ws-card.l9 { font-size: 10.5px; }
 .ws-pgrid .ws-card.l11 { font-size: 9.5px; }
+.ws-pgrid .ws-card.l14 { font-size: 9px; }
 .ws-pgrid .ws-dots { bottom: 4px; gap: 3px; }
 .ws-pgrid .ws-dots i { width: 7px; height: 7px; box-shadow: 0 0 0 1.5px var(--ws-card); }
 .ws-pgrid.live .ws-card.down { cursor: pointer; }
@@ -211,3 +216,21 @@
 .ws-pteam-head small { margin-left: auto; color: var(--muted); }
 .ws-pteam .ws-members li { font-size: 1rem; }
 .ws-pteam .ws-members li small { font-size: .78rem; }
+
+/* Word list */
+.ws-plist { display: flex; align-items: center; gap: .6rem; font-size: .9rem; color: var(--muted); }
+.ws-plist span { flex: 1; min-width: 0; }
+.ws-plist b { color: var(--text); }
+.ws-plist .btn { flex: none; padding: .55em .9em; }
+.ws-words {
+  font: inherit; font-size: 1rem; line-height: 1.4; padding: .7em .8em; border-radius: 14px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--text); resize: vertical; min-height: 9rem; box-sizing: border-box; width: 100%;
+}
+.ws-words:focus { outline: 2px solid var(--tc, var(--accent)); outline-offset: 1px; }
+.ws-modes { display: flex; flex-direction: column; gap: .45rem; }
+.ws-mode { display: flex; align-items: center; gap: .7rem; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: .65rem .8rem; cursor: pointer; }
+.ws-mode:has(input:checked) { border-color: var(--tc); box-shadow: 0 0 0 1px var(--tc) inset; background: var(--tc-soft); }
+.ws-mode input { width: 1.2rem; height: 1.2rem; accent-color: var(--tc); margin: 0; }
+.ws-mode span { display: flex; flex-direction: column; gap: .1rem; }
+.ws-mode small { color: var(--muted); font-size: .8rem; }
+.ws-mode.off { opacity: .5; cursor: default; }

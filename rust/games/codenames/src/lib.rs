@@ -1,8 +1,9 @@
-//! Word Spies, a team word game. Two teams, each with a spymaster who sees
+//! Codenames, a team word game. Two teams, each with a spymaster who sees
 //! the secret key on their phone. The TV shows the 25 words, the clue and
 //! the guessers' votes; a card flips once every guesser on the team agrees.
+//! Before a round, players may paste their own word list.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::OnceLock;
 
 use couchlink_core::{export_game, Game, Player, Rng};
@@ -40,12 +41,92 @@ pub fn words() -> &'static [Entry] {
     })
 }
 
+fn index() -> &'static HashMap<&'static str, &'static Entry> {
+    static INDEX: OnceLock<HashMap<&'static str, &'static Entry>> = OnceLock::new();
+    INDEX.get_or_init(|| words().iter().map(|e| (e.word, e)).collect())
+}
+
 fn entry(word: &str) -> Option<&'static Entry> {
-    words().iter().find(|e| e.word == word)
+    index().get(word).copied()
+}
+
+/// Every word the bots know: the built-in words and all their tags. Bot
+/// spymasters pick clues from this when a word has no tags of its own.
+fn vocabulary() -> &'static [&'static str] {
+    static VOCAB: OnceLock<Vec<&'static str>> = OnceLock::new();
+    VOCAB.get_or_init(|| {
+        let mut v: Vec<&str> = words().iter().flat_map(|e| std::iter::once(e.word).chain(e.tags.iter().copied())).collect();
+        v.sort();
+        v.dedup();
+        v
+    })
 }
 
 fn tags_of(word: &str) -> &'static [&'static str] {
     entry(word).map(|e| e.tags.as_slice()).unwrap_or(&[])
+}
+
+// ------------------------------------------------------------- word lists
+
+/// At most this many custom words are kept, from at most this much text.
+pub const MAX_CUSTOM: usize = 400;
+pub const MAX_TEXT: usize = 12_000;
+/// In Mix, this many cards (at most) come from the custom list.
+pub const MIX_CUSTOM: usize = 13;
+
+/// Where the 25 words are dealt from.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ListMode {
+    /// The built-in list.
+    #[default]
+    Builtin,
+    /// Only the pasted words (needs at least 25).
+    Mine,
+    /// Up to 13 pasted words, the rest built-in.
+    Mix,
+}
+
+/// A pasted word list: the words kept (lower case, in order) and the
+/// entries that were dropped as not allowed. Entries are separated by
+/// commas, semicolons or new lines; text without any of those is split on
+/// spaces instead. So "ice cream, hot dog" gives two phrases and
+/// "ice cream hot dog" four words.
+pub fn parse_word_list(text: &str) -> (Vec<String>, Vec<String>) {
+    let text: String = text.chars().take(MAX_TEXT).collect();
+    const SEPS: [char; 4] = [',', ';', '\n', '\r'];
+    let pieces: Vec<&str> = if text.contains(SEPS) { text.split(SEPS).collect() } else { text.split_whitespace().collect() };
+    let (mut ok, mut bad) = (Vec::new(), Vec::new());
+    let mut seen = HashSet::new();
+    for p in pieces {
+        let w = p.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
+        if w.is_empty() {
+            continue;
+        }
+        if !word_ok(&w) {
+            bad.push(w);
+        } else if seen.insert(w.clone()) && ok.len() < MAX_CUSTOM {
+            ok.push(w);
+        }
+    }
+    (ok, bad)
+}
+
+/// A custom word: 2 to 20 characters, letters with single spaces or
+/// hyphens between them ("ice cream", "t-rex").
+pub fn word_ok(w: &str) -> bool {
+    let chars: Vec<char> = w.chars().collect();
+    let sep = |c: char| c == ' ' || c == '-';
+    (2..=20).contains(&chars.len())
+        && chars.iter().all(|&c| c.is_alphabetic() || sep(c))
+        && chars.first().is_some_and(|c| c.is_alphabetic())
+        && chars.last().is_some_and(|c| c.is_alphabetic())
+        && !chars.windows(2).any(|p| sep(p[0]) && sep(p[1]))
+}
+
+/// The pieces of a word or phrase: "t-rex" -> ["t", "rex"].
+fn parts(w: &str) -> impl Iterator<Item = &str> {
+    w.split([' ', '-']).filter(|p| !p.is_empty())
 }
 
 // ------------------------------------------------------------------ state
@@ -141,6 +222,18 @@ pub struct State {
     pub winner: Option<u8>,
     pub end: Option<End>,
     pub round: u32,
+    /// The room's own words, kept across rematches. Never shown to anyone
+    /// until they are dealt.
+    #[serde(default)]
+    pub custom: Vec<String>,
+    #[serde(default)]
+    pub mode: ListMode,
+    /// Who set the list.
+    #[serde(default)]
+    pub list_by: Option<String>,
+    /// Entries dropped from the last pasted list.
+    #[serde(default)]
+    pub skipped: u32,
     pub rng: Rng,
 }
 
@@ -157,6 +250,14 @@ impl State {
     }
     pub fn can_start(&self) -> bool {
         self.teams.iter().all(|t| t.members.len() >= 2 && t.spy.is_some())
+    }
+    /// How many different words the current list can deal from.
+    pub fn list_size(&self) -> usize {
+        match self.mode {
+            ListMode::Builtin => words().len(),
+            ListMode::Mine => self.custom.len(),
+            ListMode::Mix => words().len() + self.custom.iter().filter(|w| entry(w).is_none()).count(),
+        }
     }
     fn unrevealed(&self) -> Vec<String> {
         (0..self.words.len()).filter(|&i| !self.revealed[i]).map(|i| self.words[i].clone()).collect()
@@ -182,27 +283,54 @@ pub fn clue_problem(word: &str, board: &[String]) -> Option<&'static str> {
     if c.chars().count() < 2 || c.chars().count() > 20 {
         return Some("2 to 20 letters");
     }
+    let plural = |a: &str, b: &str| a == format!("{b}s") || a == format!("{b}es") || (b.ends_with('y') && a == format!("{}ies", &b[..b.len() - 1]));
+    let close = |w: &str| w.contains(&c) || c.contains(w) || plural(&c, w) || plural(w, &c);
     for w in board {
         let w = w.to_lowercase();
         if c == w {
             return Some("That word is on the board");
         }
-        if w.contains(&c) || c.contains(&w) {
+        // A phrase counts written together ("icecream") and by its parts
+        // ("cream"); parts of one or two letters only when they match exactly.
+        let joined: String = parts(&w).collect();
+        if close(&w) || close(&joined) {
             return Some("Too close to a word on the board");
         }
-        let plural = |a: &str, b: &str| a == format!("{b}s") || a == format!("{b}es") || (b.ends_with('y') && a == format!("{}ies", &b[..b.len() - 1]));
-        if plural(&c, &w) || plural(&w, &c) {
+        if parts(&w).count() > 1 && parts(&w).any(|p| c == p || (p.chars().count() >= 3 && close(p))) {
             return Some("Too close to a word on the board");
         }
     }
     None
 }
 
+/// `n` words from `pool` in random order, preferring ones not in `old`
+/// (a short custom list may have to repeat some after a rematch).
+fn draw(rng: &mut Rng, mut pool: Vec<String>, old: &[String], n: usize) -> Vec<String> {
+    rng.shuffle(&mut pool);
+    pool.sort_by_key(|w| old.contains(w));
+    pool.truncate(n);
+    pool
+}
+
+/// The 25 words for a round, from the room's list.
+pub fn deal_words(state: &mut State) -> Vec<String> {
+    let old = state.words.clone();
+    let builtin = |skip: &[String]| -> Vec<String> { words().iter().map(|e| e.word.to_string()).filter(|w| !skip.contains(w)).collect() };
+    let mut out = match state.mode {
+        ListMode::Mine if state.custom.len() >= CARDS => draw(&mut state.rng, state.custom.clone(), &old, CARDS),
+        ListMode::Mix if !state.custom.is_empty() => {
+            let mine = draw(&mut state.rng, state.custom.clone(), &old, MIX_CUSTOM.min(state.custom.len()));
+            let rest = draw(&mut state.rng, builtin(&mine), &old, CARDS - mine.len());
+            [mine, rest].concat()
+        }
+        _ => draw(&mut state.rng, builtin(&[]), &old, CARDS),
+    };
+    state.rng.shuffle(&mut out);
+    out
+}
+
 fn deal(state: &mut State) {
-    let old: Vec<String> = state.words.clone();
-    let mut pool: Vec<&str> = words().iter().map(|e| e.word).filter(|w| !old.iter().any(|o| o == w)).collect();
-    state.rng.shuffle(&mut pool);
-    state.words = pool[..CARDS].iter().map(|w| w.to_string()).collect();
+    state.words = deal_words(state);
     let s = state.starter;
     let mut key = vec![Kind::team(s); 9];
     key.extend(vec![Kind::team(1 - s); 8]);
@@ -298,6 +426,14 @@ pub enum Action {
     Team { team: u8 },
     /// Teams phase: become your team's spymaster.
     Spymaster,
+    /// Teams phase: the room's word list. `text` is the pasted list
+    /// (ignored for Builtin, which forgets it). Mine needs 25 good words,
+    /// Mix at least one.
+    Words {
+        mode: ListMode,
+        #[serde(default)]
+        text: String,
+    },
     Start,
     Clue { word: String, number: u32 },
     /// Vote for a card, or PASS to end the turn.
@@ -308,9 +444,9 @@ pub enum Action {
     Regroup,
 }
 
-pub struct WordSpies;
+pub struct Codenames;
 
-impl Game for WordSpies {
+impl Game for Codenames {
     type State = State;
     type Action = Action;
     type Public = Public;
@@ -347,6 +483,10 @@ impl Game for WordSpies {
             winner: None,
             end: None,
             round: 1,
+            custom: vec![],
+            mode: ListMode::Builtin,
+            list_by: None,
+            skipped: 0,
             rng,
         }
     }
@@ -367,6 +507,21 @@ impl Game for WordSpies {
             }
             (Phase::Teams, Action::Spymaster) => {
                 state.teams[my_team as usize].spy = Some(pid.into());
+            }
+            (Phase::Teams, Action::Words { mode, text }) => {
+                let (custom, bad) = if mode == ListMode::Builtin { (vec![], vec![]) } else { parse_word_list(&text) };
+                let enough = match mode {
+                    ListMode::Builtin => true,
+                    ListMode::Mine => custom.len() >= CARDS,
+                    ListMode::Mix => !custom.is_empty(),
+                };
+                if !enough {
+                    return;
+                }
+                state.list_by = (mode != ListMode::Builtin).then(|| pid.to_string());
+                state.skipped = bad.len() as u32;
+                state.custom = custom;
+                state.mode = mode;
             }
             (Phase::Teams, Action::Start) => {
                 if state.can_start() {
@@ -486,6 +641,13 @@ impl Game for WordSpies {
             end: state.end,
             round: state.round,
             can_start: state.can_start(),
+            list: ListInfo {
+                mode: state.mode,
+                size: state.list_size(),
+                custom: state.custom.len(),
+                by: state.list_by.clone(),
+                skipped: state.skipped,
+            },
         }
     }
 
@@ -549,13 +711,110 @@ pub fn bot_clue(state: &mut State, team: u8) -> (String, u32) {
     if let Some((_, tag, n)) = best {
         return (tag.to_string(), n.min(MAX_NUMBER));
     }
+    // Words without tags (a custom list), or no safe tag: try every word the
+    // bot knows and keep one its guessers would read right.
+    if let Some(c) = known_word_clue(state, team, &board, &open) {
+        return c;
+    }
+    // Still nothing: a made-up word sharing the start of one of its words
+    // ("pikach" + "y" for pikachu), for one guess.
+    if let Some(c) = stem_clue(state, team, &board, &open) {
+        return (c, 1);
+    }
     // Nothing safe: any valid word from the list, for one cautious guess.
     let spare: Vec<&str> = words().iter().map(|e| e.word).filter(|w| clue_problem(w, &board).is_none()).collect();
     let w = state.rng.pick(&spare).copied().unwrap_or("hint");
     (w.to_string(), 1)
 }
 
+/// How bot guessers would rank the open cards for `clue`: (fit, kind) of
+/// each card that fits at all.
+fn fits(state: &State, open: &[usize], clue: &str) -> Vec<(u32, Kind)> {
+    open.iter().map(|&i| (fit(&state.words[i], clue), state.key[i])).filter(|x| x.0 > 0).collect()
+}
+
+/// How many own cards a guesser would take before any other card, and the
+/// weakest of their fits; None when that is no card or the assassin fits at all.
+fn reads_right(fs: &[(u32, Kind)], own: Kind) -> Option<(u32, u32, bool)> {
+    let rival = fs.iter().filter(|x| x.1 != own).map(|x| x.0).max().unwrap_or(0);
+    let mine: Vec<u32> = fs.iter().filter(|x| x.1 == own && x.0 > rival).map(|x| x.0).collect();
+    let weakest = *mine.iter().min()?;
+    let assassin = fs.iter().find(|x| x.1 == Kind::Assassin).map_or(0, |x| x.0);
+    if assassin > 0 {
+        return None;
+    }
+    Some((mine.len() as u32, weakest, rival > 0))
+}
+
+/// A clue from the bot's vocabulary (built-in words and tags), checked by
+/// playing the guessers' reasoning over the board.
+fn known_word_clue(state: &mut State, team: u8, board: &[String], open: &[usize]) -> Option<(String, u32)> {
+    let own = Kind::team(team);
+    let mut best: Option<(f64, &str, u32)> = None;
+    for &c in vocabulary() {
+        let Some((n, weakest, rival)) = reads_right(&fits(state, open, c), own) else { continue };
+        // A second guess needs a clear fit; a lone weak one is still worth one.
+        let n = if weakest < 4 { 1 } else { n };
+        if clue_problem(c, board).is_some() {
+            continue;
+        }
+        let score = n as f64 - if rival { 0.4 } else { 0.0 } + 0.1 * state.rng.f64();
+        if best.map_or(true, |(s, _, _)| score > s) {
+            best = Some((score, c, n));
+        }
+    }
+    best.map(|(_, c, n)| (c.to_string(), n.min(MAX_NUMBER)))
+}
+
+/// A made-up clue that starts like one of the team's words and like no
+/// other card, so string-matching guessers pick that word.
+fn stem_clue(state: &mut State, team: u8, board: &[String], open: &[usize]) -> Option<String> {
+    const ENDINGS: [&str; 8] = ["y", "ish", "ful", "ness", "ling", "ster", "oid", "ism"];
+    let own = Kind::team(team);
+    let mut mine: Vec<usize> = open.iter().copied().filter(|&i| state.key[i] == own).collect();
+    state.rng.shuffle(&mut mine);
+    for i in mine {
+        let word = state.words[i].clone();
+        let mut pieces: Vec<Vec<char>> = parts(&word).map(|p| p.chars().collect()).filter(|p: &Vec<char>| p.len() >= 4).collect();
+        pieces.sort_by_key(|p| std::cmp::Reverse(p.len()));
+        for piece in pieces {
+            for cut in (3..piece.len()).rev() {
+                let stem: String = piece[..cut].iter().collect();
+                for end in ENDINGS {
+                    let clue = format!("{stem}{end}");
+                    if clue_problem(&clue, board).is_some() {
+                        continue;
+                    }
+                    let fs = fits(state, open, &clue);
+                    let target = fit(&word, &clue);
+                    let others = open.iter().filter(|&&j| j != i).map(|&j| fit(&state.words[j], &clue)).max().unwrap_or(0);
+                    if target > others && fs.iter().all(|x| x.1 != Kind::Assassin) {
+                        return Some(clue);
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+/// How much a clue and a board word look alike: the longest shared start
+/// with any part of the word, when it is long enough to mean something
+/// (4 letters, or all but the last letter of a short word).
+pub fn spelling(word: &str, clue: &str) -> u32 {
+    parts(word)
+        .map(|p| {
+            let n = p.chars().zip(clue.chars()).take_while(|(a, b)| a == b).count();
+            let len = p.chars().count();
+            if n >= 4 || (n >= 3 && n + 1 >= len) { n as u32 } else { 0 }
+        })
+        .max()
+        .unwrap_or(0)
+}
+
 /// How strongly a board word fits a clue, as a bot guesser understands it.
+/// Custom words carry no tags, so for them only the clue's own tags and
+/// spelling count.
 pub fn fit(word: &str, clue: &str) -> u32 {
     let tags = tags_of(word);
     let mut s = 0;
@@ -569,12 +828,8 @@ pub fn fit(word: &str, clue: &str) -> u32 {
             s += 6;
         }
     }
-    // Plain spelling likeness for clues it does not know.
-    let common = word.chars().zip(clue.chars()).take_while(|(a, b)| a == b).count();
-    if common >= 4 {
-        s += 2;
-    }
-    s
+    // Plain spelling likeness, for clues and words it does not know.
+    s + spelling(word, clue)
 }
 
 /// The card a bot guesser votes for, or PASS.
@@ -624,6 +879,19 @@ pub struct Public {
     pub end: Option<End>,
     pub round: u32,
     pub can_start: bool,
+    pub list: ListInfo,
+}
+
+/// Which word list is in use, without the words.
+#[derive(Clone, Debug, Serialize)]
+pub struct ListInfo {
+    pub mode: ListMode,
+    /// How many different words it can deal.
+    pub size: usize,
+    /// How many of those are the room's own.
+    pub custom: usize,
+    pub by: Option<String>,
+    pub skipped: u32,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -647,7 +915,7 @@ pub struct Private {
     pub me: Option<Me>,
 }
 
-export_game!(WordSpies);
+export_game!(Codenames);
 
 #[cfg(test)]
 mod tests;
