@@ -294,6 +294,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "couchlink-wordle"
+version = "0.1.0"
+dependencies = [
+ "couchlink-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "couchlink-xiangqi"
 version = "0.1.0"
 dependencies = [
