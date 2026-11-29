@@ -61,7 +61,7 @@
 
 .gs-board { flex: 1; display: flex; flex-direction: column; gap: 8px; background: var(--gs-board); border-radius: 14px; padding: 14px;
   box-shadow: var(--gs-shadow); }
-.gs-heads, .gs-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.gs-heads, .gs-grid { display: grid; grid-template-columns: repeat(var(--gs-cols, 6), minmax(0, 1fr)); gap: 8px; }
 .gs-grid { flex: 1; grid-template-rows: repeat(5, minmax(0, 1fr)); }
 .gs-cat { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 3.2em; padding: 0 4px;
   background: color-mix(in srgb, var(--gs-tile) 55%, var(--gs-board)); border-radius: 6px; border-bottom: 3px solid rgba(0, 0, 0, .25); }
@@ -81,6 +81,8 @@
 .gs-sub { font-size: 1.25rem; color: var(--gs-card-soft); }
 .gs-sub b { font-weight: 700; }
 .gs-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: min(100%, 980px); }
+/* Three options (a clue of the room's own): the third sits centred below. */
+.gs-opts.n3 .gs-opt:last-child { grid-column: 1 / -1; justify-self: center; width: calc(50% - 6px); box-sizing: border-box; }
 .gs-opt { position: relative; display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-radius: 12px; background: var(--gs-opt);
   border: 2px solid var(--gs-opt-line); font-size: clamp(1.15rem, 3.1vh, 1.6rem); font-weight: 600; text-align: left; min-height: 2.2em; }
 .gs-l { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.8em; height: 1.8em; border-radius: 50%;
@@ -215,3 +217,36 @@
 .gs-ph-rank { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .gs-ph-rank li { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; background: var(--surface-2); font-weight: 600; }
 .gs-ph-rank li b { margin-left: auto; font-family: var(--display); }
+
+/* ------------------------------------------------------ your own clues */
+
+/* Main screen, before the first clue: the board plus which clues are in use. */
+.gs-setup { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.gs-listbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 18px; border-radius: 999px;
+  background: var(--gs-pod); box-shadow: var(--gs-shadow); font-size: 1.05rem; color: var(--muted); }
+.gs-listbar b { color: var(--text); }
+.gs-listnote { font-weight: 600; }
+
+/* Phone */
+.gs-ownrow { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 12px; background: var(--surface-2); font-size: .92rem; color: var(--muted); }
+.gs-ownrow span { flex: 1; min-width: 0; }
+.gs-ownrow b { color: var(--text); }
+.gs-ownrow .btn { flex: none; min-height: 44px; padding: .5em .9em; }
+.gs-own-sub { margin: 0; font-size: .92rem; line-height: 1.4; }
+.gs-own-fmt { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font-size: .8rem; color: var(--muted); }
+.gs-own-fmt b { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; }
+.gs-own-fmt code { font-family: ui-monospace, Consolas, monospace; color: var(--text); overflow-wrap: anywhere; }
+.gs-own-text { width: 100%; box-sizing: border-box; min-height: 9rem; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--text); font: .92rem/1.45 ui-monospace, Consolas, monospace; resize: vertical; }
+.gs-own-text:focus { outline: 2px solid var(--gs-tile); outline-offset: 1px; }
+.gs-own-count { font-size: .9rem; color: var(--muted); }
+.gs-own-count b { color: var(--text); }
+.gs-skips { margin: 4px 0 0; padding-left: 1.1em; color: var(--gs-wrong); font-size: .82rem; line-height: 1.35; }
+.gs-modes { display: flex; flex-direction: column; gap: 8px; }
+.gs-mode { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
+.gs-mode:has(input:checked) { border-color: var(--gs-tile); box-shadow: 0 0 0 1px var(--gs-tile) inset; background: color-mix(in srgb, var(--gs-tile) 12%, var(--surface)); }
+.gs-mode input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--gs-tile); flex: none; }
+.gs-mode span { display: flex; flex-direction: column; gap: 2px; }
+.gs-mode small { color: var(--muted); font-size: .8rem; }
+.gs-mode.off { opacity: .5; cursor: default; }
+[data-theme=night] .gs-mode:has(input:checked) { border-color: var(--gs-tile-hi); box-shadow: 0 0 0 1px var(--gs-tile-hi) inset; }
