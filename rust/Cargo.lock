@@ -177,6 +177,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "couchlink-lingo"
+version = "0.1.0"
+dependencies = [
+ "couchlink-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "couchlink-ludo"
 version = "0.1.0"
 dependencies = [
