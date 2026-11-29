@@ -18,6 +18,7 @@ ORDER = [
     ('bridge', 'Bridge'), ('rummy', 'Rummy'), ('crazy-eights', 'Crazy Eights'), ('old-maid', 'Old Maid'),
     ('lingo', 'Lingo'), ('wordle', 'Wordle'), ('wheel-of-fortune', 'Wheel of Fortune'),
     ('millionaire', 'Who Wants to Be a Millionaire'), ('family-feud', 'Family Feud'),
+    ('skip-bo', 'Skip-Bo'),
 ]
 # The lobby and the README list games A to Z ("The" doesn't count).
 sort_key = lambda n: re.sub(r'^the ', '', n.lower())
@@ -35,7 +36,7 @@ ICONS = {
     'game-of-life': '🚗', 'ganzenbord': '🪿', 'connect-four': '🟡', 'guess-who': '🧑', 'hangman': '🪢',
     'mastermind': '🧠', 'clue': '🔎', 'checkers': '⛀', 'hitster': '🎵', 'horse-race': '🏇', 'labyrinth': '🧭',
     'bridge': '🌉', 'rummy': '🃑', 'crazy-eights': '8️⃣', 'old-maid': '👵', 'codenames': '🕵️',
-    'lingo': '🟩', 'wordle': '🔠', 'wheel-of-fortune': '🎡', 'millionaire': '💰', 'family-feud': '👪',
+    'lingo': '🟩', 'wordle': '🔠', 'wheel-of-fortune': '🎡', 'millionaire': '💰', 'family-feud': '👪', 'skip-bo': '🔢',
 }
 
 # Lobby sections, in the order they show.
@@ -43,7 +44,7 @@ CATEGORIES = [
     ('board', 'Board games', ['battleship', 'stratego', 'monopoly', 'catan', 'risk', 'chess', 'xiangqi', 'go', 'checkers',
         'backgammon', 'ludo', 'snakes-ladders', 'rolit', 'game-of-life', 'ganzenbord', 'connect-four', 'labyrinth',
         'clue', 'guess-who', 'mastermind']),
-    ('cards', 'Card games', ['uno', 'texas-holdem', 'bridge', 'rummy', 'crazy-eights', 'old-maid', 'card-draft', 'spell-duel']),
+    ('cards', 'Card games', ['uno', 'texas-holdem', 'bridge', 'rummy', 'crazy-eights', 'old-maid', 'card-draft', 'spell-duel', 'skip-bo']),
     ('casino', 'Casino', ['blackjack', 'baccarat', 'roulette', 'picture-poker']),
     ('dice', 'Dice', ['yahtzee', 'liars-dice', 'horse-race']),
     ('tiles', 'Tiles & words', ['triominos', 'dominoes', 'rummikub', 'scrabble', 'hangman', 'lingo', 'wordle']),
