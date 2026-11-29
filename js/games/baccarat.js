@@ -9,9 +9,23 @@
 // the last coup has finished playing out. When it runs out, a phone with chips
 // down confirms, one without passes, and a confirmed phone calls the deal.
 
-import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
+
+// Sounds play once per event: each cue has a key, and a key only ever
+// sounds once (redraws, bots and other players' taps never repeat it).
+const cued = new Set();
+function cue(key, name, delay = 0) {
+  if (cued.has(key)) return;
+  if (cued.size > 400) cued.clear();
+  cued.add(key);
+  if (delay <= 0.02) sound(name);
+  else setTimeout(() => sound(name), delay * 1000);
+}
 
 const COUNTDOWN = 15;          // seconds of "no more bets" once a bet is in
+const BOT_PACE = 1400;         // ms between bot moves
+const RESULT_PAUSE = 2500;     // ms the result stays up before bots complete the table
+const BOT_WAIT_MAX = 6000;     // longest single bot wait (the demo moves on after 7 s idle)
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 const SUITS = ['♠', '♥', '♦', '♣'];
 const SPOTS = {
@@ -104,7 +118,7 @@ const list = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', 
 
 // -------------------------------------------------------------------- TV
 
-const tv = { clock: { key: null, at: 0 }, cd: { round: null, at: 0 }, timer: 0, args: null };
+const tv = { clock: { key: null, at: 0 }, cd: { round: null, at: 0 }, timer: 0, args: null, shownAt: 0 };
 
 function renderTV(el, v, ctx) {
   useGameCss('baccarat');
@@ -118,6 +132,8 @@ function renderTV(el, v, ctx) {
   const t0 = C ? clock(tv.clock, C.no) : 0;
   const T = C ? timeline(C) : null;
   const revealing = C && t0 < T.settle;
+  // When this coup's result is up on the TV (performance.now() ms); bots wait for it.
+  tv.shownAt = C ? tv.clock.at + T.result * 1000 : 0;
   const cd = countdown(tv.cd, v, T ? T.result - t0 : 0);
   // Redraw for the countdown and when the coup's payouts give way to the next round.
   const wake = [];
@@ -125,6 +141,18 @@ function renderTV(el, v, ctx) {
   if (revealing) wake.push(T.settle - t0);
   if (C && cd == null && v.any_confirmed && t0 < T.result) wake.push(T.result - t0);
   if (wake.length) tv.timer = setTimeout(() => tv.args && renderTV(...tv.args), Math.max(50, Math.min(...wake) * 1000 + 30));
+
+  // ---- sounds: each card out of the shoe and each squeeze, once per coup
+  if (C) {
+    const k = `tv:${C.no}`;
+    T.deal.forEach((at, i) => cue(`${k}:deal${i}`, 'card', at - t0));
+    [...T.pFlip, ...T.bFlip].forEach((at, i) => cue(`${k}:flip${i}`, 'card', at - t0));
+    for (const [j, th] of [T.p3, T.b3].entries()) if (th) {
+      cue(`${k}:third${j}`, 'card', th.deal - t0);
+      cue(`${k}:third${j}:flip`, 'card', th.flip - t0);
+    }
+  }
+  if (cd != null && cd > 0 && cd <= 5) cue(`tv:cd:${v.round}:${Math.ceil(cd)}`, 'tick');
 
   // ---- the two hands
   const hand = (side) => {
@@ -258,7 +286,7 @@ function freshRoot(el) {
   return root;
 }
 
-const ui = { chip: 25, buzz: null, clock: { key: null, at: 0 }, cd: { round: null, at: 0 }, timer: 0, fired: null, args: null };
+const ui = { verdictFor: null, spotSeen: {}, chip: 25, buzz: null, clock: { key: null, at: 0 }, cd: { round: null, at: 0 }, timer: 0, fired: null, args: null };
 
 function renderPhone(el, v, ctx) {
   useGameCss('baccarat');
@@ -280,8 +308,9 @@ function renderPhone(el, v, ctx) {
   const cd = countdown(ui.cd, v, T ? T.result - t : 0);
 
   if (ui.buzz == null) ui.buzz = v.my_buzz;
-  if (!pending && v.my_buzz > ui.buzz) vibrate([60, 40, 60, 40, 220]);
+  if (!pending && v.my_buzz > ui.buzz) vibrate([60, 40, 60, 40, 220], { silent: true });
   if (!pending) ui.buzz = v.my_buzz;
+  if (!pending && C && R) cue(`ph:${C.no}:result`, R.net > 0 ? 'win' : R.net < 0 ? 'lose' : 'tick');
 
   // No more bets: when the clock runs out, chips down are confirmed, an empty
   // mat passes, and a confirmed phone calls the deal.
@@ -307,7 +336,10 @@ function renderPhone(el, v, ctx) {
   } else if (R) {
     const k = R.net > 0 ? 'win' : R.net < 0 ? 'lose' : 'push';
     const title = R.net > 0 ? `You win <em>${signed(R.net)}</em>` : R.net < 0 ? `You lose <em>${signed(R.net)}</em>` : 'Push · bets back';
-    head = `<div class="bc-ph-verdict ${k}"><b>${title}</b><span>${verdictText(C)}${C.player_pair ? ' · Player pair' : ''}${C.banker_pair ? ' · Banker pair' : ''}</span></div>`;
+    // Pop once per coup: the countdown and other players redraw the phone.
+    const calm = ui.verdictFor === C.no ? 'calm' : '';
+    ui.verdictFor = C.no;
+    head = `<div class="bc-ph-verdict ${k} ${calm}"><b>${title}</b><span>${verdictText(C)}${C.player_pair ? ' · Player pair' : ''}${C.banker_pair ? ' · Banker pair' : ''}</span></div>`;
   } else if (C) {
     head = `<div class="bc-ph-head"><p class="muted">Last coup: <b>${verdictText(C)}</b></p></div>`;
   } else {
@@ -328,9 +360,12 @@ function renderPhone(el, v, ctx) {
   const canBet = v.can_bet && !locked;
   const spot = (k, cls = '') => {
     const amt = v.my_bets[k];
+    // The chip pops when it lands, not on every redraw.
+    const fresh = amt && ui.spotSeen[k] !== amt;
+    ui.spotSeen[k] = amt;
     return `<button class="bc-spot ${k} ${cls} ${amt ? 'has' : ''}" data-spot="${k}" ${canBet ? '' : 'disabled'}>
       <span class="bc-spot-name">${SPOTS[k].name}</span><span class="bc-spot-pays">${SPOTS[k].pays}</span>
-      ${amt ? `<span class="bc-spot-chip"><i></i>${fmt(amt)}</span>` : ''}</button>`;
+      ${amt ? `<span class="bc-spot-chip ${fresh ? 'fresh' : ''}"><i></i>${fmt(amt)}</span>` : ''}</button>`;
   };
   const mat = `<div class="bc-mat ${canBet ? '' : 'off'}">
     <div class="bc-mat-row small">${spot('ppair')}${spot('tie')}${spot('bpair')}</div>
@@ -370,12 +405,14 @@ function renderPhone(el, v, ctx) {
   onTap(el, '[data-chip]', (b) => {
     if (b.disabled) return;
     ui.chip = +b.dataset.chip;
-    vibrate(8);
+    vibrate(8, { silent: true });
+    sound('tick');
     renderPhone(...ui.args);
   });
   onTap(el, '[data-spot]', (b) => {
     if (b.disabled) return;
-    vibrate(12);
+    vibrate(12, { silent: true });
+    sound('tick');
     send({ type: 'bet', spot: b.dataset.spot, amount: ui.chip });
   });
   onTap(el, '[data-a]', (b) => {
@@ -389,8 +426,15 @@ export default {
   name: 'Baccarat',
   blurb: 'Bet on Player, Banker or Tie from your phone. The cards are squeezed open on the TV.',
   players: [1, 8],
-  // A coup takes several seconds to play out; bots wait a little between moves.
-  botDelay: 1400,
+  // A coup takes several seconds to play out. Bots wait a little between
+  // moves and hold back until the TV has turned every card of the last coup
+  // and shown its result for a moment, so the next coup is never dealt
+  // halfway through the squeeze. A bot needs two moves (bet, then confirm)
+  // before it can complete the table, so each wait is capped below the
+  // demo's idle limit (7 s): the first move after a deal is always a bet.
+  get botDelay() {
+    return Math.max(BOT_PACE, Math.min(BOT_WAIT_MAX, tv.shownAt + RESULT_PAUSE - performance.now()));
+  },
   renderTV,
   renderPhone,
 };
