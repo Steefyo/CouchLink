@@ -56,6 +56,7 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | 🔴 | **[Roulette](docs/games/roulette/README.md)** | 1–8 | <img src="docs/games/roulette/tv-night.png" width="220" alt="Roulette on the main screen"> |
 | 🃑 | **[Rummy](docs/games/rummy/README.md)** | 2–6 | <img src="docs/games/rummy/tv-night.png" width="220" alt="Rummy on the main screen"> |
 | 🔤 | **[Scrabble](docs/games/scrabble/README.md)** | 2–4 | <img src="docs/games/scrabble/tv-night.png" width="220" alt="Scrabble on the main screen"> |
+| 🔢 | **[Skip-Bo](docs/games/skip-bo/README.md)** | 2–6 | <img src="docs/games/skip-bo/tv-night.png" width="220" alt="Skip-Bo on the main screen"> |
 | 🐍 | **[Snakes & Ladders](docs/games/snakes-ladders/README.md)** | 2–6 | <img src="docs/games/snakes-ladders/tv-night.png" width="220" alt="Snakes & Ladders on the main screen"> |
 | 🎖️ | **[Stratego](docs/games/stratego/README.md)** | 2 | <img src="docs/games/stratego/tv-night.png" width="220" alt="Stratego on the main screen"> |
 | ♠️ | **[Texas Hold'em](docs/games/texas-holdem/README.md)** | 2–8 | <img src="docs/games/texas-holdem/tv-night.png" width="220" alt="Texas Hold'em on the main screen"> |
@@ -66,7 +67,7 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | 🔠 | **[Wordle](docs/games/wordle/README.md)** | 1–8 | <img src="docs/games/wordle/tv-night.png" width="220" alt="Wordle on the main screen"> |
 | 帥 | **[Xiangqi](docs/games/xiangqi/README.md)** | 2 | <img src="docs/games/xiangqi/tv-night.png" width="220" alt="Xiangqi on the main screen"> |
 | 🎲 | **[Yahtzee](docs/games/yahtzee/README.md)** | 1–8 | <img src="docs/games/yahtzee/tv-night.png" width="220" alt="Yahtzee on the main screen"> |
-| | Card Draft, Clue, Family Feud, The Game of Life, Hitster, Labyrinth, Old Maid, Rummikub, Skip-Bo, Spell Duel, Wheel of Fortune, Who Wants to Be a Millionaire | | Coming soon |
+| | Card Draft, Clue, Family Feud, The Game of Life, Hitster, Labyrinth, Old Maid, Rummikub, Spell Duel, Wheel of Fortune, Who Wants to Be a Millionaire | | Coming soon |
 <!-- /games -->
 
 ## Hosting on GitHub Pages
