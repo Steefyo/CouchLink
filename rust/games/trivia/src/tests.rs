@@ -490,3 +490,238 @@ fn json_bridge_round_trip() {
     assert_eq!(pv["phase"], "reveal");
     assert!(pv["reveal"]["correct"].is_u64());
 }
+
+// -------------------------------------------------------- own questions
+
+const OWN: &str = "# Our quiz night
+What is the name of our dog? | Biscuit | Rex | Fluffy | Max
+Family | Where did we go camping last summer? | The lake | The beach | The hills
+Family | Who makes the best pancakes? | Grandad | Mum | Dad | Nobody
+How many cousins do we have? | Seven | Five | Nine
+What colour is the front door? | Green | Blue | Red | Yellow
+
+Which street is the school on? | Elm Road | Oak Lane | Ash Way
+only a question | and an answer
+Two the same? | Yes | yes | no
+What is the name of our dog? | Biscuit | Rex | Max
+Too many | a | b | c | d | e | f
+What? | | wrong | wrong too
+";
+
+fn own_state(n: usize, mode: &str) -> State {
+    let mut s = fresh(n);
+    act(&mut s, "a", json!({"type": "custom", "mode": mode, "text": OWN}));
+    s
+}
+
+#[test]
+fn own_questions_parse_with_categories_and_reasons() {
+    let (ok, bad) = parse_questions(OWN);
+    assert_eq!(ok.len(), 6);
+    assert_eq!(ok[0], OwnQ { cat: None, q: "What is the name of our dog?".into(), right: "Biscuit".into(), wrong: vec!["Rex".into(), "Fluffy".into(), "Max".into()] });
+    // Five fields with a question second: a category and two wrong answers.
+    assert_eq!(ok[1].cat.as_deref(), Some("Family"));
+    assert_eq!(ok[1].wrong, ["The beach", "The hills"]);
+    assert_eq!((ok[2].cat.as_deref(), ok[2].wrong.len()), (Some("Family"), 3));
+    assert_eq!((ok[3].cat.clone(), ok[3].wrong.len()), (None, 2));
+    let why: Vec<(usize, &str)> = bad.iter().map(|b| (b.line, b.why)).collect();
+    assert_eq!(
+        why,
+        [
+            (9, "Needs a question, the right answer and 2 or 3 wrong ones"),
+            (10, "Two answers are the same"),
+            (11, "Already in the list"),
+            (12, "At most 3 wrong answers"),
+            (13, "An answer is empty"),
+        ]
+    );
+    let (ok, _) = parse_questions("  Spaces   are   squeezed?|  yes  |no|maybe\r\n");
+    assert_eq!(ok[0].q, "Spaces are squeezed?");
+    assert_eq!(ok[0].right, "yes");
+    let long = format!("{}? | a | b | c", "x".repeat(250));
+    assert_eq!(parse_questions(&long).1[0].why, "Question over 200 characters");
+}
+
+#[test]
+fn own_questions_are_capped() {
+    let many: String = (0..600).map(|i| format!("Question number {i}? | yes | no | maybe\n")).collect();
+    let (ok, bad) = parse_questions(&many);
+    assert_eq!(ok.len(), MAX_ENTRIES);
+    assert_eq!(bad.len(), 100);
+    assert!(bad.iter().all(|b| b.why == "Over 500 questions"));
+}
+
+#[test]
+fn own_list_modes_minimums_and_quiz_length() {
+    let mut s = fresh(3);
+    act(&mut s, "c", json!({"type": "custom", "mode": "mine", "text": "Is it? | yes | no | maybe"}));
+    assert_eq!(s.mode, ListMode::Builtin, "Mine needs five questions");
+    act(&mut s, "c", json!({"type": "custom", "mode": "mix", "text": "Is it? | yes | no | maybe"}));
+    assert_eq!((s.mode, s.own.len(), s.list_by.as_deref()), (ListMode::Mix, 1, Some("c")));
+    act(&mut s, "zz", json!({"type": "custom", "mode": "builtin"}));
+    assert_eq!(s.mode, ListMode::Mix, "spectators can't");
+    // Six questions of our own: the quiz gets five long and can't be longer.
+    act(&mut s, "a", json!({"type": "config", "count": 15}));
+    act(&mut s, "b", json!({"type": "custom", "mode": "mine", "text": OWN}));
+    assert_eq!((s.mode, s.own.len(), s.skipped, s.count), (ListMode::Mine, 6, 5, 5));
+    act(&mut s, "a", json!({"type": "config", "count": 10}));
+    assert_eq!(s.count, 5);
+    let v = Trivia::public_view(&s);
+    assert_eq!(v.counts, [5]);
+    assert_eq!((v.list.size, v.list.custom, v.list.by.as_deref()), (6, 6, Some("b")));
+    assert!(Trivia::private_view(&s, "c").mine.unwrap().can_list);
+    // Back to the bank: the list is forgotten.
+    act(&mut s, "b", json!({"type": "custom", "mode": "builtin", "text": OWN}));
+    assert_eq!((s.mode, s.own.len(), s.list_by.clone()), (ListMode::Builtin, 0, None));
+    // Not once the quiz is on.
+    let mut s = own_state(2, "mine");
+    act(&mut s, "a", json!({"type": "start"}));
+    act(&mut s, "a", json!({"type": "custom", "mode": "builtin"}));
+    assert_eq!(s.mode, ListMode::Mine);
+    assert!(!Trivia::private_view(&s, "a").mine.unwrap().can_list);
+}
+
+#[test]
+fn mine_only_asks_only_own_questions_and_keeps_them_for_a_rematch() {
+    let (own, _) = parse_questions(OWN);
+    let mut s = own_state(2, "mine");
+    act(&mut s, "a", json!({"type": "config", "pick": true}));
+    assert!(!Trivia::public_view(&s).picking, "no category pick with only our questions");
+    let mut asked = vec![];
+    for _ in 0..2 {
+        act(&mut s, "a", json!({"type": "start"}));
+        while s.phase != Phase::Over {
+            assert_eq!(s.phase, Phase::Question);
+            let v = Trivia::public_view(&s);
+            let pq = v.question.unwrap();
+            let o = own.iter().find(|o| o.q == pq.text).unwrap_or_else(|| panic!("{} is not ours", pq.text));
+            assert!(pq.own);
+            assert_eq!(pq.label, o.cat);
+            assert_eq!(pq.answers.len(), 1 + o.wrong.len());
+            assert_eq!(pq.answers[correct(&s) as usize], o.right);
+            asked.push(pq.text);
+            let c = correct(&s);
+            act(&mut s, "a", json!({"type": "answer", "choice": c}));
+            act(&mut s, "b", json!({"type": "answer", "choice": (c + 1) % 3}));
+            act(&mut s, "a", json!({"type": "next"}));
+            act(&mut s, "a", json!({"type": "next"}));
+        }
+        assert_eq!(s.scores["a"].right, 5);
+        act(&mut s, "b", json!({"type": "rematch"}));
+        assert_eq!((s.mode, s.own.len()), (ListMode::Mine, 6), "the rematch keeps the list");
+    }
+    // Ten from six: all six come up before any repeats.
+    assert_eq!(asked[..6].iter().collect::<BTreeSet<_>>().len(), 6);
+}
+
+#[test]
+fn three_answer_questions_refuse_a_fourth_choice() {
+    let mut s = fresh(2);
+    act(&mut s, "a", json!({"type": "custom", "mode": "mine", "text": OWN.replace("| Max\n", "\n").replace("| Nobody", "").replace("| Yellow", "")}));
+    act(&mut s, "a", json!({"type": "start"}));
+    assert_eq!(s.cur.as_ref().unwrap().answers.len(), 3);
+    act(&mut s, "a", json!({"type": "answer", "choice": 3}));
+    assert!(s.answers.is_empty());
+    act(&mut s, "a", json!({"type": "answer", "choice": 2}));
+    assert_eq!(s.answers.len(), 1);
+}
+
+#[test]
+fn mix_asks_every_other_question_from_the_list() {
+    let mut s = own_state(1, "mix");
+    act(&mut s, "a", json!({"type": "config", "count": 10}));
+    act(&mut s, "a", json!({"type": "start"}));
+    for i in 0..10 {
+        let own = s.cur.as_ref().unwrap().own.is_some();
+        assert_eq!(own, i % 2 == 1, "question {i}");
+        act(&mut s, "a", json!({"type": "answer", "choice": 0}));
+        act(&mut s, "a", json!({"type": "next"}));
+        act(&mut s, "a", json!({"type": "next"}));
+    }
+    assert_eq!(s.phase, Phase::Over);
+    // With a category pick the bank questions still get picked.
+    let mut s = own_state(2, "mix");
+    act(&mut s, "a", json!({"type": "config", "pick": true}));
+    act(&mut s, "a", json!({"type": "start"}));
+    assert_eq!(s.phase, Phase::Pick);
+}
+
+#[test]
+fn own_questions_never_leak_before_they_are_asked() {
+    let (own, _) = parse_questions(OWN);
+    let mut s = own_state(3, "mine");
+    let views = |s: &State| -> Vec<String> {
+        let mut out = vec![serde_json::to_string(&Trivia::public_view(s)).unwrap()];
+        for pid in ["a", "b", "c", "zz"] {
+            out.push(serde_json::to_string(&Trivia::private_view(s, pid)).unwrap());
+        }
+        out
+    };
+    let words = |q: &OwnQ| -> Vec<String> { std::iter::once(&q.q).chain([&q.right]).chain(&q.wrong).cloned().collect() };
+    for v in views(&s) {
+        for q in &own {
+            for w in words(q) {
+                assert!(!v.contains(&w), "{w} shows in setup");
+            }
+        }
+    }
+    act(&mut s, "a", json!({"type": "start"}));
+    let now = s.cur.as_ref().unwrap().own.as_ref().unwrap().q.clone();
+    let now_words = words(own.iter().find(|q| q.q == now).unwrap());
+    for v in views(&s) {
+        for q in own.iter().filter(|q| q.q != now) {
+            // Answers shared with the question being asked may show.
+            for w in words(q).into_iter().filter(|w| !now_words.contains(w)) {
+                assert!(!v.contains(&format!("\"{w}\"")), "{w} shows while asking {now}");
+            }
+        }
+    }
+    // And the right answer stays hidden until the reveal.
+    let mut other = s.clone();
+    let c = correct(&s);
+    other.cur.as_mut().unwrap().correct = (c + 1) % s.cur.as_ref().unwrap().answers.len() as u8;
+    assert_eq!(serde_json::to_value(Trivia::public_view(&s)).unwrap(), serde_json::to_value(Trivia::public_view(&other)).unwrap());
+}
+
+#[test]
+fn bots_get_own_questions_right_now_and_then() {
+    let mut right = 0;
+    let mut total = 0;
+    for seed in 0..40 {
+        let mut ps = bots(4);
+        ps[0].bot = false;
+        let mut s = Trivia::setup(&ps, seed);
+        act(&mut s, "a", json!({"type": "custom", "mode": "mine", "text": OWN}));
+        act(&mut s, "a", json!({"type": "start"}));
+        // Bots answer in their own order, one at a time.
+        for _ in 0..3 {
+            for pid in ["b", "c", "d"] {
+                if let Some(a) = Trivia::bot(&mut s, pid) {
+                    Trivia::action(&mut s, pid, a);
+                }
+            }
+        }
+        assert_eq!(s.answers.len(), 3);
+        let c = correct(&s);
+        right += s.answers.iter().filter(|a| a.choice == c).count();
+        total += s.answers.len();
+        assert!(s.answers.iter().all(|a| (a.choice as usize) < s.cur.as_ref().unwrap().answers.len()));
+    }
+    let rate = right as f64 / total as f64;
+    assert!((0.25..0.6).contains(&rate), "bots got {rate:.2} of our questions right");
+}
+
+#[test]
+fn bots_play_whole_quizzes_on_own_questions() {
+    for n in 1..=8 {
+        for (mode, pick) in [("mine", false), ("mine", true), ("mix", false), ("mix", true)] {
+            let mut s = Trivia::setup(&bots(n), n as u64 * 7 + pick as u64);
+            act(&mut s, "a", json!({"type": "custom", "mode": mode, "text": OWN}));
+            s.pick_mode = pick;
+            let pids = s.order.clone();
+            let steps = bot_playout::<Trivia>(&mut s, &pids, 5000);
+            assert_eq!(s.phase, Phase::Over, "{n} bots on {mode}, pick {pick}: stuck after {steps} steps");
+            assert!(!s.winners().is_empty());
+        }
+    }
+}

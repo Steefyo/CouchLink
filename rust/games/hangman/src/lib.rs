@@ -12,13 +12,19 @@
 //! With one player there is no setter: the main screen picks every word. A bot
 //! setter takes a random word too. The host seat (`order[0]`) picks how
 //! many laps to play (every player sets once per lap) and starts.
+//!
+//! Before the first round any seated player can bring the room's own words
+//! (see [`custom`]): random words then come from that list only, or from
+//! both lists. The main screen only shows whose list it is and how long.
 
+pub mod custom;
 mod words;
 
 use std::collections::BTreeMap;
 
 use couchlink_core::{export_game, Game, Player, Rng};
 use serde::{Deserialize, Serialize};
+pub use custom::{parse_words, ListMode, OwnWord, Skip, MAX_ENTRIES, MAX_TEXT, MIN_MINE};
 pub use words::{entry, total, Category, LIST};
 
 /// Wrong guesses until the drawing is complete.
@@ -73,6 +79,22 @@ pub struct Secret {
     pub text: String,
     /// The list category, when the word is a random one.
     pub cat: Option<usize>,
+    /// The word came from the room's own list.
+    #[serde(default)]
+    pub own: bool,
+    /// Its category there, if it has one.
+    #[serde(default)]
+    pub label: Option<String>,
+}
+
+impl Secret {
+    /// The category shown as a hint, from either list.
+    pub fn hint(&self) -> Option<String> {
+        match self.cat {
+            Some(c) => Some(LIST[c].name.to_string()),
+            None => self.label.clone(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -150,6 +172,21 @@ pub struct State {
     pub last: Option<Event>,
     /// List ids already played, so random words don't repeat.
     pub used: Vec<usize>,
+    /// The room's own words, kept across rematches. Never shown to anyone
+    /// until one is in play.
+    #[serde(default)]
+    pub own: Vec<OwnWord>,
+    #[serde(default)]
+    pub mode: ListMode,
+    /// Who brought the list.
+    #[serde(default)]
+    pub list_by: Option<String>,
+    /// Lines skipped from the last pasted list.
+    #[serde(default)]
+    pub skipped: u32,
+    /// Own-list indices already played.
+    #[serde(default)]
+    pub used_own: Vec<usize>,
     /// Bumped by every start.
     pub game: u32,
     /// Bumped by every change.
@@ -218,6 +255,14 @@ impl State {
 // ------------------------------------------------------------------ rules
 
 fn random_secret(state: &mut State) {
+    let own = match state.mode {
+        ListMode::Builtin => false,
+        ListMode::Mine => !state.own.is_empty(),
+        ListMode::Mix => !state.own.is_empty() && state.rng.chance(0.5),
+    };
+    if own {
+        return own_secret(state);
+    }
     let n = total();
     if state.used.len() >= n {
         state.used.clear();
@@ -226,8 +271,40 @@ fn random_secret(state: &mut State) {
     let id = open[state.rng.below(open.len())];
     state.used.push(id);
     let (cat, word) = entry(id);
-    state.secret = Some(Secret { text: word.to_uppercase(), cat: Some(cat) });
+    state.secret = Some(Secret { text: word.to_uppercase(), cat: Some(cat), own: false, label: None });
     state.phase = Phase::Guess;
+}
+
+fn own_secret(state: &mut State) {
+    let n = state.own.len();
+    if state.used_own.len() >= n {
+        state.used_own.clear();
+    }
+    let open: Vec<usize> = (0..n).filter(|i| !state.used_own.contains(i)).collect();
+    let id = open[state.rng.below(open.len())];
+    state.used_own.push(id);
+    let w = &state.own[id];
+    state.secret = Some(Secret { text: w.text.clone(), cat: None, own: true, label: w.cat.clone() });
+    state.phase = Phase::Guess;
+}
+
+/// Sets the room's list, or changes nothing if it is too short for `mode`.
+fn set_list(state: &mut State, pid: &str, mode: ListMode, text: &str) {
+    let (own, bad) = if mode == ListMode::Builtin { (vec![], vec![]) } else { parse_words(text) };
+    let enough = match mode {
+        ListMode::Builtin => true,
+        ListMode::Mine => own.len() >= MIN_MINE,
+        ListMode::Mix => !own.is_empty(),
+    };
+    if !enough {
+        return;
+    }
+    state.list_by = (mode != ListMode::Builtin).then(|| pid.to_string());
+    state.skipped = bad.len() as u32;
+    state.own = own;
+    state.used_own.clear();
+    state.mode = mode;
+    state.seq += 1;
 }
 
 fn begin_round(state: &mut State) {
@@ -335,6 +412,14 @@ pub enum Action {
     Config { laps: u32 },
     /// Host, during setup.
     Start,
+    /// Anyone, during setup: the room's own words. `text` is the pasted
+    /// list (ignored for Builtin, which forgets it). Mine needs
+    /// [`MIN_MINE`] good words, Mix at least one.
+    Custom {
+        mode: ListMode,
+        #[serde(default)]
+        text: String,
+    },
     /// The setter's own word or phrase.
     Set { text: String },
     /// The setter takes a random word from the list.
@@ -378,6 +463,11 @@ impl Game for Hangman {
             outcome: None,
             last: None,
             used: vec![],
+            own: vec![],
+            mode: ListMode::Builtin,
+            list_by: None,
+            skipped: 0,
+            used_own: vec![],
             game: 0,
             seq: 0,
             rng: Rng::new(seed),
@@ -393,9 +483,10 @@ impl Game for Hangman {
         match (state.phase, a) {
             (Phase::Setup, Action::Config { laps }) if host && LAPS.contains(&laps) => state.laps = laps,
             (Phase::Setup, Action::Start) if host => start(state),
+            (Phase::Setup, Action::Custom { mode, text }) => return set_list(state, pid, mode, &text),
             (Phase::Set, Action::Set { text }) if setter => {
                 let Ok(text) = normalize(&text) else { return };
-                state.secret = Some(Secret { text, cat: None });
+                state.secret = Some(Secret { text, cat: None, own: false, label: None });
                 state.phase = Phase::Guess;
             }
             (Phase::Set, Action::Random) if setter => random_secret(state),
@@ -444,6 +535,8 @@ impl Game for Hangman {
     /// pattern, the letters tried, the wrong solves and the category hint.
     /// It keeps the list words it knows that still fit, guesses the letter
     /// most of them contain, and solves once one is left (see [`bot_guess`]).
+    /// The room's own words are never in its vocabulary: for those it goes
+    /// by letter frequency, like for a typed word. Bots never bring a list.
     fn bot(state: &mut State, pid: &str) -> Option<Action> {
         if !state.seated(pid) {
             return None;
@@ -480,8 +573,9 @@ impl Game for Hangman {
             round: state.round + 1,
             rounds: state.rounds(),
             setter: state.setter.clone(),
-            hint: secret.and_then(|s| s.cat).map(|c| LIST[c].name.to_string()),
-            custom: secret.is_some_and(|s| s.cat.is_none()),
+            hint: secret.and_then(Secret::hint),
+            custom: secret.is_some_and(|s| s.cat.is_none() && !s.own),
+            own: secret.is_some_and(|s| s.own),
             slots: state.slots(),
             word: if open { secret.map(|s| s.text.clone()) } else { None },
             guessed: state.guessed.clone(),
@@ -496,6 +590,17 @@ impl Game for Hangman {
             outcome: state.outcome.clone(),
             last: state.last.clone(),
             winners: state.winners(),
+            list: ListInfo {
+                mode: state.mode,
+                size: match state.mode {
+                    ListMode::Builtin => total(),
+                    ListMode::Mine => state.own.len(),
+                    ListMode::Mix => total() + state.own.len(),
+                },
+                custom: state.own.len(),
+                by: state.list_by.clone(),
+                skipped: state.skipped,
+            },
         }
     }
 
@@ -515,6 +620,7 @@ impl Game for Hangman {
                 is_setter: setter,
                 secret: if setter { state.secret.as_ref().map(|s| s.text.clone()) } else { None },
                 can_config: state.phase == Phase::Setup && host,
+                can_list: state.phase == Phase::Setup,
                 can_set: state.phase == Phase::Set && setter,
                 can_guess: state.guesser() == Some(pid),
                 can_next: state.phase == Phase::Reveal,
@@ -613,6 +719,8 @@ pub struct Public {
     pub hint: Option<String>,
     /// The setter typed this one.
     pub custom: bool,
+    /// A random word from the room's own list.
+    pub own: bool,
     /// One per character: the letter once found, `null` while hidden.
     pub slots: Vec<Option<char>>,
     /// The whole word, once the round is over.
@@ -630,6 +738,19 @@ pub struct Public {
     pub outcome: Option<Outcome>,
     pub last: Option<Event>,
     pub winners: Vec<String>,
+    pub list: ListInfo,
+}
+
+/// Which word list random words come from, without the words.
+#[derive(Clone, Debug, Serialize)]
+pub struct ListInfo {
+    pub mode: ListMode,
+    /// How many different words it can pick from.
+    pub size: usize,
+    /// How many of those are the room's own.
+    pub custom: usize,
+    pub by: Option<String>,
+    pub skipped: u32,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -640,6 +761,8 @@ pub struct Mine {
     /// The setter's own secret.
     pub secret: Option<String>,
     pub can_config: bool,
+    /// May bring the room's own words now.
+    pub can_list: bool,
     pub can_set: bool,
     pub can_guess: bool,
     pub can_next: bool,

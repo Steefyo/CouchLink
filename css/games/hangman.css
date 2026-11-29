@@ -312,3 +312,29 @@
   .hm-tv *, .hm-phone * { animation: none !important; }
 }
 .hm-tries .hm-av { width: 1.6em; height: 1.6em; font-size: .8em; }
+
+/* The room's own words: the list in use on the main screen, the sheet on the phone. */
+.hm-list { align-self: flex-start; background: var(--surface); color: var(--muted); border-radius: 999px; padding: .4em 1.1em; font-size: 1.05em; box-shadow: var(--shadow); }
+.hm-list b { color: var(--text); }
+.hm-plist { display: flex; align-items: center; gap: .6rem; font-size: .9rem; color: var(--muted); }
+.hm-plist span { flex: 1; min-width: 0; }
+.hm-plist b { color: var(--text); }
+.hm-plist .btn { flex: none; padding: .55em .9em; }
+.hm-flat { margin: -.3rem 0 0; line-height: 1.35; }
+.hm-format { margin: 0; font-size: .85rem; line-height: 1.4; color: var(--muted); background: var(--surface-2); border-radius: 12px; padding: .55rem .75rem; }
+.hm-format code { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; color: var(--text); background: var(--surface); border-radius: 6px; padding: 0 .3em; white-space: nowrap; }
+.hm-words {
+  font: inherit; font-size: 1rem; line-height: 1.4; padding: .7em .8em; border-radius: 14px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--text); resize: vertical; min-height: 9rem; box-sizing: border-box; width: 100%;
+}
+.hm-words:focus { outline: 2px solid var(--me, var(--accent)); outline-offset: 1px; }
+.hm-count { font-size: .9rem; color: var(--muted); }
+.hm-count b { color: var(--text); }
+.hm-count ul { margin: .25rem 0 0; padding-left: 1.1rem; color: var(--danger); font-size: .85rem; }
+.hm-modes { display: flex; flex-direction: column; gap: .45rem; }
+.hm-mode { display: flex; align-items: center; gap: .7rem; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: .65rem .8rem; cursor: pointer; }
+.hm-mode:has(input:checked) { border-color: var(--me, var(--accent)); box-shadow: 0 0 0 1px var(--me, var(--accent)) inset; }
+.hm-mode input { width: 1.2rem; height: 1.2rem; accent-color: var(--me, var(--accent)); margin: 0; }
+.hm-mode span { display: flex; flex-direction: column; gap: .1rem; }
+.hm-mode small { color: var(--muted); font-size: .8rem; }
+.hm-mode.off { opacity: .5; cursor: default; }
