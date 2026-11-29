@@ -256,3 +256,4 @@
 .pp-tv.many .pp-seat-head { font-size: 1.05rem; }
 .pp-tv.many .pp-result { font-size: 1.15rem; }
 .pp-tv.many .pp-result.win { font-size: 1.35rem; }
+.pp-verdict.calm { animation: none; }

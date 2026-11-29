@@ -3,7 +3,18 @@
 // table. Hands stay face down until the showdown, when they flip one by one.
 // Phone: your five cards (tap to swap), the bet and the Draw / Deal buttons.
 
-import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
+
+// Sounds play once per event: each cue has a key, and a key only ever
+// sounds once (redraws, bots and other players' taps never repeat it).
+const cued = new Set();
+function cue(key, name, delay = 0) {
+  if (cued.has(key)) return;
+  if (cued.size > 400) cued.clear();
+  cued.add(key);
+  if (delay <= 0.02) sound(name);
+  else setTimeout(() => sound(name), delay * 1000);
+}
 
 // ------------------------------------------------------------- card art
 // The original game's pictures, inline SVG on a 100×100 box.
@@ -95,6 +106,15 @@ function renderTV(el, v, { players }) {
   const t0 = clock(tvClock, `${v.phase}:${v.hand_no}`);
   const show = v.phase === 'showdown';
   const dealt = v.order.filter((p) => v.seats[p].in_hand);
+  const hk = `tv:${v.hand_no}`;
+  if (v.phase === 'choose') cue(`${hk}:deal`, 'card', 0.1 - t0);
+  if (show) {
+    cue(`${hk}:dealer`, 'card', DEALER_FLIP - t0);
+    dealt.forEach((p, k) => cue(`${hk}:flip:${p}`, 'card', seatFlip(k) - t0));
+    if (dealt.some((p) => v.seats[p].result?.outcome === 'win')) {
+      cue(`${hk}:win`, 'win', seatFlip(Math.max(dealt.length - 1, 0)) + RESULT_AFTER - t0);
+    }
+  }
 
   // ---- dealer
   let dealerCards, dealerLabel = '';
@@ -213,7 +233,7 @@ function freshRoot(el) {
   return root;
 }
 
-const ui = { buzz: null, clock: { key: null, at: 0 }, timer: 0 };
+const ui = { buzz: null, clock: { key: null, at: 0 }, timer: 0, verdictFor: null };
 
 function renderPhone(el, v, ctx) {
   useGameCss('picture-poker');
@@ -234,9 +254,15 @@ function renderPhone(el, v, ctx) {
 
   if (ui.buzz == null) ui.buzz = v.buzz;
   if (!pending && v.buzz > ui.buzz) {
-    vibrate(v.result?.outcome === 'win' ? [60, 40, 60, 40, 220] : [400]);
+    vibrate(v.result?.outcome === 'win' ? [60, 40, 60, 40, 220] : [400], { silent: true });
   }
   if (!pending) ui.buzz = v.buzz;
+  // Your own cards: dealt, then the swapped ones.
+  if (v.phase === 'choose' && v.in_hand) cue(`ph:${v.hand_no}:${v.drawn ? 'draw' : 'deal'}`, 'card');
+  if (show && !pending) {
+    const o = v.result.outcome;
+    cue(`ph:${v.hand_no}:result`, o === 'win' ? 'win' : o === 'lose' ? 'lose' : 'tick');
+  }
 
   const H = v.hand;
   const stats = `<div class="pp-stats">
@@ -276,7 +302,10 @@ function renderPhone(el, v, ctx) {
     const R = v.result;
     const D = v.dealer;
     const title = R.outcome === 'win' ? `You win! <em>+${R.net}</em>` : R.outcome === 'lose' ? `Dealer wins <em>${R.net}</em>` : 'Push — bet back';
-    head = `<div class="pp-verdict ${R.outcome}">${title}</div>
+    // Pop once per hand: later redraws (others dealing in, bots) keep it still.
+    const calm = ui.verdictFor === v.hand_no ? 'calm' : '';
+    ui.verdictFor = v.hand_no;
+    head = `<div class="pp-verdict ${R.outcome} ${calm}">${title}</div>
       <p class="muted">${esc(H.rank_name)} vs the dealer's ${esc(D.rank_name)}</p>`;
     hand = handCards({ cls: (i) => `${H.combo[i] ? 'combo' : ''}` }) +
       `<div class="pp-cap">Dealer</div><div class="pp-row small">${D.cards.map((c, i) => card(c, { cls: D.combo[i] ? 'combo' : '' })).join('')}</div>`;
@@ -307,7 +336,7 @@ function renderPhone(el, v, ctx) {
   </div>`;
 
   if (v.can_toggle) {
-    onTap(el, '.pp-row.live .pp-card', (c) => { vibrate(12); send({ type: 'toggle', i: +c.dataset.i }); });
+    onTap(el, '.pp-row.live .pp-card', (c) => { vibrate(12, { silent: true }); sound('tick'); send({ type: 'toggle', i: +c.dataset.i }); });
   }
   onTap(el, '[data-a]', (b) => {
     const a = b.dataset.a;
