@@ -5,7 +5,7 @@
 // token hops square by square on the TV. Snakes and ladders are the big
 // moments; a bitten player's phone gives a long buzz.
 
-import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
 
 const SIZE = 100;
 const rowOf = (s) => Math.floor((s - 1) / 10);
@@ -350,12 +350,15 @@ function draw() {
   const S = v.settings;
   const opts = `${S.density} snakes · ${S.density} ladders · ${S.bounce ? 'bounce off 100' : 'exact finish'}${S.every ? ` · scramble every ${S.every} rounds` : ''}`;
   const over = v.phase === 'over' && !busy;
+  const winKey = over ? `${v.game}:${v.round}:${v.winner}` : null;
+  const winStill = winKey && tv.winKey === winKey;
+  tv.winKey = winKey;
 
   el.innerHTML = `<div class="sl-tv">
     <div class="sl-boardwrap">
       ${boardSVG({ jumps: shown.jumps, fresh: shown.fresh, reach, reachColor: cur ? color(v.turn) : null, tokens })}
       <div class="sl-moment" hidden><div class="big"></div><div class="small"></div></div>
-      ${over ? `<div class="sl-winner" style="--pc:${color(v.winner)}"><div class="trophy">🏆</div><div class="big">${name(v.winner)} wins!</div>
+      ${over ? `<div class="sl-winner ${winStill ? 'still' : ''}" style="--pc:${color(v.winner)}"><div class="trophy">🏆</div><div class="big">${name(v.winner)} wins!</div>
         <div class="small">Tap Rematch on any phone</div></div>` : ''}
     </div>
     <aside class="sl-panel">
@@ -371,11 +374,27 @@ function draw() {
   tick(now);
 }
 
+/** Each event's sounds play once, as the board reaches them. */
+function tvSounds(now) {
+  const late = (at) => now - at > 700; // the page was hidden: stay quiet
+  for (const q of tv.queue) {
+    if (now < q.start) break;
+    const e = q.e, t = now - q.start;
+    if (!q.sRoll) { q.sRoll = true; if (!late(q.start)) sound(e.type === 'scramble' ? 'alert' : 'dice'); }
+    if (e.type !== 'roll') continue;
+    const tm = rollTimes(e);
+    if (e.jump && !q.sJump && t >= tm.slideStart) { q.sJump = true; if (!late(q.start + tm.slideStart)) sound(e.jump.kind === 'snake' ? 'lose' : 'tick'); }
+    const winAt = e.jump ? tm.slideEnd : tm.hopsEnd;
+    if (e.win && !q.sWin && t >= winAt) { q.sWin = true; if (!late(q.start + winAt)) sound('win'); }
+  }
+}
+
 /** Per-frame updates: tokens, the tumbling die, the big-moment overlay. */
 function tick(now) {
   const [, v, { players }] = tv.args;
   const name = (pid) => esc(players[pid]?.name || '?') + (players[pid]?.bot ? ' 🤖' : '');
   placeTokens(v, now);
+  tvSounds(now);
   const die = tv.el.querySelector('.sl-die.tumble');
   if (die && now - tv.faceAt > 90) {
     let f = 1 + Math.floor(Math.random() * 6);
@@ -402,10 +421,12 @@ function tick(now) {
       box.dataset.k = k;
       box.hidden = !m;
       if (m) {
-        box.className = `sl-moment ${m.kind} ${m.at || ''}`;
+        // A full redraw rebuilds the box: the same moment must not pop again.
+        box.className = `sl-moment ${m.kind} ${m.at || ''}${k === tv.momentK ? ' still' : ''}`;
         box.querySelector('.big').textContent = m.big;
         box.querySelector('.small').innerHTML = m.small;
       }
+      tv.momentK = k;
     }
   }
 }
@@ -432,11 +453,13 @@ function trackPhone(v) {
     if (e.seq <= ph.seen) continue;
     if (e.type === 'roll' && e.by === v.me) {
       const tm = rollTimes(e), lag = at - now;
-      if (e.jump?.kind === 'snake') setTimeout(() => vibrate(900), lag + tm.slideStart);
-      else if (e.jump?.kind === 'ladder') setTimeout(() => vibrate([60, 50, 60, 50, 160]), lag + tm.slideStart);
-      if (e.win) setTimeout(() => vibrate([120, 80, 120, 80, 400]), lag + tm.end - T.win);
+      if (e.jump?.kind === 'snake') setTimeout(() => { vibrate(900, { silent: true }); sound('lose'); }, lag + tm.slideStart);
+      else if (e.jump?.kind === 'ladder') setTimeout(() => { vibrate([60, 50, 60, 50, 160], { silent: true }); sound('tick'); }, lag + tm.slideStart);
+      if (e.win) setTimeout(() => { vibrate([120, 80, 120, 80, 400], { silent: true }); sound('win'); }, lag + tm.end - T.win);
       ph.landAt = at + T.tumble;
       ph.replyAt = now;
+    } else if (e.type === 'roll' && e.win) {
+      setTimeout(() => sound('lose'), at - now + rollTimes(e).end - T.win); // someone else reached 100
     }
     at += duration(e);
   }
@@ -456,7 +479,8 @@ function scheduleRerender(at) {
 
 function sendRoll(send, type) {
   ph.tapAt = performance.now();
-  vibrate(25);
+  vibrate(25, { silent: true });
+  sound('dice');
   send({ type });
   rerenderPhone();
 }

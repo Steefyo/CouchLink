@@ -2,7 +2,7 @@
 // TV: the line of play with its two numbered open ends, tile counts, scores
 // and the boneyard. Phone: your tiles, which ends each one fits, draw / pass.
 
-import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
 
 // ------------------------------------------------------------- tile drawing
 
@@ -152,9 +152,15 @@ function renderTV(el, v, ctx) {
   const name = (pid) => esc(players[pid]?.name || '?') + (players[pid]?.bot ? ' 🤖' : '');
   const color = (pid) => colorById(players[pid]?.color).hex;
   const fresh = v.seq !== tvSeen;
+  const first = tvSeen === -1;
   tvSeen = v.seq;
   const L = v.last;
   const O = v.outcome;
+  if (fresh && !first) {
+    if (v.phase === 'over' && O) sound(O.kind === 'out' ? 'win' : 'alert');
+    else if (L?.kind === 'play') sound('card');
+    else if (L?.kind === 'draw') sound('tick');
+  }
 
   let banner;
   if (v.phase === 'over') {
@@ -263,10 +269,13 @@ function renderPhone(el, v, ctx) {
 
   // Buzz on new events: your turn, and the end of a hand.
   if (v.seq !== ui.seq) {
+    const first = ui.seq === -1;
     if (v.phase === 'over' && !ui.over) {
       const O = v.outcome;
-      vibrate(O.winner === v.me ? [80, 60, 80, 60, 260] : O.kind === 'blocked' ? [200, 80, 200] : [300]);
+      vibrate(O.winner === v.me ? [80, 60, 80, 60, 260] : O.kind === 'blocked' ? [200, 80, 200] : [300], { silent: true });
+      if (!first) sound(O.winner === v.me ? 'win' : 'lose');
     } else if (v.my_turn && v.last?.by !== v.me) vibrate(60);
+    else if (!first && v.last?.by === v.me && v.last.kind !== 'pass') sound(v.last.kind === 'play' ? 'card' : 'tick');
     ui.seq = v.seq;
     ui.over = v.phase === 'over';
   }
@@ -300,9 +309,12 @@ function renderPhone(el, v, ctx) {
     ? `<div class="dm-ends empty">The table is empty</div>`
     : `<div class="dm-ends">${[0, 1].map((e) => `<span class="dm-end"><b>${e + 1}</b>${halfSvg(v.ends[e])}</span>`).join('<span class="dm-dots"></span>')}</div>`;
 
+  // A drawn tile glows once, not again each time a tile is tapped.
+  const glow = ui.drawn !== v.seq;
+  ui.drawn = v.seq;
   const rack = v.hand.map((t) => {
     const dead = v.my_turn && !t.ends.length;
-    const cls = [key(t) === ui.sel ? 'sel' : '', dead ? 'dead' : '', t.fresh ? 'fresh' : ''].join(' ');
+    const cls = [key(t) === ui.sel ? 'sel' : '', dead ? 'dead' : '', t.fresh ? (glow ? 'fresh' : 'fresh still') : ''].join(' ');
     return `<button class="dm-rt ${cls}" data-t="${key(t)}" aria-label="Tile ${t.a} ${t.b}${dead ? ', does not fit' : ''}">${tileSvg(t.a, t.b)}</button>`;
   }).join('');
 
@@ -321,9 +333,21 @@ function renderPhone(el, v, ctx) {
     controls = `<div class="pill">Look at the TV</div>`;
   }
 
+  // Your own move stays on your phone until the next one replaces it.
+  const L = v.last;
+  let mine = '';
+  if (L && L.by === v.me && !v.my_turn) {
+    mine = L.kind === 'play'
+      ? `You played <span class="dm-tag">${tileName(L.tile[0], L.tile[1])}</span> ${L.end == null ? 'to open' : `on end ${L.end + 1}`}`
+      : L.kind === 'draw' ? 'You drew from the boneyard' : 'You passed';
+  } else if (L && L.by === v.me && L.kind === 'draw') {
+    mine = 'You drew from the boneyard';
+  }
+
   el = freshRoot(el);
   el.innerHTML = `<div class="dm-phone ${v.my_turn ? 'turn' : ''}">
     <div class="dm-ph-head"><h2>${head}</h2><p class="muted">${sub}</p></div>
+    ${mine ? `<div class="dm-mine">${mine}</div>` : ''}
     ${ends}
     <div class="dm-rack ${v.hand.length <= 8 ? 'roomy' : ''}">${rack}</div>
     <div class="dm-controls">${controls}</div>

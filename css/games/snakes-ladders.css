@@ -207,3 +207,4 @@
 .sl-seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 0 0 2px var(--me), var(--shadow); }
 .sl-seg button:disabled { cursor: default; }
 .sl-seg button:disabled:not(.on) { opacity: .6; }
+.sl-moment.still, .sl-winner.still { animation: none; }

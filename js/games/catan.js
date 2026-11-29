@@ -3,7 +3,7 @@
 // card counts. Phone: your resource and development cards, the dice when it
 // is your turn, and a mini-map of legal spots for building.
 
-import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
 
 const RES = ['wood', 'brick', 'sheep', 'wheat', 'ore'];
 const RES_LABEL = ['Wood', 'Brick', 'Sheep', 'Wheat', 'Ore'];
@@ -188,6 +188,17 @@ function awards(v, players) {
 
 const tvClock = clock();
 
+// Plays a sound once when `val` changes (never on the first draw).
+function once() {
+  const seen = {};
+  return (key, val, name) => {
+    if (val == null) { seen[key] = val; return; }
+    if (key in seen && seen[key] !== val) sound(name);
+    seen[key] = val;
+  };
+}
+const tvOnce = once();
+
 function statusLine(v, players) {
   const who = `<b style="color:${pc(players, v.turn)}">${pname(players, v.turn)}</b>`;
   const n = v.highlight;
@@ -215,6 +226,9 @@ function renderTV(el, v, { players }) {
   const rollT = tvClock('roll', v.roll?.seq);
   const robT = tvClock('rob', v.robbery?.seq);
   const roll = v.roll;
+  tvOnce('roll', roll?.seq, 'dice');
+  tvOnce('rob', v.robbery?.seq, 'alert');
+  tvOnce('over', v.phase === 'over' ? `${v.round}` : null, 'win');
   const rollFresh = roll && roll.by === v.turn && v.phase !== 'roll';
   const hot = new Set(rollFresh ? roll.hexes : []);
   const H = v.highlight;
@@ -343,10 +357,19 @@ function renderPhone(el, v, ctx) {
   if (turnKey && ui.turnSeen !== turnKey && ['roll', 'setup_settlement'].includes(phase)) vibrate(50);
   ui.turnSeen = turnKey;
   const gainNew = ui.gainSeen != null && v.gain_seq !== ui.gainSeen;
-  if (gainNew && v.gain.some((x) => x)) vibrate(35);
+  if (gainNew && v.gain.some((x) => x)) { vibrate(35, { silent: true }); sound('card'); }
   ui.gainSeen = v.gain_seq;
+  // Your own roll rattles on your phone; the game's end, once.
+  if (v.roll?.by === me && ui.rollSeen != null && v.roll.seq !== ui.rollSeen) sound('dice');
+  ui.rollSeen = v.roll?.seq ?? 0;
+  const overKey = phase === 'over' ? `${v.round}` : null;
+  if (overKey && ui.overSeen !== overKey && 'overSeen' in ui) sound(v.winner === me ? 'win' : 'lose');
+  ui.overSeen = overKey;
 
   const recentGain = v.roll && v.gain_seq >= v.roll.seq && v.gain.some((x) => x) ? v.gain : null;
+  // What your own roll did, this turn: the number, and what it brought you.
+  const myRoll = myTurn && v.roll?.by === me && phase !== 'roll' && phase !== 'over' ? v.roll : null;
+  const rolled = myRoll ? `You rolled <b>${myRoll.sum}</b>${myRoll.sum === 7 ? ': the robber wakes up' : recentGain ? '' : ' · nothing for you'}` : '';
   const note = v.note && v.note.seq !== ui.noteSeen ? v.note : null;
 
   let title = '', sub = '', body = '', foot = '';
@@ -397,7 +420,8 @@ function renderPhone(el, v, ctx) {
       setup_settlement: 'is placing a settlement', setup_road: 'is placing a road', roll: 'is rolling',
       robber: 'is moving the robber', steal: 'is picking whom to rob', road_building: 'is building roads',
     }[phase] || 'is building and trading';
-    heading(recentGain ? 'You collected' : `${name(v.turn)} ${wait}`, recentGain ? `<span class="ct-good">+${resText(recentGain)}</span>` : 'Watch the TV');
+    const theirRoll = v.roll && v.roll.by === v.turn && phase !== 'roll' ? `${name(v.turn)} rolled <b>${v.roll.sum}</b>` : '';
+    heading(recentGain ? 'You collected' : `${name(v.turn)} ${wait}`, recentGain ? `<span class="ct-good">+${resText(recentGain)}</span>${theirRoll ? ` · ${theirRoll}` : ''}` : theirRoll || 'Watch the TV');
     body += hand(v.res, { gain: recentGain });
     body += offerCard(v, name);
     body += devList(v, false);
@@ -416,7 +440,7 @@ function renderPhone(el, v, ctx) {
     body += hand(v.res, { small: true });
     body += devList(v, true);
   } else if (phase === 'robber') {
-    heading('Move the robber', 'It blocks a hex and lets you rob a neighbour.');
+    heading('Move the robber', myRoll?.sum === 7 ? `${rolled}. It blocks a hex and lets you rob a neighbour.` : 'It blocks a hex and lets you rob a neighbour.');
     mapPick('robber', v.legal.robber, 'Move robber here', 'Tap any other hex.');
   } else if (phase === 'steal') {
     heading('Rob whom?', 'You take one random card.');
@@ -448,7 +472,7 @@ function renderPhone(el, v, ctx) {
       <button class="btn ghost" data-a="back">Cancel</button>`;
   } else {
     // -------------------------------------------------- main menu
-    heading(recentGain ? 'You collected' : 'Build and trade', recentGain ? `<span class="ct-good">+${resText(recentGain)}</span>` : `You have ${v.total_vp} points${v.vp_cards ? ` (${v.vp_cards} hidden)` : ''}.`);
+    heading(recentGain ? 'You collected' : 'Build and trade', [rolled, recentGain ? `<span class="ct-good">+${resText(recentGain)}</span>` : `You have ${v.total_vp} points${v.vp_cards ? ` (${v.vp_cards} hidden)` : ''}.`].filter(Boolean).join(' · '));
     body += hand(v.res, { gain: recentGain });
     body += `<div class="ct-builds">${['road', 'settlement', 'city', 'dev'].map((k) => {
       const ok = v.can[k];
@@ -519,7 +543,7 @@ function renderPhone(el, v, ctx) {
     const a = b.dataset.a;
     if (a === 'roll') {
       b.classList.add('rolling');
-      vibrate(25);
+      vibrate(25, { silent: true });
       setTimeout(() => send({ type: 'roll' }), 250);
     }
     if (a === 'confirm') ui.confirm?.();

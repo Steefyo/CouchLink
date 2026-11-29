@@ -3,7 +3,7 @@
 // Phone: your rack; pick a tile and the spots it fits light up, already
 // rotated, then tap a spot to play it there.
 
-import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
 
 // -------------------------------------------------------------- geometry
 //
@@ -155,13 +155,17 @@ function renderTV(el, v, { players }) {
   const fresh = v.seq !== tvSeen && tvSeen !== -1;
   const newEvents = fresh ? v.log.filter((e) => e.seq > tvSeen) : [];
   tvSeen = v.seq;
+  // One sound per batch of news: the round's end beats a tile.
+  if (newEvents.some((e) => e.kind === 'out')) sound('win');
+  else if (newEvents.some((e) => e.kind === 'blocked')) sound('alert');
+  else if (newEvents.some((e) => e.kind === 'place' || e.kind === 'draw')) sound('card');
 
   const scorer = new Set(newEvents.filter((e) => e.points).map((e) => e.by));
   const seats = v.players.map((p) => {
     const turn = v.phase === 'play' && p.pid === v.turn;
     const lead = v.round_end?.by.includes(p.pid);
     return `<div class="tr-seat ${turn ? 'turn' : ''} ${lead ? 'lead' : ''}" style="--pc:${color(p.pid)}">
-      <i></i><span class="nm">${name(p.pid)}</span>
+      <i></i><span class="nm">${name(p.pid)}${players[p.pid]?.bot ? ' <span title="Bot">🤖</span>' : ''}</span>
       <span class="ct">${p.tiles} tile${p.tiles === 1 ? '' : 's'}</span>
       <b class="sc ${scorer.has(p.pid) ? 'pop' : ''}">${p.score}</b>
     </div>`;
@@ -212,8 +216,13 @@ function renderPhone(el, v, ctx) {
 
   // Buzz for the big moments: my turn, my bonus, the end of a round.
   const mineNew = ui.seen == null ? [] : v.log.filter((e) => e.seq > ui.seen && e.by === v.me);
-  if (mineNew.some((e) => e.kind === 'out')) vibrate([120, 60, 120, 60, 260]);
-  else if (mineNew.some((e) => e.hexagons || e.bridge)) vibrate([90, 50, 200]);
+  if (mineNew.some((e) => e.kind === 'out')) { vibrate([120, 60, 120, 60, 260], { silent: true }); sound('win'); }
+  else if (mineNew.some((e) => e.hexagons || e.bridge)) { vibrate([90, 50, 200], { silent: true }); sound('win'); }
+  else if (mineNew.some((e) => e.kind === 'place' || e.kind === 'draw')) sound('card');
+  if (v.phase === 'over' && ui.overSeen !== v.round && ui.seen != null && !mineNew.some((e) => e.kind === 'out')) {
+    sound(v.winners.includes(v.me) ? 'win' : 'lose');
+  }
+  ui.overSeen = v.phase === 'over' ? v.round : null;
   if (v.round_end && ui.round !== `${v.round}-${v.phase}` && ui.seen != null && !mineNew.length) vibrate([60, 40, 60]);
   if (v.my_turn && !ui.wasTurn) vibrate(40);
   if (ui.seen != null && v.seq !== ui.seen) {
@@ -239,6 +248,11 @@ function renderPhone(el, v, ctx) {
       : `<h2>Your turn · ${v.board.length ? 'pick a tile' : 'open the board'}</h2>`;
   } else {
     head = `<h2>${name(v.turn)} is choosing…</h2><p class="muted">Plan ahead: tap a tile to see where it would fit now.</p>`;
+  }
+  // Your own last move and what it scored, until your next one.
+  const mine = [...v.log].reverse().find((e) => e.by === v.me && ['place', 'draw', 'pass'].includes(e.kind));
+  if (mine && (!v.my_turn || (mine.kind === 'draw' && v.draws > 0))) {
+    head += `<div class="tr-mine ${mine.points < 0 ? 'neg' : ''}">${eventText(mine, () => 'You')}</div>`;
   }
 
   const rack = v.rack.map((t) => {

@@ -3,7 +3,7 @@
 // cards each player holds. Phone: your territory cards and your controls;
 // it is also your dice (tap to roll the attack, or the defence).
 
-import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
 
 const KIND_ICON = ['♟', '♞', '✹', '★']; // infantry, cavalry, artillery, wild
 const CONT_SHORT = ['N. America', 'S. America', 'Europe', 'Africa', 'Asia', 'Australia'];
@@ -116,6 +116,13 @@ function renderTV(el, v, { players }) {
       if (o.armies !== T.armies || o.owner !== T.owner) tv.hot.set(t, now);
     });
   }
+  // Sounds, once per event (never for what was already there on the first draw).
+  if (tv.prev) {
+    if (v.last && v.last.seq !== tv.battleSeq) sound(v.last.eliminated ? 'alert' : 'dice');
+    if (v.traded && v.traded.seq !== tv.tradeSeq) sound('card');
+    if (v.phase === 'over' && tv.phase !== 'over') sound('win');
+  }
+  tv.phase = v.phase;
   tv.prev = v.terr.map((T) => ({ ...T }));
   for (const [t, at] of tv.hot) if (now - at > 1600) tv.hot.delete(t);
   if (v.last && v.last.seq !== tv.battleSeq) { tv.battleSeq = v.last.seq; tv.battleAt = now; }
@@ -284,9 +291,19 @@ function renderPhone(el, v, ctx) {
   const terrName = (t) => esc(N[t]);
   const again = () => renderPhone(el, v, ctx);
 
+  // A battle you fought rattles the dice on your phone, once.
+  const fought = v.last && (v.last.attacker === v.me || v.last.defender === v.me) ? v.last.seq : null;
+  const rolled = fought != null && ui.battleSeen !== undefined && ui.battleSeen !== fought;
+  if (rolled) sound('dice');
+  if (ui.battleSeen !== (v.last?.seq ?? null)) ui.battleTurn = v.turn_no; // the turn it was fought in
+  ui.battleSeen = v.last?.seq ?? null;
   // Vibrate: losing armies, losing a territory (longer), your turn, being attacked.
-  if (ui.ouch != null && v.ouch > ui.ouch) vibrate([220, 80, 220]);
-  else if (ui.buzz != null && v.buzz > ui.buzz) vibrate([90, 50, 90]);
+  // After your own dice, the buzz stays quiet: the result is on screen.
+  if (ui.ouch != null && v.ouch > ui.ouch) vibrate([220, 80, 220], { silent: rolled && !v.last?.conquered });
+  else if (ui.buzz != null && v.buzz > ui.buzz) vibrate([90, 50, 90], { silent: rolled });
+  const overKey = v.phase === 'over' ? `${v.round}` : null;
+  if (overKey && ui.overSeen !== overKey && ui.overSeen !== undefined) sound(v.winner === v.me ? 'win' : 'lose');
+  ui.overSeen = overKey;
   ui.buzz = v.buzz; ui.ouch = v.ouch;
   const turnKey = v.my_turn ? v.turn_no : null;
   if (turnKey != null && ui.turnSeen !== turnKey && v.phase === 'reinforce') vibrate(50);
@@ -455,7 +472,8 @@ function renderPhone(el, v, ctx) {
     const src = srcs.find((s) => s.t === ui.sel);
     if (!src) { ui.sel = null; ui.tgt = null; }
     if (src && ui.tgt != null && !src.targets.includes(ui.tgt)) ui.tgt = null;
-    const recent = L && L.attacker === v.me ? lastRoll(v, players) : '';
+    // Only this turn's battle: last turn's dice would be old news.
+    const recent = L && L.attacker === v.me && ui.battleTurn === v.turn_no ? lastRoll(v, players) : '';
     let head, body;
     const foot = '<button class="btn" data-a="next">End attacks · fortify</button>';
     if (!src) {

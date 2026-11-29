@@ -151,3 +151,7 @@
 .tr-table-list li { display: grid; grid-template-columns: 1fr auto 3.5rem; gap: .6rem; align-items: center; text-align: left; padding: .7rem .9rem; border-radius: 12px; background: var(--surface-2); font-size: 1.05rem; }
 .tr-table-list li.me { background: var(--pill-bg); color: var(--pill-ink); }
 .tr-table-list b { text-align: right; font-family: var(--display); font-size: 1.2rem; }
+
+/* Your own last move on your phone. */
+.tr-mine { margin-top: .5rem; padding: .45rem .7rem; border-radius: 12px; background: var(--surface-2); font-size: .95rem; }
+.tr-mine .tr-pts { font-size: 1.1em; }
