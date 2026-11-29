@@ -4,7 +4,7 @@
 // Phone: the board from your side. Tap a piece, its legal targets light up,
 // tap a target to move (with a picker when a pawn promotes).
 
-import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
 
 // Filled glyphs for both colours, as in the original; U+FE0E keeps them text, not emoji.
 const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
@@ -83,7 +83,7 @@ function resultLine(v, name) {
 
 // -------------------------------------------------------------------- TV
 
-const tv = { seq: null, moves: -1, round: 0 };
+const tv = { seq: null, moves: -1, round: 0, over: null };
 
 function renderTV(el, v, { players }) {
   useGameCss('chess');
@@ -92,6 +92,10 @@ function renderTV(el, v, { players }) {
   const fresh = tv.seq !== null && v.seq !== tv.seq && v.round === tv.round;
   const newMove = fresh && v.moves.length > tv.moves;
   tv.seq = v.seq; tv.moves = v.moves.length; tv.round = v.round;
+  // Sounds once per event: the result, a check, a capture.
+  if (v.result) { if (fresh && tv.over !== v.round) sound('win'); tv.over = v.round; }
+  else if (newMove && v.check) sound('alert');
+  else if (newMove && v.last?.captured) sound('card');
 
   const card = (pid, side) => {
     const white = side === 'white';
@@ -156,6 +160,21 @@ function renderTV(el, v, { players }) {
 
 // ------------------------------------------------------------------ phone
 
+/** The last move and what it did, from this phone's side: "You played
+ *  Nxe5 · took a Pawn · Check!" or "Ann played Qxd4 · took your Knight". */
+function lastLine(L, me, name) {
+  const mine = L.by === me;
+  const bits = [];
+  const what = (ch) => NAMESFULL[ch.toLowerCase()];
+  if (L.captured) bits.push(mine ? `took a ${what(L.captured)}` : `took your ${what(L.captured)}`);
+  if (L.castle) bits.push('castled');
+  if (L.promo) bits.push(`promoted to a ${what(L.promo)}`);
+  if (L.mate) bits.push('<b>Checkmate!</b>');
+  else if (L.check) bits.push('<b>Check!</b>');
+  const cls = L.mate || L.check || L.captured ? (mine ? 'good' : 'bad') : '';
+  return `<p class="ch-last ${cls}"><span>${mine ? 'You' : name(L.by)} played <b>${esc(L.san)}</b></span>${bits.map((b) => `<span>${b}</span>`).join('')}</p>`;
+}
+
 // Each render gets a new root so tap listeners never pile up.
 function freshRoot(el) {
   const root = document.createElement('div');
@@ -163,7 +182,7 @@ function freshRoot(el) {
   return root;
 }
 
-const ui = { sel: null, promo: null, confirm: false, seq: null, round: 0 };
+const ui = { sel: null, promo: null, confirm: false, seq: null, round: 0, over: null };
 
 function renderPhone(el, v, ctx) {
   useGameCss('chess');
@@ -176,12 +195,20 @@ function renderPhone(el, v, ctx) {
   const name = (pid) => esc(players[pid]?.name || '?');
   const flip = v.color === 'black';
 
-  // Buzz: a short tap when it becomes your turn, a strong one when you are in check.
+  // Buzz: a short tap when it becomes your turn, a strong one when you are in
+  // check; the game's end plays a win or lose sound.
+  const freshSeq = v.seq !== ui.seq;
   if (ui.seq !== null && v.seq !== ui.seq) {
     const L = v.last;
     const movedNow = L && L.by === v.opp && v.round === ui.round;
-    if (v.result?.reason === 'checkmate' && v.result.winner === v.opp) vibrate([300, 100, 300, 100, 500]);
-    else if (movedNow && L.check) vibrate([200, 80, 200]);
+    if (v.result) {
+      if (v.round === ui.round && ui.over !== v.round) {
+        const lost = v.result.winner === v.opp;
+        vibrate(lost ? [300, 100, 300, 100, 500] : 60, { silent: true });
+        sound(v.result.winner === v.me ? 'win' : lost ? 'lose' : 'tick');
+      }
+      ui.over = v.round;
+    } else if (movedNow && L.check) vibrate([200, 80, 200]);
     else if (movedNow) vibrate(40);
     else if (v.draw_offer === v.opp) vibrate([60, 60, 60]);
   }
@@ -217,14 +244,15 @@ function renderPhone(el, v, ctx) {
   } else {
     const L = v.last;
     if (v.my_turn) {
-      head = v.check ? `<h2 class="ch-alert">Check! Your move</h2>` : `<h2>Your move</h2>`;
+      head = v.check ? `<h2 class="${freshSeq ? 'ch-alert' : 'ch-check'}">Check! Your move</h2>` : `<h2>Your move</h2>`;
     } else {
       head = `<h2>${name(v.opp)} is thinking…</h2>`;
     }
     const sub = ui.sel != null
       ? `${NAMESFULL[v.board[ui.sel].toLowerCase()]} on ${sqName(ui.sel)} · tap a lit square`
-      : L ? `Last move: ${name(L.by)} played ${esc(L.san)}` : `You play ${v.color === 'white' ? 'White and move first' : 'Black'}`;
-    head += `<p class="muted">${sub}</p>`;
+      : L ? '' : `You play ${v.color === 'white' ? 'White and move first' : 'Black'}`;
+    if (sub) head += `<p class="muted">${sub}</p>`;
+    else if (L) head += lastLine(L, v.me, name);
     const offered = v.draw_offer === v.me, incoming = v.draw_offer === v.opp;
     foot = incoming
       ? `<div class="ch-offer"><span>${name(v.opp)} offers a draw</span>

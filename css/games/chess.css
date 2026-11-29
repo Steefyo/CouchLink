@@ -172,6 +172,12 @@
 .ch-head h2 { font-size: 1.35rem; }
 .ch-head .muted { margin: .2rem 0 0; font-size: .92rem; }
 .ch-alert { color: var(--ch-check); animation: ch-pulse 1s ease-in-out 3; }
+.ch-check { color: var(--ch-check); }
+.ch-last { margin: .2rem 0 0; font-size: .92rem; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .35rem; }
+.ch-last span + span::before { content: '·'; margin-right: .35rem; }
+.ch-last b { color: var(--text); }
+.ch-last.good span + span { color: var(--text); font-weight: 600; }
+.ch-last.bad span + span { color: var(--ch-check); }
 .ch-strip { display: flex; align-items: center; gap: .45rem; padding: .1rem .2rem; font-size: 1rem; min-height: 2.2rem; }
 .ch-strip .ch-caps { font-size: 1.05rem; margin-left: auto; min-height: 0; }
 .ch-strip .ch-none { display: none; }

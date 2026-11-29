@@ -5,7 +5,7 @@
 // big buttons (and on a small board). Knocking a pawn home is the big
 // moment, and the knocked-out player's phone groans.
 
-import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
 
 // ------------------------------------------------------------- geometry
 
@@ -183,7 +183,7 @@ function targetsFor(v, moves, colorOf) {
 
 // ------------------------------------------------------------------- TV
 
-const tv = { seen: null, game: null, queue: [], el: null, args: null, looping: false, faceAt: 0, face: 1 };
+const tv = { seen: null, game: null, queue: [], el: null, args: null, looping: false, faceAt: 0, face: 1, rolled: null };
 
 function queueEvents(v) {
   if (tv.game !== v.game || tv.seen === null || v.seq < tv.seen) {
@@ -391,6 +391,9 @@ function tick(now) {
   const [, v, { players }] = tv.args;
   const { name, isBot } = helpers(players);
   placePawns(v, now);
+  // The dice sound plays as a roll starts tumbling on the TV, once per roll.
+  const q = activeEvent(now);
+  if (q?.e.type === 'roll' && tv.rolled !== q.e.seq) { tv.rolled = q.e.seq; sound('dice'); }
   const die = tv.el.querySelector('.ld-die.tumble');
   if (die && now - tv.faceAt > 90) {
     let f = 1 + Math.floor(Math.random() * 6);
@@ -413,6 +416,7 @@ function tick(now) {
     if (box.dataset.k !== k) {
       box.dataset.k = k;
       box.hidden = !m;
+      if (m) sound(m.kind === 'knock' ? 'alert' : m.kind === 'finish' ? 'win' : 'tick');
       if (m) {
         box.className = `ld-moment ${m.kind}`;
         box.querySelector('.big').innerHTML = m.big;
@@ -431,14 +435,16 @@ function freshRoot(el) {
   return root;
 }
 
-const ph = { seen: null, game: null, busyUntil: 0, tapAt: 0, replyAt: 0, landAt: 0, turnSeen: null, timer: 0, args: null, shake: false, lastShake: 0, sentAt: 0 };
+// mine: my own last turn (a move, or a roll that could not move); hurt: the
+// last time someone knocked my pawn home. Both stay until something newer.
+const ph = { seen: null, game: null, busyUntil: 0, tapAt: 0, replyAt: 0, landAt: 0, turnSeen: null, timer: 0, args: null, shake: false, lastShake: 0, sentAt: 0, mine: null, hurt: null };
 
 const GROAN = [380, 90, 260, 90, 700];
 
 function trackPhone(v) {
   const now = performance.now();
   if (ph.game !== v.game || ph.seen === null || v.seq < ph.seen) {
-    ph.game = v.game; ph.seen = v.seq; ph.busyUntil = 0;
+    ph.game = v.game; ph.seen = v.seq; ph.busyUntil = 0; ph.mine = null; ph.hurt = null;
     return;
   }
   let at = Math.max(now, ph.busyUntil);
@@ -449,11 +455,13 @@ function trackPhone(v) {
       ph.landAt = at + T.tumble;
       ph.replyAt = now;
     }
+    if (e.by === v.me && (e.type === 'move' || (e.type === 'roll' && !e.moves))) ph.mine = e;
+    if (e.type === 'move' && e.capture?.pid === v.me) ph.hurt = e;
     if (e.type === 'move') {
       const tm = moveTimes(e);
       if (e.capture?.pid === v.me) setTimeout(() => vibrate(GROAN), lag + tm.hopsEnd);
       else if (e.by === v.me && e.capture) setTimeout(() => vibrate([60, 40, 60]), lag + tm.hopsEnd);
-      if (e.by === v.me && e.finish) setTimeout(() => vibrate([120, 80, 120, 80, 400]), lag + tm.hopsEnd);
+      if (e.by === v.me && e.finish) setTimeout(() => { vibrate([120, 80, 120, 80, 400], { silent: true }); sound('win'); }, lag + tm.hopsEnd);
       else if (e.by === v.me && e.kind === 'home') setTimeout(() => vibrate([50, 60, 120]), lag + tm.hopsEnd);
     }
     at += duration(e);
@@ -474,7 +482,8 @@ function scheduleRerender(at) {
 
 function sendRoll(send) {
   ph.tapAt = performance.now();
-  vibrate(25);
+  vibrate(25, { silent: true });
+  sound('dice');
   send({ type: 'roll' });
   rerenderPhone();
 }
@@ -508,6 +517,14 @@ function choiceHTML(m, name, colorOf) {
   else tag = `<span class="tag">${m.to - m.from} space${m.to - m.from === 1 ? '' : 's'} · ${40 - m.to} to go</span>`;
   return `<button class="ld-choice ${m.capture ? 'cap' : ''}" data-move="${m.pawn}">
     <span class="ico">${icon}</span><span class="txt"><b>${title}</b>${tag}</span></button>`;
+}
+
+/** My last turn in words: "Your last roll, a 4: moves pawn 2 four spaces". */
+function myTurnStory(e, name) {
+  if (!e) return '';
+  if (e.type === 'roll') return `Your last roll, a ${e.roll}: ${e.again ? 'no move, roll again' : 'no move'}`;
+  const what = moveStory(e, name);
+  return `Your last roll, a ${e.roll}: ${e.capture ? '💥 ' : ''}${what[0].toLowerCase()}${what.slice(1)}`;
 }
 
 function renderPhone(el, v, ctx) {
@@ -557,13 +574,16 @@ function renderPhone(el, v, ctx) {
   } else if (busy && last) {
     head = last.by === v.me ? `<h2>You rolled a ${last.roll}</h2>` : `<h2>${name(last.by)} rolled a ${last.roll}</h2>`;
     const knocked = last.type === 'move' && last.capture?.pid === v.me;
-    caption = knocked ? `💥 ${name(last.by)} knocked out your pawn!` : 'Watch the TV';
+    caption = knocked ? `💥 ${name(last.by)} knocked out your pawn!` : last.by === v.me ? myTurnStory(ph.mine, name) || 'Watch the TV' : 'Watch the TV';
   } else if (me.place) {
     head = `<h2>You're home · ${ORD(me.place)}</h2>`;
     caption = 'The others play on for the places';
   } else {
     head = `<h2>${name(v.turn)}${isBot(v.turn) ? ' 🤖' : ''}'s turn</h2>`;
-    caption = 'Wait for your turn';
+    // What happened to me last: knocked home, or my own last turn.
+    caption = ph.hurt && (!ph.mine || ph.hurt.seq > ph.mine.seq)
+      ? `💥 ${name(ph.hurt.by)} knocked your pawn home`
+      : myTurnStory(ph.mine, name) || 'Wait for your turn';
   }
 
   const showDie = !choosing && !(v.phase === 'over' && !busy);
@@ -602,7 +622,8 @@ function renderPhone(el, v, ctx) {
   const pick = (pawn) => {
     if (!choosing || performance.now() - ph.sentAt < 600) return;
     ph.sentAt = performance.now();
-    vibrate(20);
+    vibrate(20, { silent: true });
+    sound('tick');
     send({ type: 'move', pawn });
   };
   onTap(el, '[data-move]', (b) => pick(+b.dataset.move));

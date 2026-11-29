@@ -278,3 +278,4 @@
 .bg-seg button.on { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
 .bg-seg button:disabled:not(.on) { opacity: .5; }
 .bg-phone.setup h2 { font-size: 1.5rem; margin-top: .4rem; }
+.bg-hitmsg { color: var(--danger); }
