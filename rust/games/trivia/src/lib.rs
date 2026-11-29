@@ -8,12 +8,19 @@
 //! The host seat is the first seat (`order[0]`). It sets up the quiz (how
 //! many questions, mixed categories or a category pick each round), reveals
 //! early and moves the show on.
+//!
+//! Before the quiz any seated player can bring the room's own questions
+//! (see [`custom`]): the quiz then asks only those, or every other
+//! question is one of them. The main screen only shows whose list it is
+//! and how many questions it has, and asks them one by one like the rest.
 
 mod bank;
+pub mod custom;
 
 use std::collections::BTreeMap;
 
 pub use bank::{Cat, Q, BANK, CATS};
+pub use custom::{parse_questions, ListMode, OwnQ, Skip, MAX_ENTRIES, MAX_TEXT, MIN_MINE};
 use couchlink_core::{export_game, Game, Player, Rng};
 use serde::{Deserialize, Serialize};
 
@@ -26,6 +33,9 @@ pub const BASE: u32 = 100;
 pub const BONUS: [u32; 3] = [50, 30, 15];
 /// Categories offered when players pick one each round.
 pub const CHOICES: usize = 3;
+/// How likely a bot gets one of the room's own questions right: it can't
+/// know them, so it is a lucky guess or a good hunch.
+pub const BOT_OWN: f64 = 0.4;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -46,10 +56,22 @@ pub enum Phase {
 /// The question being asked, with its answers in the shuffled order.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Asked {
+    /// The bank id, or the index into the room's own questions.
     pub id: usize,
+    /// For the room's own questions, `General` (unused).
     pub cat: Cat,
-    pub answers: [String; 4],
+    /// Four for the bank; three or four for the room's own.
+    pub answers: Vec<String>,
     pub correct: u8,
+    /// One of the room's own questions: its text and category.
+    #[serde(default)]
+    pub own: Option<OwnAsked>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct OwnAsked {
+    pub q: String,
+    pub label: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -91,6 +113,21 @@ pub struct State {
     pub used: Vec<usize>,
     pub last_cat: Option<Cat>,
     pub bot_queue: Vec<String>,
+    /// The room's own questions, kept across rematches. Never shown to
+    /// anyone until one is asked.
+    #[serde(default)]
+    pub own: Vec<OwnQ>,
+    #[serde(default)]
+    pub mode: ListMode,
+    /// Who brought the list.
+    #[serde(default)]
+    pub list_by: Option<String>,
+    /// Lines skipped from the last pasted list.
+    #[serde(default)]
+    pub skipped: u32,
+    /// Own questions already asked (across rematches).
+    #[serde(default)]
+    pub used_own: Vec<usize>,
     /// Bumped by every start, so renderers know a new quiz began.
     pub game: u32,
     /// Bumped by every change, for renderers.
@@ -114,6 +151,17 @@ impl State {
     pub fn rank(&self, pid: &str) -> usize {
         let mine = self.scores.get(pid).map_or(0, |s| s.points);
         1 + self.order.iter().filter(|p| self.scores.get(*p).map_or(0, |s| s.points) > mine).count()
+    }
+
+    /// Quiz lengths the host may pick: with only the room's own
+    /// questions, no longer than the list.
+    pub fn counts(&self) -> Vec<usize> {
+        COUNTS.iter().copied().filter(|&n| self.mode != ListMode::Mine || n <= self.own.len()).collect()
+    }
+
+    /// Whether players pick a category before built-in questions.
+    pub fn picking(&self) -> bool {
+        self.pick_mode && self.mode != ListMode::Mine
     }
 
     pub fn winners(&self) -> Vec<String> {
@@ -144,7 +192,14 @@ fn begin_question(state: &mut State) {
     for s in state.scores.values_mut() {
         s.gain = 0;
     }
-    if state.pick_mode {
+    let own = match state.mode {
+        ListMode::Builtin => false,
+        ListMode::Mine => true,
+        ListMode::Mix => state.qi % 2 == 1,
+    };
+    if own && !state.own.is_empty() {
+        ask_own(state);
+    } else if state.pick_mode {
         let mut cats = fresh_cats(state);
         state.rng.shuffle(&mut cats);
         cats.truncate(CHOICES);
@@ -176,10 +231,35 @@ fn ask(state: &mut State, cat: Option<Cat>) {
     state.used.push(id);
     let mut perm = [0usize, 1, 2, 3];
     state.rng.shuffle(&mut perm);
-    let answers = perm.map(|i| BANK[id].a[i].to_string());
+    let answers = perm.map(|i| BANK[id].a[i].to_string()).to_vec();
     let correct = perm.iter().position(|&i| i == 0).unwrap() as u8;
-    state.cur = Some(Asked { id, cat, answers, correct });
+    state.cur = Some(Asked { id, cat, answers, correct, own: None });
     state.last_cat = Some(cat);
+    open_question(state);
+}
+
+/// Draws one of the room's own questions not asked yet (all of them
+/// before any repeats) and shuffles its answers.
+fn ask_own(state: &mut State) {
+    let n = state.own.len();
+    if state.used_own.len() >= n {
+        state.used_own.clear();
+    }
+    let open: Vec<usize> = (0..n).filter(|i| !state.used_own.contains(i)).collect();
+    let id = open[state.rng.below(open.len())];
+    state.used_own.push(id);
+    let q = &state.own[id];
+    let all: Vec<String> = std::iter::once(q.right.clone()).chain(q.wrong.iter().cloned()).collect();
+    let mut perm: Vec<usize> = (0..all.len()).collect();
+    state.rng.shuffle(&mut perm);
+    let answers = perm.iter().map(|&i| all[i].clone()).collect();
+    let correct = perm.iter().position(|&i| i == 0).unwrap() as u8;
+    let own = OwnAsked { q: q.q.clone(), label: q.cat.clone() };
+    state.cur = Some(Asked { id, cat: Cat::General, answers, correct, own: Some(own) });
+    open_question(state);
+}
+
+fn open_question(state: &mut State) {
     state.picker = None;
     state.choices.clear();
     let mut queue: Vec<String> = state.bots.iter().filter(|b| state.seated(b)).cloned().collect();
@@ -237,6 +317,30 @@ fn start(state: &mut State) {
 
 /// How likely a bot seat knows the answer to a question in `cat`: a skill
 /// of its own between 55% and 75%, give or take 10% by category.
+/// Sets the room's list, or changes nothing if it is too short for `mode`.
+fn set_list(state: &mut State, pid: &str, mode: ListMode, text: &str) {
+    let (own, bad) = if mode == ListMode::Builtin { (vec![], vec![]) } else { parse_questions(text) };
+    let enough = match mode {
+        ListMode::Builtin => true,
+        ListMode::Mine => own.len() >= MIN_MINE,
+        ListMode::Mix => !own.is_empty(),
+    };
+    if !enough {
+        return;
+    }
+    state.list_by = (mode != ListMode::Builtin).then(|| pid.to_string());
+    state.skipped = bad.len() as u32;
+    state.own = own;
+    state.used_own.clear();
+    state.mode = mode;
+    // A quiz of only these can't be longer than the list.
+    let counts = state.counts();
+    if !counts.contains(&state.count) {
+        state.count = counts.iter().copied().filter(|&n| n <= state.count).max().unwrap_or(COUNTS[0]);
+    }
+    state.seq += 1;
+}
+
 pub fn bot_skill(pid: &str, cat: Cat) -> f64 {
     fn hash(s: &str) -> u64 {
         s.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x0100_0000_01b3))
@@ -258,6 +362,14 @@ pub enum Action {
     },
     /// Host, during setup.
     Start,
+    /// Anyone, during setup: the room's own questions. `text` is the
+    /// pasted list (ignored for Builtin, which forgets it). Mine needs
+    /// [`MIN_MINE`] good questions, Mix at least one.
+    Custom {
+        mode: ListMode,
+        #[serde(default)]
+        text: String,
+    },
     /// The picker (or the host) chooses the next category.
     Pick { cat: Cat },
     /// Lock in an answer. `q` is the question index it was meant for.
@@ -309,6 +421,11 @@ impl Game for Trivia {
             used: vec![],
             last_cat: None,
             bot_queue: vec![],
+            own: vec![],
+            mode: ListMode::Builtin,
+            list_by: None,
+            skipped: 0,
+            used_own: vec![],
             game: 0,
             seq: 0,
             rng: Rng::new(seed),
@@ -324,7 +441,7 @@ impl Game for Trivia {
         match (state.phase, a) {
             (Phase::Setup, Action::Config { count, pick }) if host => {
                 if let Some(n) = count {
-                    if !COUNTS.contains(&n) {
+                    if !state.counts().contains(&n) {
                         return;
                     }
                     state.count = n;
@@ -334,6 +451,7 @@ impl Game for Trivia {
                 }
             }
             (Phase::Setup, Action::Start) if host => start(state),
+            (Phase::Setup, Action::Custom { mode, text }) => return set_list(state, pid, mode, &text),
             (Phase::Pick, Action::Pick { cat }) => {
                 let may = host || state.picker.as_deref() == Some(pid);
                 if !may || !state.choices.contains(&cat) {
@@ -342,7 +460,8 @@ impl Game for Trivia {
                 ask(state, Some(cat));
             }
             (Phase::Question, Action::Answer { choice, q }) => {
-                if choice > 3 || !here(q, state.qi) || state.has_answered(pid) {
+                let n = state.cur.as_ref().map_or(0, |c| c.answers.len());
+                if choice as usize >= n || !here(q, state.qi) || state.has_answered(pid) {
                     return;
                 }
                 state.answers.push(Answer { pid: pid.into(), choice });
@@ -379,8 +498,9 @@ impl Game for Trivia {
     /// The host bot starts the quiz and moves it on after each reveal. A
     /// picking bot picks a random category. When answering, each bot knows
     /// the answer with its own skill per category (see [`bot_skill`]) and
-    /// otherwise guesses a wrong one. Bots that started as bots answer one
-    /// at a time in a shuffled order.
+    /// otherwise guesses a wrong one. The room's own questions they get
+    /// right with [`BOT_OWN`] only. Bots that started as bots answer one
+    /// at a time in a shuffled order. Bots never bring a list.
     fn bot(state: &mut State, pid: &str) -> Option<Action> {
         if !state.seated(pid) {
             return None;
@@ -405,11 +525,12 @@ impl Game for Trivia {
                     }
                 }
                 let cur = state.cur.as_ref()?;
-                let (cat, correct) = (cur.cat, cur.correct);
-                let choice = if state.rng.chance(bot_skill(pid, cat)) {
+                let (correct, n) = (cur.correct, cur.answers.len() as u8);
+                let skill = if cur.own.is_some() { BOT_OWN } else { bot_skill(pid, cur.cat) };
+                let choice = if state.rng.chance(skill) {
                     correct
                 } else {
-                    let wrong: Vec<u8> = (0..4).filter(|&i| i != correct).collect();
+                    let wrong: Vec<u8> = (0..n).filter(|&i| i != correct).collect();
                     wrong[state.rng.below(wrong.len())]
                 };
                 Some(Action::Answer { choice, q: Some(state.qi) })
@@ -421,9 +542,11 @@ impl Game for Trivia {
 
     fn public_view(state: &State) -> Public {
         let question = state.cur.as_ref().map(|c| PubQuestion {
-            text: BANK[c.id].q.to_string(),
+            text: c.own.as_ref().map_or_else(|| BANK[c.id].q.to_string(), |o| o.q.clone()),
             cat: c.cat,
             answers: c.answers.clone(),
+            own: c.own.is_some(),
+            label: c.own.as_ref().and_then(|o| o.label.clone()),
         });
         let reveal = match (&state.cur, state.revealed) {
             (Some(cur), true) => {
@@ -455,8 +578,9 @@ impl Game for Trivia {
             game: state.game,
             seq: state.seq,
             count: state.count,
-            counts: COUNTS.to_vec(),
+            counts: state.counts(),
             pick_mode: state.pick_mode,
+            picking: state.picking(),
             q: state.qi + 1,
             question,
             answered: state.answers.iter().map(|a| a.pid.clone()).collect(),
@@ -465,6 +589,17 @@ impl Game for Trivia {
             picker: state.picker.clone(),
             choices: state.choices.clone(),
             winners: state.winners(),
+            list: ListInfo {
+                mode: state.mode,
+                size: match state.mode {
+                    ListMode::Builtin => BANK.len(),
+                    ListMode::Mine => state.own.len(),
+                    ListMode::Mix => BANK.len() + state.own.len(),
+                },
+                custom: state.own.len(),
+                by: state.list_by.clone(),
+                skipped: state.skipped,
+            },
         }
     }
 
@@ -488,6 +623,7 @@ impl Game for Trivia {
                 can_next: matches!(phase, Phase::Reveal | Phase::Board) && host,
                 can_pick: phase == Phase::Pick && (host || state.picker.as_deref() == Some(pid)),
                 can_config: phase == Phase::Setup && host,
+                can_list: phase == Phase::Setup,
                 points: state.scores.get(pid).map_or(0, |s| s.points),
                 rank: state.rank(pid),
             }),
@@ -501,7 +637,11 @@ impl Game for Trivia {
 pub struct PubQuestion {
     pub text: String,
     pub cat: Cat,
-    pub answers: [String; 4],
+    pub answers: Vec<String>,
+    /// One of the room's own questions; `cat` is then meaningless.
+    pub own: bool,
+    /// Its own category, if it has one.
+    pub label: Option<String>,
 }
 
 /// Only present once the answer is revealed.
@@ -533,6 +673,8 @@ pub struct Public {
     pub count: usize,
     pub counts: Vec<usize>,
     pub pick_mode: bool,
+    /// Players pick categories (not with only the room's own questions).
+    pub picking: bool,
     /// The current question's number, from 1.
     pub q: usize,
     pub question: Option<PubQuestion>,
@@ -543,6 +685,19 @@ pub struct Public {
     pub picker: Option<String>,
     pub choices: Vec<Cat>,
     pub winners: Vec<String>,
+    pub list: ListInfo,
+}
+
+/// Which questions the quiz asks, without the questions.
+#[derive(Clone, Debug, Serialize)]
+pub struct ListInfo {
+    pub mode: ListMode,
+    /// How many different questions it can ask.
+    pub size: usize,
+    /// How many of those are the room's own.
+    pub custom: usize,
+    pub by: Option<String>,
+    pub skipped: u32,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -555,6 +710,8 @@ pub struct Mine {
     pub can_next: bool,
     pub can_pick: bool,
     pub can_config: bool,
+    /// May bring the room's own questions now.
+    pub can_list: bool,
     pub points: u32,
     pub rank: usize,
 }

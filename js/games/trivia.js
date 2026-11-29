@@ -6,6 +6,11 @@
 // questions. The phone is a four-button buzzer with the answer texts; it
 // buzzes on a right or wrong answer.
 //
+// Before the quiz any phone can bring the room's own questions ("Your own
+// questions", remembered on that phone): the quiz then asks only those, or
+// every other question is one of them. They may have three answers instead
+// of four. The main screen only shows whose list it is and how many.
+//
 // The countdown is only a pacing aid: the rules move on when everyone has
 // answered, or when the host seat taps "Reveal now".
 
@@ -26,6 +31,11 @@ const CATS = {
   tech: { icon: '💻', name: 'Technology' },
 };
 const cat = (c) => CATS[c] || { icon: '❓', name: c };
+/** The category chip of the question being asked. */
+const catOf = (v, W) => (v.question.own
+  ? { icon: '✍️', name: v.question.label ? esc(v.question.label) : (v.list.by ? `${W.name(v.list.by)}'s question` : 'Your own question'), own: true }
+  : cat(v.question.cat));
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const TIME = 20; // seconds on the (purely visual) countdown
 const ord = (n) => `${n}${[, 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th'}`;
 
@@ -44,6 +54,62 @@ function av(players, pid, cls = '', style = '') {
   const p = players[pid] || {};
   const initial = p.bot ? '🤖' : esc((String(p.name || '?').trim()[0] || '?').toUpperCase());
   return `<span class="tq-av ${cls} ${p.bot ? 'bot' : ''}" style="--pc:${colorById(p.color).hex};${style}" title="${esc(p.name || '')}">${initial}</span>`;
+}
+
+// ---------------------------------------------------------- own questions
+
+const MIN_MINE = 5;
+const MAX_ENTRIES = 500;
+const MAX_TEXT = 50000;
+const STORE = 'couchlink.trivia.custom';
+
+/** Mirrors check / parse_questions in the Rust rules (which have the last
+ *  word): { ok: [{ cat, q, right, wrong }], bad: [{ line, why }] }. */
+export function parseOwnQuestions(text) {
+  const t = [...String(text || '')].slice(0, MAX_TEXT).join('');
+  const ok = [], bad = [], seen = new Set();
+  const squeeze = (x) => x.trim().split(/\s+/).filter(Boolean).join(' ');
+  const len = (x) => [...x].length;
+  const check = (f) => {
+    let c = null, rest = f;
+    if (f.length <= 3) return 'Needs a question, the right answer and 2 or 3 wrong ones';
+    if (f.length > 6) return 'At most 3 wrong answers';
+    if (f.length === 6 || (f.length === 5 && !f[0].includes('?') && f[1].endsWith('?'))) { c = f[0] || null; rest = f.slice(1); }
+    if (c && len(c) > 24) return 'Category over 24 characters';
+    const [q, ...answers] = rest;
+    if (len(q) < 3) return 'The question is too short';
+    if (len(q) > 200) return 'Question over 200 characters';
+    if (answers.some((a) => !a)) return 'An answer is empty';
+    if (answers.some((a) => len(a) > 60)) return 'Answer over 60 characters';
+    if (new Set(answers.map((a) => a.toLowerCase())).size !== answers.length) return 'Two answers are the same';
+    return { cat: c, q, right: answers[0], wrong: answers.slice(1) };
+  };
+  t.split('\n').forEach((raw, i) => {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) return;
+    const r = check(line.split('|').map(squeeze));
+    let why = typeof r === 'string' ? r : null;
+    if (!why && seen.has(r.q.toLowerCase())) why = 'Already in the list';
+    else if (!why && ok.length >= MAX_ENTRIES) why = 'Over 500 questions';
+    if (why) bad.push({ line: i + 1, why });
+    else { seen.add(r.q.toLowerCase()); ok.push(r); }
+  });
+  return { ok, bad };
+}
+
+const loadOwn = () => {
+  try { return JSON.parse(localStorage.getItem(STORE) || 'null') || {}; } catch { return {}; }
+};
+const saveOwn = (text, mode) => {
+  try { localStorage.setItem(STORE, JSON.stringify({ text, mode })); } catch { /* private mode */ }
+};
+
+/** "Built-in · 300 questions", "Ann's questions · 40" or "Mix · Ann's 12 + built-in". */
+function listLine(list, W) {
+  const whose = list.by ? `${W.name(list.by)}'s` : 'Own';
+  if (list.mode === 'mine') return `<b>${whose} questions</b> · ${list.custom}`;
+  if (list.mode === 'mix') return `<b>Mix</b> · ${whose} ${list.custom} + built-in`;
+  return `<b>Built-in</b> · ${plural(list.size, 'question')}`;
 }
 
 /** Players from first to last; ties keep seat order. */
@@ -144,10 +210,11 @@ function renderTV(el, v, ctx) {
       <p class="tq-lead"><b>${W.name(v.host)}</b> sets up the quiz on their phone</p>
       <div class="tq-setup">
         <div class="tq-opt"><small>Questions</small><b>${v.count}</b></div>
-        <div class="tq-opt"><small>Categories</small><b>${v.pick_mode ? 'Pick each round' : 'Mixed'}</b></div>
+        <div class="tq-opt"><small>Categories</small><b>${v.list.mode === 'mine' ? 'Your own' : v.pick_mode ? 'Pick each round' : 'Mixed'}</b></div>
         <div class="tq-opt"><small>Scoring</small><b>100 <em>+50 · +30 · +15 fastest</em></b></div>
       </div>
-      <div class="tq-cats">${catChips}</div>
+      <div class="tq-list">Questions: ${listLine(v.list, W)}</div>
+      ${v.list.mode === 'mine' ? '' : `<div class="tq-cats">${catChips}</div>`}
       <div class="tq-seats">${v.order.map((p) => `<span class="tq-seat" style="--pc:${W.color(p)}">${av(players, p)}<b>${W.name(p)}</b></span>`).join('')}</div>
     </div>`;
   } else if (v.phase === 'pick') {
@@ -161,7 +228,7 @@ function renderTV(el, v, ctx) {
     side = sideBoard(v, players);
   } else if (v.phase === 'question' || v.phase === 'reveal') {
     const reveal = v.phase === 'reveal' ? v.reveal : null;
-    const c = cat(v.question.cat);
+    const c = catOf(v, W);
     const n = v.answered.length, total = v.order.length;
     const clock = reveal ? '' : `<div class="tq-clock" style="--t:${TIME}s">
         <svg viewBox="0 0 44 44"><circle class="bg" cx="22" cy="22" r="19"/><circle class="fg" cx="22" cy="22" r="19" pathLength="100" style="${since(tv.qAt)}"/></svg>
@@ -184,9 +251,9 @@ function renderTV(el, v, ctx) {
         <span class="tq-hint">${players[v.host]?.bot ? 'Answer on your phones' : `${W.name(v.host)} can reveal now`}</span></div>`;
     }
     stage = `<div class="tq-stage ${reveal ? 'revealed' : ''}">
-      <div class="tq-top">${counter}<span class="tq-cat">${c.icon} ${esc(c.name)}</span>${clock}</div>
+      <div class="tq-top">${counter}<span class="tq-cat ${c.own ? 'own' : ''}">${c.icon} ${c.own ? c.name : esc(c.name)}</span>${clock}</div>
       <div class="tq-q ${v.question.text.length > 80 ? 'long' : ''}">${esc(v.question.text)}</div>
-      <div class="tq-grid">${[0, 1, 2, 3].map((i) => answerTile(v, i, players, reveal)).join('')}</div>
+      <div class="tq-grid n${v.question.answers.length}">${v.question.answers.map((_, i) => answerTile(v, i, players, reveal)).join('')}</div>
       ${status}
     </div>`;
     side = sideBoard(v, players, { flying: !!reveal });
@@ -244,7 +311,7 @@ function freshRoot(el) {
   return root;
 }
 
-const ph = { buzzed: null, pending: null, shown: null };
+const ph = { buzzed: null, pending: null, shown: null, listOpen: false, listText: null, listMode: null, listSel: null };
 
 function renderPhone(el, v, ctx) {
   useGameCss('trivia');
@@ -255,6 +322,11 @@ function renderPhone(el, v, ctx) {
   }
   const W = who(players);
   const key = `${v.game}:${v.q}`;
+  const ae = document.activeElement;
+  ph.listSel = ae?.classList?.contains('tq-words') ? [ae.selectionStart, ae.selectionEnd, ae.scrollTop] : null;
+  if (!v.can_list) ph.listOpen = false;
+  if (ph.listOpen) return ownQuestions(freshRoot(el), v, ctx, W);
+  const listRow = v.can_list ? `<div class="tq-plist"><span>${listLine(v.list, W)}</span><button class="btn" data-a="list">Your own questions</button></div>` : '';
   if (ph.pending && (ph.pending.key !== key || v.my_choice != null || v.phase !== 'question')) ph.pending = null;
   const mine = v.my_choice ?? (ph.pending ? ph.pending.choice : null);
   const place = `${ord(v.rank)} place`;
@@ -273,15 +345,17 @@ function renderPhone(el, v, ctx) {
       body = `<div class="tq-card"><h2>Set up the quiz</h2>
         <div class="tq-field"><small>Questions</small><div class="tq-seg">${v.counts.map((n) =>
           `<button class="${n === v.count ? 'on' : ''}" data-count="${n}">${n}</button>`).join('')}</div></div>
-        <div class="tq-field"><small>Categories</small><div class="tq-seg two">
+        ${v.list.mode === 'mine' ? `<p class="muted small">${v.counts.length < 4 ? `As long as your list allows: ${plural(v.list.custom, 'question')}.` : 'Only your own questions.'}</p>` : `<div class="tq-field"><small>Categories</small><div class="tq-seg two">
           <button class="${v.pick_mode ? '' : 'on'}" data-pick="0">Mixed</button>
           <button class="${v.pick_mode ? 'on' : ''}" data-pick="1">Pick each round</button></div>
-          <p class="muted small">${v.pick_mode ? 'Each round a player picks one of three categories.' : 'Questions mix all ten categories.'}</p></div>
+          <p class="muted small">${v.pick_mode ? 'Each round a player picks one of three categories.' : 'Questions mix all ten categories.'}${v.list.mode === 'mix' ? ' Every other question is from your own list.' : ''}</p></div>`}
         </div>
+        ${listRow}
         <button class="btn primary big tq-go" data-a="start">Start the quiz</button>`;
     } else {
-      body = `<div class="tq-card"><h2>Get ready</h2><p class="muted"><b>${W.name(v.host)}</b> is setting up: ${v.count} questions, ${v.pick_mode ? 'a category pick each round' : 'mixed categories'}.</p>
-        <p class="muted small">Answer on this phone. Right answers score 100, and the fastest right answers get +50, +30 and +15.</p></div>`;
+      body = `<div class="tq-card"><h2>Get ready</h2><p class="muted"><b>${W.name(v.host)}</b> is setting up: ${v.count} questions, ${v.list.mode === 'mine' ? 'all your own' : v.pick_mode ? 'a category pick each round' : 'mixed categories'}.</p>
+        <p class="muted small">Answer on this phone. Right answers score 100, and the fastest right answers get +50, +30 and +15.</p></div>
+        ${listRow}`;
     }
   } else if (v.phase === 'pick') {
     if (v.can_pick) {
@@ -292,14 +366,14 @@ function renderPhone(el, v, ctx) {
     }
   } else if (v.phase === 'question') {
     const locked = mine != null;
-    const c = cat(v.question.cat);
-    const btns = [0, 1, 2, 3].map((i) => `<button class="tq-btn tq-s${i} ${locked ? (mine === i ? 'chosen' : 'off') : ''}" data-choice="${i}"
+    const c = catOf(v, W);
+    const btns = v.question.answers.map((_, i) => `<button class="tq-btn tq-s${i} ${locked ? (mine === i ? 'chosen' : 'off') : ''}" data-choice="${i}"
         ${locked ? 'disabled' : ''} aria-label="${SLOT[i]} ${SHAPES[i]}: ${esc(v.question.answers[i])}">
         <span class="tq-shape">${SHAPES[i]}</span><span class="tq-atext">${esc(v.question.answers[i])}</span></button>`).join('');
     const n = v.answered.length + (ph.pending && v.my_choice == null ? 1 : 0);
-    body = `<p class="tq-sub">Question ${v.q} of ${v.count} · ${c.icon} ${esc(c.name)}</p>
+    body = `<p class="tq-sub">Question ${v.q} of ${v.count} · ${c.icon} ${c.own ? c.name : esc(c.name)}</p>
       <h2 class="tq-h">${locked ? 'Locked in!' : 'Pick an answer'}</h2>
-      <div class="tq-btns">${btns}</div>
+      <div class="tq-btns n${v.question.answers.length}">${btns}</div>
       <p class="tq-wait">${locked ? `Eyes on the main screen · ${n} of ${v.order.length} answered` : 'Shapes match the main screen. Faster right answers score more.'}</p>
       ${v.can_reveal ? `<button class="btn tq-reveal" data-a="reveal">Reveal now <small>${n} of ${v.order.length} answered</small></button>` : ''}`;
   } else if (v.phase === 'reveal' || v.phase === 'board') {
@@ -353,9 +427,77 @@ function renderPhone(el, v, ctx) {
   onTap(el, '[data-a]', (b) => {
     const a = b.dataset.a;
     if (a === 'start') send({ type: 'start' });
+    if (a === 'list') { ph.listOpen = true; renderPhone(el.parentNode, v, ctx); }
     if (a === 'reveal') send({ type: 'reveal', q: v.q - 1 });
     if (a === 'next') send({ type: 'next', q: v.q - 1 });
     if (a === 'rematch') send({ type: 'rematch' });
+  });
+}
+
+/** The "Your own questions" sheet: a textarea (remembered on this phone),
+ *  a live count with the skipped lines, and which questions to ask. */
+function ownQuestions(root, v, ctx, W) {
+  const { send } = ctx;
+  const rerender = () => renderPhone(root.parentNode, v, ctx);
+  if (ph.listText == null) { const saved = loadOwn(); ph.listText = saved.text || ''; ph.listMode = saved.mode || null; }
+  const sel = ph.listSel;
+  const { ok } = parseOwnQuestions(ph.listText);
+  const allowed = (m) => m === 'builtin' || (m === 'mine' ? ok.length >= MIN_MINE : ok.length >= 1);
+  let mode = ph.listMode || (v.list.mode !== 'builtin' ? v.list.mode : ok.length >= MIN_MINE ? 'mine' : 'mix');
+  if (!allowed(mode)) mode = allowed('mix') ? 'mix' : 'builtin';
+  const opt = (m, label, sub) => `<label class="tq-mode ${allowed(m) ? '' : 'off'}">
+      <input type="radio" name="tq-mode" value="${m}" ${mode === m ? 'checked' : ''} ${allowed(m) ? '' : 'disabled'}>
+      <span><b>${label}</b><small>${sub}</small></span></label>`;
+  const count = () => {
+    const { ok: o, bad: b } = parseOwnQuestions(ph.listText);
+    const skipped = b.slice(0, 3).map((x) => `<li>Line ${x.line}: ${esc(x.why)}</li>`).join('');
+    return `<b>${plural(o.length, 'question')}</b>${b.length ? ` · ${b.length} skipped<ul>${skipped}${b.length > 3 ? '<li>…</li>' : ''}</ul>` : ''}`;
+  };
+  root.innerHTML = `<div class="tq-phone">
+    <h2 class="tq-h">Your own questions</h2>
+    <p class="muted small tq-flat">The quiz asks them like its own, with the answers shuffled. The main screen only shows whose list it is and how many questions it has.</p>
+    <p class="tq-format">Format: one per line, <code>Question | right | wrong | wrong | wrong</code> with 2 or 3 wrong answers, optionally after <code>Category |</code>. <code>#</code> starts a comment.</p>
+    <textarea class="tq-words" rows="7" maxlength="${MAX_TEXT}" spellcheck="false" placeholder="Family | Who makes the best pancakes? | Grandad | Mum | Dad&#10;What is our dog called? | Biscuit | Rex | Fluffy | Max" aria-label="Your own questions">${esc(ph.listText)}</textarea>
+    <div class="tq-tally ${parseOwnQuestions(ph.listText).bad.length ? 'bad' : ''}">${count()}</div>
+    <div class="tq-modes">
+      ${opt('builtin', 'Built-in only', 'The quiz\'s own questions')}
+      ${opt('mine', 'Mine only', ok.length >= MIN_MINE ? `Only these ${ok.length}` : `Needs ${MIN_MINE} questions (${ok.length} so far)`)}
+      ${opt('mix', 'Mix', 'Every other question is one of these')}
+    </div>
+    <div class="tq-foot">
+      <button class="btn" data-a="back">Back</button>
+      <button class="btn primary" data-a="use">Use this</button>
+    </div></div>`;
+  const ta = root.querySelector('.tq-words');
+  if (sel) { ta.focus(); ta.setSelectionRange(sel[0], sel[1]); ta.scrollTop = sel[2]; }
+  let was = [ok.length >= MIN_MINE, ok.length >= 1];
+  ta.addEventListener('input', () => {
+    ph.listText = ta.value;
+    saveOwn(ph.listText, ph.listMode);
+    const { ok: o, bad: b } = parseOwnQuestions(ph.listText);
+    const line = root.querySelector('.tq-tally');
+    line.innerHTML = count();
+    line.classList.toggle('bad', b.length > 0);
+    // Crossing the minimum or the first question changes which modes are allowed.
+    const now = [o.length >= MIN_MINE, o.length >= 1];
+    if (now[0] !== was[0] || now[1] !== was[1]) rerender();
+    was = now;
+  });
+  root.querySelectorAll('input[name="tq-mode"]').forEach((r) => r.addEventListener('change', () => {
+    ph.listMode = r.value;
+    saveOwn(ph.listText, ph.listMode);
+    rerender();
+  }));
+  onTap(root, '[data-a]', (b) => {
+    if (b.dataset.a === 'back') { ph.listOpen = false; rerender(); }
+    if (b.dataset.a === 'use') {
+      const m = root.querySelector('input[name="tq-mode"]:checked')?.value || 'builtin';
+      ph.listMode = m;
+      saveOwn(ph.listText, m);
+      send({ type: 'custom', mode: m, text: m === 'builtin' ? '' : ph.listText });
+      ph.listOpen = false;
+      rerender();
+    }
   });
 }
 

@@ -5,6 +5,9 @@
 // and it floats away. The secret only ever reaches the setter's phone.
 // Phones are an on-screen keyboard (used letters greyed) with a Solve mode
 // that fills the blanks; the setter types a word or takes a random one.
+// Before the first round any phone can bring the room's own words ("Your own
+// words", remembered on that phone); random words then come from that list,
+// or from both. The main screen only shows whose list it is and how long.
 
 import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
 
@@ -24,6 +27,54 @@ function av(players, pid, cls = '') {
   const p = players[pid] || {};
   const initial = p.bot ? '🤖' : esc((String(p.name || '?').trim()[0] || '?').toUpperCase());
   return `<span class="hm-av ${cls} ${p.bot ? 'bot' : ''}" style="--pc:${colorById(p.color).hex}" title="${esc(p.name || '')}">${initial}</span>`;
+}
+
+// -------------------------------------------------------------- own words
+
+const MIN_MINE = 5;
+const MAX_ENTRIES = 500;
+const MAX_TEXT = 50000;
+const STORE = 'couchlink.hangman.custom';
+
+/** Mirrors parse_words in the Rust rules (which have the last word):
+ *  { ok: [{ cat, text }], bad: [{ line, why }] }. One entry per line,
+ *  `word or phrase` or `Category | word or phrase`; `#` starts a comment. */
+export function parseOwnWords(text) {
+  const t = [...String(text || '')].slice(0, MAX_TEXT).join('');
+  const ok = [], bad = [], seen = new Set();
+  const squeeze = (x) => x.trim().split(/\s+/).filter(Boolean).join(' ');
+  t.split('\n').forEach((raw, i) => {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) return;
+    const skip = (why) => bad.push({ line: i + 1, why });
+    const f = line.split('|').map(squeeze);
+    if (f.length > 2) return skip('Use: word, or Category | word');
+    const cat = f.length === 2 && f[0] ? f[0] : null;
+    if (cat && [...cat].length > 24) return skip('Category over 24 characters');
+    const why = problemOf(f[f.length - 1]);
+    if (why) return skip(why === 'Type a word' ? 'At least 3 letters' : why);
+    const word = squeeze(f[f.length - 1]).toUpperCase();
+    if (seen.has(word)) return skip('Already in the list');
+    if (ok.length >= MAX_ENTRIES) return skip('Over 500 entries');
+    seen.add(word);
+    ok.push({ cat, text: word });
+  });
+  return { ok, bad };
+}
+
+const loadOwn = () => {
+  try { return JSON.parse(localStorage.getItem(STORE) || 'null') || {}; } catch { return {}; }
+};
+const saveOwn = (text, mode) => {
+  try { localStorage.setItem(STORE, JSON.stringify({ text, mode })); } catch { /* private mode */ }
+};
+
+/** "Built-in · 650 words", "Ann's words · 30" or "Mix · Ann's 30 + built-in". */
+function listLine(list, W) {
+  const whose = list.by ? `${W.name(list.by)}'s words` : 'Own words';
+  if (list.mode === 'mine') return `<b>${whose}</b> · ${list.custom}`;
+  if (list.mode === 'mix') return `<b>Mix</b> · ${whose.replace(' words', '')} ${plural(list.custom, 'word')} + built-in`;
+  return `<b>Built-in</b> · ${plural(list.size, 'word')}`;
 }
 
 /** Players from first to last; ties keep seat order. */
@@ -195,6 +246,7 @@ function renderTV(el, v, ctx) {
           <div class="hm-opt"><small>Rounds</small><b>${v.rounds}</b><em>${solo ? `${v.rounds} words picked by the main screen` : `everyone sets ${plural(v.laps, 'word')}`}</em></div>
           <div class="hm-opt"><small>Lives</small><b>${v.lives}</b><em>strokes until the balloon floats away</em></div>
         </div>
+        <div class="hm-list">Random words: ${listLine(v.list, W)}</div>
         <ul class="hm-how">
           <li>${solo ? 'The main screen picks a word or phrase.' : 'Each round one player sets a secret word or phrase on their phone.'}</li>
           <li>Guess a letter on your turn, or solve the whole thing.</li>
@@ -222,14 +274,16 @@ function renderTV(el, v, ctx) {
 
     const top = `<div class="hm-top">
       <span class="hm-round">Round <b>${v.round}</b> of ${v.rounds}</span>
-      ${v.hint ? `<span class="hm-hint">Category · <b>${esc(v.hint)}</b></span>` : v.setter && v.phase !== 'set' ? `<span class="hm-hint">${W.name(v.setter)}'s word</span>` : ''}
+      ${v.hint ? `<span class="hm-hint">Category · <b>${esc(v.hint)}</b></span>`
+    : v.own ? `<span class="hm-hint">From ${v.list.by ? `${W.name(v.list.by)}'s` : 'your own'} words</span>`
+      : v.setter && v.phase !== 'set' ? `<span class="hm-hint">${W.name(v.setter)}'s word</span>` : ''}
       </div>`;
 
     let main;
     if (v.phase === 'set') {
       main = `<div class="hm-wait">${av(players, v.setter, 'big')}
         <div><b>${W.name(v.setter)}</b> is choosing a secret word…</div>
-        <p>${players[v.setter]?.bot ? 'Picking one from the list' : 'Typed on their phone, or a random one'}</p>
+        <p>${players[v.setter]?.bot ? `Picking one from ${v.list.mode === 'builtin' ? 'the list' : v.list.by ? `${W.name(v.list.by)}'s words` : 'the room\'s words'}` : 'Typed on their phone, or a random one'}</p>
         <div class="hm-dots"><i></i><i></i><i></i></div></div>`;
     } else {
       let status;
@@ -271,7 +325,7 @@ function freshRoot(el) {
   return root;
 }
 
-const ph = { seq: -1, turnKey: null, draft: '', setKey: null, solving: null, pending: null, ended: null };
+const ph = { seq: -1, turnKey: null, draft: '', setKey: null, solving: null, pending: null, ended: null, listOpen: false, listText: null, listMode: null, listSel: null };
 
 function keyboard(v, { active, solving, pending }) {
   const keys = ROWS.map((row, r) => `<div class="hm-krow">${[...row].map((l) => {
@@ -317,6 +371,11 @@ function renderPhone(el, v, ctx) {
   if (v.can_set && ph.setKey !== roundKey) { ph.setKey = roundKey; ph.draft = ''; }
 
   const focused = document.activeElement?.classList?.contains('hm-input');
+  const ae = document.activeElement;
+  ph.listSel = ae?.classList?.contains('hm-words') ? [ae.selectionStart, ae.selectionEnd, ae.scrollTop] : null;
+  if (!v.can_list) ph.listOpen = false;
+  if (ph.listOpen) return ownWords(freshRoot(el), v, ctx, W, rerender);
+  const listRow = v.can_list ? `<div class="hm-plist"><span>${listLine(v.list, W)}</span><button class="btn" data-a="list">Your own words</button></div>` : '';
   const status = v.phase === 'setup' ? '' : `<div class="hm-me"><span>${v.points} points</span><span>${v.order.length > 1 ? `${ord(v.rank)} place` : ''}</span></div>`;
   const sub = `<p class="hm-sub">Round ${v.round} of ${v.rounds}${v.hint ? ` · ${esc(v.hint)}` : ''}</p>`;
   let body = '';
@@ -327,10 +386,12 @@ function renderPhone(el, v, ctx) {
         <div class="hm-field"><small>${v.order.length > 1 ? 'Words each' : 'Laps of five words'}</small><div class="hm-seg">${v.lap_options.map((n) =>
           `<button class="${n === v.laps ? 'on' : ''}" data-laps="${n}">${v.order.length > 1 ? n : n * 5}</button>`).join('')}</div>
           <p class="muted hm-small">${plural(v.rounds, 'round')}${v.order.length > 1 ? ': everyone sets the word in turn' : ', words picked by the main screen'}.</p></div></div>
+        ${listRow}
         <button class="btn primary big hm-go" data-a="start">Start</button>`;
     } else {
       body = `<div class="hm-card"><h2>Get ready</h2><p class="muted"><b>${W.name(v.host)}</b> is setting up: ${plural(v.rounds, 'round')}.</p>
-        <p class="muted hm-small">When it's your turn to set, type a secret word or take a random one. Otherwise guess letters on this phone.</p></div>`;
+        <p class="muted hm-small">When it's your turn to set, type a secret word or take a random one. Otherwise guess letters on this phone.</p></div>
+        ${listRow}`;
     }
   } else if (v.phase === 'set') {
     if (v.can_set) {
@@ -343,7 +404,7 @@ function renderPhone(el, v, ctx) {
           <button class="btn primary big" data-a="set" ${problem ? 'disabled' : ''}>Use this word</button>
         </div>
         <div class="hm-or"><span>or</span></div>
-        <button class="btn big hm-random" data-a="random">🎲 Random word <small>with its category as a hint</small></button>
+        <button class="btn big hm-random" data-a="random">🎲 Random word <small>${randomFrom(v, W)}</small></button>
         <p class="muted hm-small hm-note">Only your phone sees the word. You score 100 if the balloon floats away.</p>`;
     } else {
       body = `${sub}<div class="hm-card center">${av(players, v.setter, 'big')}<h2>${W.name(v.setter)} is choosing a word…</h2>
@@ -442,6 +503,7 @@ function renderPhone(el, v, ctx) {
   onTap(root, '[data-a]', (b) => {
     const a = b.dataset.a;
     if (a === 'start') send({ type: 'start' });
+    if (a === 'list') { ph.listOpen = true; rerender(); }
     if (a === 'set' && !problemOf(ph.draft)) send({ type: 'set', text: ph.draft });
     if (a === 'random') send({ type: 'random' });
     if (a === 'solving') { ph.solving = { key: roundKey, letters: [] }; rerender(); }
@@ -455,6 +517,78 @@ function renderPhone(el, v, ctx) {
     }
     if (a === 'next') send({ type: 'next', round: v.round - 1 });
     if (a === 'rematch') send({ type: 'rematch' });
+  });
+}
+
+function randomFrom(v, W) {
+  const by = v.list.by ? `${W.name(v.list.by)}'s words` : 'your own words';
+  if (v.list.mode === 'mine') return `from ${by}`;
+  if (v.list.mode === 'mix') return `from ${by} or the built-in list`;
+  return 'with its category as a hint';
+}
+
+/** The "Your own words" sheet: a textarea (remembered on this phone), a live
+ *  count with the skipped lines, and where random words come from. */
+function ownWords(root, v, { send }, W, rerender) {
+  if (ph.listText == null) { const saved = loadOwn(); ph.listText = saved.text || ''; ph.listMode = saved.mode || null; }
+  const sel = ph.listSel;
+  const { ok } = parseOwnWords(ph.listText);
+  const allowed = (m) => m === 'builtin' || (m === 'mine' ? ok.length >= MIN_MINE : ok.length >= 1);
+  let mode = ph.listMode || (v.list.mode !== 'builtin' ? v.list.mode : ok.length >= MIN_MINE ? 'mine' : 'mix');
+  if (!allowed(mode)) mode = allowed('mix') ? 'mix' : 'builtin';
+  const opt = (m, label, sub) => `<label class="hm-mode ${allowed(m) ? '' : 'off'}">
+      <input type="radio" name="hm-mode" value="${m}" ${mode === m ? 'checked' : ''} ${allowed(m) ? '' : 'disabled'}>
+      <span><b>${label}</b><small>${sub}</small></span></label>`;
+  const count = () => {
+    const { ok: o, bad: b } = parseOwnWords(ph.listText);
+    const skipped = b.slice(0, 3).map((x) => `<li>Line ${x.line}: ${esc(x.why)}</li>`).join('');
+    return `<b>${plural(o.length, 'word')}</b>${b.length ? ` · ${b.length} skipped<ul>${skipped}${b.length > 3 ? '<li>…</li>' : ''}</ul>` : ''}`;
+  };
+  root.innerHTML = `<div class="hm-phone">
+    <h2 class="hm-h">Your own words</h2>
+    <p class="muted hm-small hm-flat">Random words come from this list: when the main screen picks, or a setter taps Random word. The main screen only shows whose list it is and how many words it has.</p>
+    <p class="hm-format">Format: one per line, <code>polar bear</code> or <code>Animals | polar bear</code> (the category is the hint). Letters and spaces, 3 to 30 characters. <code>#</code> starts a comment.</p>
+    <textarea class="hm-words" rows="7" maxlength="${MAX_TEXT}" spellcheck="false" autocapitalize="none" placeholder="Pets | Biscuit the dog&#10;Places | the old pier&#10;pizza friday" aria-label="Your own words">${esc(ph.listText)}</textarea>
+    <div class="hm-count ${parseOwnWords(ph.listText).bad.length ? 'bad' : ''}">${count()}</div>
+    <div class="hm-modes">
+      ${opt('builtin', 'Built-in only', 'The game\'s own words, with categories')}
+      ${opt('mine', 'Mine only', ok.length >= MIN_MINE ? `Only these ${ok.length}` : `Needs ${MIN_MINE} words (${ok.length} so far)`)}
+      ${opt('mix', 'Mix', 'These and the built-in words, about half each')}
+    </div>
+    <div class="hm-foot">
+      <button class="btn" data-a="back">Back</button>
+      <button class="btn primary" data-a="use">Use this</button>
+    </div></div>`;
+  const ta = root.querySelector('.hm-words');
+  if (sel) { ta.focus(); ta.setSelectionRange(sel[0], sel[1]); ta.scrollTop = sel[2]; }
+  let was = [ok.length >= MIN_MINE, ok.length >= 1];
+  ta.addEventListener('input', () => {
+    ph.listText = ta.value;
+    saveOwn(ph.listText, ph.listMode);
+    const { ok: o, bad: b } = parseOwnWords(ph.listText);
+    const line = root.querySelector('.hm-count');
+    line.innerHTML = count();
+    line.classList.toggle('bad', b.length > 0);
+    // Crossing the minimum or the first word changes which modes are allowed.
+    const now = [o.length >= MIN_MINE, o.length >= 1];
+    if (now[0] !== was[0] || now[1] !== was[1]) rerender();
+    was = now;
+  });
+  root.querySelectorAll('input[name="hm-mode"]').forEach((r) => r.addEventListener('change', () => {
+    ph.listMode = r.value;
+    saveOwn(ph.listText, ph.listMode);
+    rerender();
+  }));
+  onTap(root, '[data-a]', (b) => {
+    if (b.dataset.a === 'back') { ph.listOpen = false; rerender(); }
+    if (b.dataset.a === 'use') {
+      const m = root.querySelector('input[name="hm-mode"]:checked')?.value || 'builtin';
+      ph.listMode = m;
+      saveOwn(ph.listText, m);
+      send({ type: 'custom', mode: m, text: m === 'builtin' ? '' : ph.listText });
+      ph.listOpen = false;
+      rerender();
+    }
   });
 }
 

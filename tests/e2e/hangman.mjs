@@ -1,7 +1,8 @@
 // Plays Hangman through real TV and phone tabs: the host sets a word on
 // their phone, two phones guess letters on the on-screen keyboard and solve
 // it, the next setter takes a random word and the balloon floats away. The
-// TV never shows the secret. Then one phone plays with two bots.
+// TV never shows the secret. Then one phone plays with two bots, and one
+// phone with two bots on a pasted list of its own words.
 //   node tests/e2e/hangman.mjs                # check
 //   node tests/e2e/hangman.mjs --screenshots  # also refresh docs/games/hangman/*.png
 import assert from 'node:assert/strict';
@@ -198,6 +199,77 @@ const myTurn = (p) => p.until(`document.querySelector('.hm-h.turn')`, 15000);
     await s.tv.until(`document.querySelector('.hm-abc .hit, .hm-abc .miss') && [...document.querySelectorAll('.hm-abc span')].some((x) => x.textContent === ${JSON.stringify(key)} && x.className)`);
     assert.deepEqual(errorsIn(s), [], 'no page errors');
     console.log('single player with bots: ok');
+  } finally {
+    await s.close();
+  }
+}
+// 3. Your own words: one phone pastes a list (Mine only); the setters' random
+// words, the bots' included, come only from it.
+const MY_WORDS = ['BISCUIT THE DOG', 'MISTER WHISKERS', 'GRANNY SMITH', 'AUNT MAYS GARDEN', 'THE OLD PIER', 'PIZZA FRIDAY'];
+const MY_TEXT = `# our family words
+Pets | Biscuit the dog
+Pets | Mister Whiskers
+granny smith
+Places | Aunt Mays garden
+Places | the old pier
+pizza friday
+r2d2
+granny smith`;
+{
+  const s = await startSession({ players: 1 });
+  try {
+    const [ann] = s.phones;
+    await ann.click('[data-addbot]');
+    await ann.click('[data-addbot]');
+    await s.tv.until(`document.querySelectorAll('.lb-seat.bot').length === 2`);
+    await ann.click('[data-start="hangman"]:not([disabled])');
+    await s.tv.until(`document.querySelector('.hm-list')?.textContent.includes('Built-in')`);
+    await ann.click('[data-a="list"]');
+    await ann.until(`document.querySelector('.hm-words')`);
+    const paste = (text) => ann.eval(`(() => { const t = document.querySelector('.hm-words'); t.value = ${JSON.stringify(text)}; t.dispatchEvent(new Event('input')); })()`);
+    await paste('kite\nhot dog');
+    assert.ok(await ann.eval(`document.querySelector('input[value="mine"]').disabled`), 'Mine only needs five words');
+    await paste(MY_TEXT);
+    await ann.until(`!document.querySelector('input[value="mine"]').disabled`);
+    assert.match(await ann.eval(`document.querySelector('.hm-count').textContent`), /^6 words · 2 skipped/);
+    assert.match(await ann.eval(`document.querySelector('.hm-count').textContent`), /Line 8: Letters A to Z/);
+    await ann.eval(`(() => { const r = document.querySelector('input[value="mine"]'); r.checked = true; r.dispatchEvent(new Event('change')); })()`);
+    await ann.until(`document.querySelector('input[value="mine"]').checked`);
+    if (DOCS) {
+      await shot(ann, `${DOCS}/phone-own.png`);
+      await s.theme('night'); await shot(ann, `${DOCS}/phone-own-night.png`); await s.theme('day');
+    }
+    await ann.click('[data-a="use"]');
+    await s.tv.until(`document.querySelector('.hm-list')?.textContent.includes("Ann's words · 6")`, 15000);
+    const setupText = await s.tv.text();
+    for (const w of MY_WORDS) assert.ok(!setupText.toUpperCase().includes(w), `the main screen does not show ${w}`);
+    assert.ok((await ann.eval(`localStorage.getItem('couchlink.hangman.custom')`)).includes('Mister Whiskers'), 'the phone remembers the list');
+    if (DOCS) await shot(s.tv, 'tests/e2e/out/hangman-own-setup.png');
+
+    await ann.click('[data-a="start"]');
+    // Round 1: Ann's random word is one of hers; the bots guess it.
+    await ann.until(`document.querySelector('[data-a="random"]')?.textContent.includes("from Ann's words")`);
+    await ann.click('[data-a="random"]');
+    const mine = await ann.until(`document.querySelector('.hm-secret')?.innerText.replace(/\\s+/g, '')`);
+    assert.ok(MY_WORDS.some((w) => w.replace(/ /g, '') === mine), `Ann's random word ${mine} is from her list`);
+    await s.tv.until(`document.querySelector('.hm-result')`, 120000);
+    assert.ok(MY_WORDS.some((w) => w.replace(/ /g, '') === mine));
+    assert.equal(await s.tv.eval(TILES), mine);
+    log('round 1:', mine);
+    await ann.click('[data-a="next"]');
+    // Round 2: a bot sets, so a word from the list again; Ann guesses on her turns.
+    for (let i = 0; i < 60; i++) {
+      if (await s.tv.eval(`!!document.querySelector('.hm-result')`)) break;
+      const key = await ann.eval(`document.querySelector('.hm-h.turn') && document.querySelector('.hm-k:not([disabled])')?.dataset.k`);
+      if (key) await tapKey(ann, key).catch(() => {});
+      await s.sleep(600);
+    }
+    await s.tv.until(`document.querySelector('.hm-result')`, 120000);
+    const second = await s.tv.eval(TILES);
+    assert.ok(MY_WORDS.some((w) => w.replace(/ /g, '') === second), `the bot's word ${second} is from Ann's list`);
+    log('round 2:', second);
+    assert.deepEqual(errorsIn(s), [], 'no page errors');
+    console.log('own words, Mine only, with bots: ok');
   } finally {
     await s.close();
   }

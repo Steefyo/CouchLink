@@ -103,7 +103,7 @@ fn only_the_setter_sets_and_bad_words_are_refused() {
     act(&mut s, "a", json!({"type": "letter", "letter": "e"}));
     assert_eq!(dump(&s), before, "illegal actions change nothing");
     act(&mut s, "a", json!({"type": "set", "text": " sand  castle "}));
-    assert_eq!(s.secret, Some(Secret { text: "SAND CASTLE".into(), cat: None }));
+    assert_eq!(s.secret, Some(Secret { text: "SAND CASTLE".into(), cat: None, own: false, label: None }));
     assert_eq!(s.phase, Phase::Guess);
 }
 
@@ -475,4 +475,204 @@ fn json_bridge_round_trip() {
     let back: State = serde_json::from_str(&st).unwrap();
     assert_eq!(serde_json::to_string(&back).unwrap(), st);
     assert!(json_action::<Hangman>(&st, "a", r#"{"type":"bogus"}"#).is_err());
+}
+
+// ------------------------------------------------------------ own words
+
+const OWN: &str = "# our family words
+Pets | Biscuit the dog
+Pets | Mister Whiskers
+granny smith
+Places |  Aunt  Mays   garden
+
+Places | the old pier
+pizza friday
+r2d2
+granny smith
+a | b | c
+Far too long a category name | kite
+";
+
+#[test]
+fn own_words_parse_with_categories_and_reasons() {
+    let (ok, bad) = parse_words(OWN);
+    let texts: Vec<&str> = ok.iter().map(|w| w.text.as_str()).collect();
+    assert_eq!(texts, ["BISCUIT THE DOG", "MISTER WHISKERS", "GRANNY SMITH", "AUNT MAYS GARDEN", "THE OLD PIER", "PIZZA FRIDAY"]);
+    assert_eq!(ok[0].cat.as_deref(), Some("Pets"));
+    assert_eq!(ok[2].cat, None);
+    assert_eq!(ok[3].cat.as_deref(), Some("Places"));
+    let why: Vec<(usize, &str)> = bad.iter().map(|b| (b.line, b.why)).collect();
+    assert_eq!(
+        why,
+        [(9, "Letters A to Z and spaces only"), (10, "Already in the list"), (11, "Use: word, or Category | word"), (12, "Category over 24 characters")]
+    );
+    // An empty category is no category; Windows line ends are fine.
+    let (ok, bad) = parse_words(" | kite\r\nhot dog\r\n");
+    assert_eq!(ok, [OwnWord { cat: None, text: "KITE".into() }, OwnWord { cat: None, text: "HOT DOG".into() }]);
+    assert!(bad.is_empty());
+}
+
+fn to_letters(mut i: usize) -> String {
+    let mut s = String::new();
+    loop {
+        s.push((b'a' + (i % 26) as u8) as char);
+        i /= 26;
+        if i == 0 {
+            return s;
+        }
+    }
+}
+
+#[test]
+fn own_words_are_capped() {
+    let many: String = (0..700).map(|i| format!("word {}\n", to_letters(i))).collect();
+    let (ok, bad) = parse_words(&many);
+    assert_eq!(ok.len(), MAX_ENTRIES);
+    assert_eq!(bad.len(), 200);
+    assert!(bad.iter().all(|b| b.why == "Over 500 entries"));
+    let huge = "kite\n".repeat(MAX_TEXT);
+    let (ok, _) = parse_words(&huge);
+    assert_eq!(ok.len(), 1);
+}
+
+#[test]
+fn own_list_modes_and_minimums() {
+    let mut s = fresh(3);
+    // Too few for Mine only: nothing changes.
+    act(&mut s, "b", json!({"type": "custom", "mode": "mine", "text": "kite\nhot dog"}));
+    assert_eq!((s.mode, s.own.len()), (ListMode::Builtin, 0));
+    // Mix takes any good word; anyone seated may set it.
+    act(&mut s, "b", json!({"type": "custom", "mode": "mix", "text": "kite\nhot dog"}));
+    assert_eq!((s.mode, s.own.len(), s.list_by.as_deref()), (ListMode::Mix, 2, Some("b")));
+    act(&mut s, "zz", json!({"type": "custom", "mode": "builtin"}));
+    assert_eq!(s.mode, ListMode::Mix, "spectators can't");
+    act(&mut s, "c", json!({"type": "custom", "mode": "mine", "text": OWN}));
+    assert_eq!((s.mode, s.own.len(), s.skipped), (ListMode::Mine, 6, 4));
+    let v = Hangman::public_view(&s);
+    assert_eq!((v.list.size, v.list.custom, v.list.by.as_deref()), (6, 6, Some("c")));
+    assert!(Hangman::private_view(&s, "b").mine.unwrap().can_list);
+    // Not once the game is on.
+    act(&mut s, "a", json!({"type": "start"}));
+    act(&mut s, "c", json!({"type": "custom", "mode": "builtin"}));
+    assert_eq!(s.mode, ListMode::Mine);
+    assert!(!Hangman::private_view(&s, "b").mine.unwrap().can_list);
+    // Built-in forgets the list.
+    let mut s = fresh(2);
+    act(&mut s, "a", json!({"type": "custom", "mode": "mine", "text": OWN}));
+    act(&mut s, "a", json!({"type": "custom", "mode": "builtin", "text": OWN}));
+    assert_eq!((s.mode, s.own.len(), s.list_by.clone()), (ListMode::Builtin, 0, None));
+}
+
+#[test]
+fn mine_only_picks_only_own_words_and_keeps_them_for_a_rematch() {
+    let (own, _) = parse_words(OWN);
+    let mut s = fresh(1);
+    act(&mut s, "a", json!({"type": "custom", "mode": "mine", "text": OWN}));
+    act(&mut s, "a", json!({"type": "config", "laps": 3}));
+    let mut seen = vec![];
+    for _ in 0..2 {
+        act(&mut s, "a", json!({"type": "start"}));
+        while s.phase != Phase::Over {
+            let w = s.secret.clone().unwrap();
+            let o = own.iter().find(|o| o.text == w.text).unwrap_or_else(|| panic!("{} is not ours", w.text));
+            assert!(w.own && w.cat.is_none() && w.label == o.cat);
+            let v = Hangman::public_view(&s);
+            assert_eq!(v.hint, o.cat, "the own category is the hint");
+            assert!(v.own && !v.custom);
+            seen.push(w.text.clone());
+            act(&mut s, "a", json!({"type": "solve", "text": w.text}));
+            act(&mut s, "a", json!({"type": "next"}));
+        }
+        act(&mut s, "a", json!({"type": "rematch"}));
+        assert_eq!((s.mode, s.own.len()), (ListMode::Mine, 6), "the rematch keeps the list");
+    }
+    // 30 words from 6, across the rematch: each comes up before any repeats.
+    assert_eq!(seen.len(), 30);
+    for lap in seen.chunks(6) {
+        assert_eq!(lap.iter().collect::<BTreeSet<_>>().len(), 6, "{lap:?}");
+    }
+}
+
+#[test]
+fn mix_picks_from_both_lists() {
+    let mut s = fresh(1);
+    act(&mut s, "a", json!({"type": "custom", "mode": "mix", "text": OWN}));
+    act(&mut s, "a", json!({"type": "config", "laps": 3}));
+    let (mut own, mut builtin) = (0, 0);
+    for _ in 0..4 {
+        act(&mut s, "a", json!({"type": "start"}));
+        while s.phase != Phase::Over {
+            let w = s.secret.clone().unwrap();
+            if w.own {
+                own += 1;
+            } else {
+                builtin += 1;
+                assert!(w.cat.is_some());
+            }
+            act(&mut s, "a", json!({"type": "solve", "text": w.text}));
+            act(&mut s, "a", json!({"type": "next"}));
+        }
+        act(&mut s, "a", json!({"type": "rematch"}));
+    }
+    assert!(own >= 15 && builtin >= 15, "own {own}, built-in {builtin}");
+}
+
+#[test]
+fn a_setter_taking_a_random_word_gets_an_own_word() {
+    let mut s = fresh(3);
+    act(&mut s, "b", json!({"type": "custom", "mode": "mine", "text": OWN}));
+    act(&mut s, "a", json!({"type": "start"}));
+    act(&mut s, "a", json!({"type": "random"}));
+    assert!(s.secret.as_ref().unwrap().own);
+    // A typed word is still the setter's own and shows no hint.
+    let text = s.secret.clone().unwrap().text;
+    act(&mut s, "b", json!({"type": "solve", "text": text}));
+    act(&mut s, "b", json!({"type": "next"}));
+    act(&mut s, "b", json!({"type": "set", "text": "rubber duck"}));
+    let v = Hangman::public_view(&s);
+    assert!(v.custom && !v.own && v.hint.is_none());
+}
+
+#[test]
+fn own_words_never_leak_before_they_are_played() {
+    let mut s = fresh(3);
+    act(&mut s, "b", json!({"type": "custom", "mode": "mine", "text": OWN}));
+    let words = ["BISCUIT", "WHISKERS", "GRANNY", "MAYS", "PIER", "FRIDAY", "Biscuit", "granny", "Pets", "Places"];
+    let views = |s: &State| -> Vec<String> {
+        let mut out = vec![serde_json::to_string(&Hangman::public_view(s)).unwrap()];
+        for pid in ["a", "b", "c", "zz"] {
+            if s.setter.as_deref() != Some(pid) {
+                out.push(serde_json::to_string(&Hangman::private_view(s, pid)).unwrap());
+            }
+        }
+        out
+    };
+    for v in views(&s) {
+        for w in words {
+            assert!(!v.contains(w), "{w} shows in setup: {v}");
+        }
+    }
+    act(&mut s, "a", json!({"type": "start"}));
+    act(&mut s, "a", json!({"type": "random"}));
+    // While one is played only its category (the hint) may show.
+    let label = s.secret.as_ref().unwrap().label.clone();
+    for v in views(&s) {
+        for w in words.iter().filter(|w| Some(w.to_string()) != label) {
+            assert!(!v.contains(w), "{w} shows while playing: {v}");
+        }
+    }
+}
+
+#[test]
+fn bots_play_whole_games_on_own_words() {
+    for (n, mode, want) in [(1, "mine", ListMode::Mine), (2, "mix", ListMode::Mix), (3, "mine", ListMode::Mine), (5, "mix", ListMode::Mix), (8, "mine", ListMode::Mine)] {
+        for seed in 0..3 {
+            let mut s = Hangman::setup(&bots(n), seed);
+            act(&mut s, "a", json!({"type": "custom", "mode": mode, "text": OWN}));
+            assert_eq!(s.mode, want);
+            let pids = s.order.clone();
+            let steps = bot_playout::<Hangman>(&mut s, &pids, 20_000);
+            assert_eq!(s.phase, Phase::Over, "{n} bots on {mode}, seed {seed}: stuck after {steps} steps");
+        }
+    }
 }

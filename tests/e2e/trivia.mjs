@@ -1,7 +1,8 @@
 // Plays Trivia through real TV and phone tabs: the host sets up a short
 // quiz, three phones answer real questions by tapping, the reveal and the
 // scoreboard follow, and the main screen never shows the answer early. Then one
-// phone plays with two bots, picking categories.
+// phone plays with two bots, picking categories; and one phone with two bots
+// on a pasted list of its own questions.
 //   node tests/e2e/trivia.mjs                # check
 //   node tests/e2e/trivia.mjs --screenshots  # also refresh docs/games/trivia/*.png
 import assert from 'node:assert/strict';
@@ -156,6 +157,89 @@ async function nextQuestion(s, prev) {
     await s.tv.until(`document.querySelector('.tq-ans.right')`, 30000);
     assert.deepEqual(errorsIn(s), [], 'no page errors');
     console.log('single player with bots: ok');
+  } finally {
+    await s.close();
+  }
+}
+// 3. Your own questions: one phone pastes a list (Mine only) and plays with
+// two bots; the quiz asks only those, three-answer ones included.
+const MY_TEXT = `# Our quiz night
+What is the name of our dog? | Biscuit | Rex | Fluffy | Max
+Family | Where did we go camping last summer? | The lake | The beach | The hills
+Family | Who makes the best pancakes? | Grandad | Mum | Dad | Nobody
+How many cousins do we have? | Seven | Five | Nine
+What colour is the front door? | Green | Blue | Red | Yellow
+Which street is the school on? | Elm Road | Oak Lane | Ash Way
+only a question | and an answer`;
+const MY_QS = MY_TEXT.split('\n').filter((l) => l.includes('?')).map((l) => {
+  const f = l.split('|').map((x) => x.trim());
+  return f[0].endsWith('?') ? f[0] : f[1];
+});
+const MY_ANSWERS = ['Biscuit', 'Fluffy', 'The lake', 'Grandad', 'Seven', 'Elm Road', 'Oak Lane'];
+{
+  const s = await startSession({ players: 1 });
+  try {
+    const [ann] = s.phones;
+    await ann.click('[data-addbot]');
+    await ann.click('[data-addbot]');
+    await s.tv.until(`document.querySelectorAll('.lb-seat.bot').length === 2`);
+    await ann.click('[data-start="trivia"]:not([disabled])');
+    await s.tv.until(`document.querySelector('.tq-list')?.textContent.includes('Built-in')`);
+    await ann.click('[data-a="list"]');
+    await ann.until(`document.querySelector('.tq-words')`);
+    const paste = (text) => ann.eval(`(() => { const t = document.querySelector('.tq-words'); t.value = ${JSON.stringify(text)}; t.dispatchEvent(new Event('input')); })()`);
+    await paste(MY_TEXT.split('\n').slice(0, 3).join('\n'));
+    assert.ok(await ann.eval(`document.querySelector('input[value="mine"]').disabled`), 'Mine only needs five questions');
+    await paste(MY_TEXT);
+    await ann.until(`!document.querySelector('input[value="mine"]').disabled`);
+    assert.match(await ann.eval(`document.querySelector('.tq-tally').textContent`), /^6 questions · 1 skipped/);
+    assert.match(await ann.eval(`document.querySelector('.tq-tally').textContent`), /Line 8: Needs a question/);
+    await ann.eval(`(() => { const r = document.querySelector('input[value="mine"]'); r.checked = true; r.dispatchEvent(new Event('change')); })()`);
+    await ann.until(`document.querySelector('input[value="mine"]').checked`);
+    if (DOCS) {
+      await shot(ann, `${DOCS}/phone-own.png`);
+      await s.theme('night'); await shot(ann, `${DOCS}/phone-own-night.png`); await s.theme('day');
+    }
+    await ann.click('[data-a="use"]');
+    await s.tv.until(`document.querySelector('.tq-list')?.textContent.includes("Ann's questions · 6")`, 15000);
+    const setupText = await s.tv.text();
+    for (const x of [...MY_QS, ...MY_ANSWERS]) assert.ok(!setupText.includes(x), `the main screen does not show ${x}`);
+    assert.ok((await ann.eval(`localStorage.getItem('couchlink.trivia.custom')`)).includes('front door'), 'the phone remembers the list');
+    // Six questions: the quiz is five long, with no category pick.
+    await ann.until(`document.querySelectorAll('[data-count]').length === 1 && !document.querySelector('[data-pick]')`);
+    if (DOCS) await shot(s.tv, 'tests/e2e/out/trivia-own-setup.png');
+    await ann.click('[data-a="start"]');
+
+    let q = null;
+    const asked = [];
+    for (let i = 0; i < 5; i++) {
+      await s.tv.until(`document.querySelector('.tq-stage .tq-ans') && !document.querySelector('.tq-ans.right') && ${QTEXT} !== ${JSON.stringify(q ?? '')}`, 20000);
+      q = await s.tv.eval(QTEXT);
+      assert.ok(MY_QS.includes(q), `${q} is one of Ann's`);
+      asked.push(q);
+      await noLeak(s);
+      const n = await s.tv.eval(`document.querySelectorAll('.tq-stage .tq-ans').length`);
+      assert.equal(await ann.eval(`document.querySelectorAll('.tq-btn').length`), n, 'the phone has as many buttons');
+      assert.ok(await s.tv.eval(`document.querySelector('.tq-cat.own')?.textContent.includes('✍️')`), 'marked as our own');
+      if (DOCS && n === 3 && !s.shotOwn) {
+        s.shotOwn = true;
+        await shot(s.tv, `${DOCS}/tv-own.png`);
+        await shot(ann, 'tests/e2e/out/trivia-own-phone.png');
+      }
+      await ann.click('[data-choice="0"]');
+      await s.tv.until(`document.querySelector('.tq-ans.right')`, 30000);
+      await ann.until(`document.querySelector('.tq-result')`);
+      await ann.click('[data-a="next"]');
+      if (i < 4) {
+        await s.tv.until(`document.querySelector('.tq-rows')`);
+        await ann.click('[data-a="next"]');
+      }
+    }
+    assert.equal(new Set(asked).size, 5, 'no repeats');
+    await s.tv.until(`document.querySelector('.tq-podium')`);
+    log('asked:', asked.length, 'of Ann\'s questions');
+    assert.deepEqual(errorsIn(s), [], 'no page errors');
+    console.log('own questions, Mine only, with bots: ok');
   } finally {
     await s.close();
   }
