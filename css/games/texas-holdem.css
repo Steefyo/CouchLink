@@ -261,3 +261,4 @@
 .th-actions .btn { min-height: 58px; font-size: 1.05rem; padding: .4em .3em; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
 .th-actions .btn small { font-family: var(--display); font-size: .95rem; font-weight: 700; opacity: .85; }
 .th-fold { color: var(--danger); }
+.th-verdict.calm { animation: none; }

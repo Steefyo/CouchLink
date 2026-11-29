@@ -6,7 +6,7 @@
 // tumble on the TV and on the phone at the same time. A Yahtzee, a large
 // straight and the bonuses get a fanfare on the TV and a buzz on the phone.
 
-import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
 
 const CATS = ['ones', 'twos', 'threes', 'fours', 'fives', 'sixes', 'three_kind', 'four_kind', 'full_house',
   'small_straight', 'large_straight', 'yahtzee', 'chance'];
@@ -102,7 +102,19 @@ const tv = { ...tracker(), args: null };
 function renderTV(el, v, ctx) {
   useGameCss('yahtzee');
   tv.args = [el, v, ctx];
-  track(tv, v);
+  const before = { roll: tv.rollSeq, score: tv.scoreSeq };
+  const { fresh } = track(tv, v);
+  // Sounds once per event: the throw, a fanfare when the dice land, a score.
+  if (!fresh && tv.rollSeq !== before.roll) {
+    sound('dice');
+    if (v.last_roll?.moment) setTimeout(() => sound('win'), TUMBLE);
+  }
+  if (!fresh && tv.scoreSeq !== before.score) {
+    const S = v.last_score;
+    sound(S?.yahtzee_bonus || S?.upper_bonus ? 'win' : 'tick');
+  }
+  if (v.phase === 'over' && tv.playing) setTimeout(() => sound('win'), 400);
+  tv.playing = v.phase !== 'over';
   drawTV();
 }
 
@@ -236,7 +248,8 @@ function sendRoll() {
   const [, v, { send }] = ph.args;
   ph.tapAt = performance.now();
   ph.hold = null;
-  vibrate(25);
+  vibrate(25, { silent: true });
+  sound('dice');
   send({ type: 'roll' });
   rerenderPhone();
 }
@@ -287,13 +300,17 @@ function renderPhone(el, v, ctx) {
   if (R && R.by === me && R.moment && R.seq !== ph.buzzRoll && ph.rollAt > 0 && now - ph.rollAt < TUMBLE + 400) {
     ph.buzzRoll = R.seq;
     const left = Math.max(0, ph.rollAt + TUMBLE - now);
-    setTimeout(() => vibrate(R.moment === 'yahtzee' ? [150, 70, 150, 70, 500] : [60, 50, 60, 50, 160]), left);
+    setTimeout(() => { vibrate(R.moment === 'yahtzee' ? [150, 70, 150, 70, 500] : [60, 50, 60, 50, 160], { silent: true }); sound('win'); }, left);
   }
   const S = v.last_score;
   if (S && S.by === me && (S.yahtzee_bonus || S.upper_bonus) && S.seq !== ph.buzzScore && now - ph.scoreAt < 500) {
     ph.buzzScore = S.seq;
-    vibrate(S.yahtzee_bonus ? [150, 70, 150, 70, 500] : [80, 60, 200]);
+    vibrate(S.yahtzee_bonus ? [150, 70, 150, 70, 500] : [80, 60, 200], { silent: true });
+    sound('win');
   }
+  // The end of the game, once: a fanfare for the winner.
+  if (over && ph.playing) sound(v.winners.includes(me) ? 'win' : 'lose');
+  ph.playing = !over;
 
   // The selection belongs to one roll.
   if (ph.selRoll !== (R?.seq ?? -1) || !v.my_turn) { ph.sel = null; ph.selRoll = R?.seq ?? -1; }
@@ -319,6 +336,11 @@ function renderPhone(el, v, ctx) {
   } else {
     head = `${name(v.turn)}'s turn${players[v.turn]?.bot ? ' 🤖' : ''}`;
     sub = v.rolls ? `Roll ${v.rolls} of 3` : 'About to roll';
+    // What you just scored stays in view until the next score.
+    if (S && S.by === me) {
+      const extra = S.yahtzee_bonus ? ' · +100 Yahtzee bonus!' : S.upper_bonus ? ' · +35 upper bonus!' : '';
+      sub = `You scored <b>${S.points}</b> in ${label(S.cat)}${S.points === 0 ? ' (scratched)' : ''}${extra} · ${sub}`;
+    }
   }
 
   const diceRow = v.dice.map((n, i) => {
@@ -385,7 +407,8 @@ function renderPhone(el, v, ctx) {
     const mask = [...held];
     mask[i] = !mask[i];
     ph.hold = { mask, at: performance.now() };
-    vibrate(10);
+    vibrate(10, { silent: true });
+    sound('tick');
     send({ type: 'hold', i });
     rerenderPhone();
   });

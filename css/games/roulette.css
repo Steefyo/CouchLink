@@ -73,7 +73,7 @@
 .rl-num.red { background: var(--rl-red); }
 .rl-num.black { background: var(--rl-black); }
 .rl-num.green { background: var(--rl-green); }
-.rl-num.new { width: 3rem; height: 3rem; font-size: 1.3rem; box-shadow: 0 0 0 3px var(--rl-gold); animation: rl-pop .5s ease-out both; }
+.rl-num.new { width: 3rem; height: 3rem; font-size: 1.3rem; box-shadow: 0 0 0 3px var(--rl-gold); animation: rl-pop .5s ease-out both; animation-delay: calc(0ms - var(--rs, 0ms)); }
 .rl-num.big { width: 3.4rem; height: 3.4rem; font-size: 1.5rem; }
 .rl-num.sm { width: 1.7rem; height: 1.7rem; font-size: .75rem; }
 
@@ -108,17 +108,18 @@
   --sz: 2.05rem; position: relative; width: var(--sz); height: var(--sz); border-radius: 50%; flex: none;
   display: grid; place-items: center; background: var(--pc); color: #fff; font-style: normal; font-weight: 800;
   font-size: calc(var(--sz) * .34); letter-spacing: -.02em; font-variant-numeric: tabular-nums;
-  border: 3px dashed var(--rl-chip-edge); box-shadow: var(--rl-shadow); animation: rl-drop-chip .25s ease-out both;
+  border: 3px dashed var(--rl-chip-edge); box-shadow: var(--rl-shadow); animation: rl-drop-chip .25s ease-out both; animation-delay: var(--cd, 0s);
   text-shadow: 0 1px 1px rgba(0, 0, 0, .35);
 }
 .rl-chip + .rl-chip { margin-left: calc(var(--sz) * -.45); }
 .rl-chip em {
   position: absolute; bottom: 100%; left: 50%; transform: translate(-50%, -4px); background: var(--rl-gold); color: var(--rl-gold-ink);
   font-style: normal; font-size: .8rem; padding: .05rem .4rem; border-radius: 999px; white-space: nowrap; text-shadow: none;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, .3); animation: rl-rise .6s .1s ease-out both;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .3); animation: rl-rise .6s ease-out both; animation-delay: calc(100ms - var(--rs, 0ms));
 }
-.rl-chip.won { box-shadow: 0 0 0 3px var(--rl-gold), 0 0 18px 4px rgba(255, 213, 74, .7); animation: rl-pop .5s ease-out both; z-index: 1; }
-.rl-chip.lost { animation: rl-sweep .9s .2s ease-in both; }
+.rl-chip.won { box-shadow: 0 0 0 3px var(--rl-gold), 0 0 18px 4px rgba(255, 213, 74, .7); animation: rl-pop .5s ease-out both; animation-delay: calc(0ms - var(--rs, 0ms)); z-index: 1; }
+.rl-chip.lost { animation: rl-sweep .9s ease-in both; animation-delay: calc(200ms - var(--rs, 0ms)); }
+.rl-chip.still, .rl-chip.half { animation: none; }
 .rl-chip.half { opacity: .7; }
 .rl-stack.sm .rl-chip { --sz: 1.55rem; border-width: 2px; }
 
@@ -168,7 +169,7 @@
 .rl-hub-n.red { text-shadow: 0 0 0 transparent; color: #FF8C80; }
 .rl-hub-n.green { color: #7EE2A8; }
 .rl-hub-k { font-size: clamp(.8rem, 1.05vw, 1.1rem); font-weight: 600; padding: 0 .6rem; }
-.rl-hub.pop .rl-hub-n { animation: rl-pop .6s ease-out both; }
+.rl-hub.pop .rl-hub-n { animation: rl-pop .6s ease-out both; animation-delay: calc(0ms - var(--rs, 0ms)); }
 .rl-wheel.spinning .rl-hub-k { font-family: var(--display); font-size: clamp(1rem, 1.5vw, 1.5rem); animation: rl-blink 1s ease-in-out infinite alternate; }
 
 /* ------------------------------------------------------------------- TV */
@@ -188,7 +189,7 @@
 .rl-wins { display: flex; flex-wrap: wrap; gap: .5rem; }
 .rl-win {
   display: inline-flex; align-items: center; gap: .45rem; padding: .3rem .8rem; border-radius: 999px; font-weight: 700;
-  background: var(--rl-card-win); color: var(--rl-card-win-ink); font-size: clamp(.95rem, 1.2vw, 1.25rem); animation: rl-pop .5s ease-out both;
+  background: var(--rl-card-win); color: var(--rl-card-win-ink); font-size: clamp(.95rem, 1.2vw, 1.25rem); animation: rl-pop .5s ease-out both; animation-delay: calc(0ms - var(--rs, 0ms));
 }
 .rl-win i { width: .8rem; height: .8rem; border-radius: 50%; background: var(--pc); }
 .rl-win.none, .rl-win.more { background: var(--surface-2); color: var(--muted); }
@@ -208,7 +209,7 @@
 .rl-st.broke { color: var(--rl-down); font-weight: 600; }
 .rl-stack-n { display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; }
 .rl-stack-n b { font-family: var(--display); font-size: 1.2rem; }
-.rl-stack-n .rl-net { font-size: .9rem; animation: rl-pop .5s ease-out both; }
+.rl-stack-n .rl-net { font-size: .9rem; animation: rl-pop .5s ease-out both; animation-delay: calc(0ms - var(--rs, 0ms)); }
 
 /* ---------------------------------------------------------------- phone */
 
@@ -218,7 +219,8 @@
 .rl-ph-down { text-align: right; }
 .rl-ph-down b { font-family: var(--display); font-size: 1.3rem; font-variant-numeric: tabular-nums; }
 
-.rl-ph-card { display: flex; align-items: center; gap: .9rem; padding: .8rem 1rem; border-radius: 14px; background: var(--surface-2); animation: rl-pop .4s ease-out both; }
+.rl-ph-card { display: flex; align-items: center; gap: .9rem; padding: .8rem 1rem; border-radius: 14px; background: var(--surface-2); animation: rl-pop .4s ease-out both; animation-delay: calc(0ms - var(--rs, 0ms)); }
+.rl-ph-card.spin { animation-delay: calc(0ms - var(--ss, 0ms)); }
 .rl-ph-card > div { display: flex; flex-direction: column; }
 .rl-ph-card b { font-family: var(--display); font-size: 1.25rem; }
 .rl-ph-card span { color: var(--muted); font-size: .9rem; }
