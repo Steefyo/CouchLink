@@ -3,7 +3,7 @@
 // Phone: the same board; tap near a point, a magnifier shows the exact
 // intersection, then confirm. Only legal points can be picked.
 
-import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
 
 const BLACK = 1, WHITE = 2;
 const COLS = 'ABCDEFGHJKLMNOPQRST';
@@ -160,14 +160,18 @@ const tv = { seq: null, over: null };
 
 function renderTV(el, v, { players }) {
   useGameCss('go');
-  const name = (pid) => esc(players[pid]?.name || '?');
+  const name = (pid) => esc(players[pid]?.name || '?') + (players[pid]?.bot ? ' 🤖' : '');
   const pc = (pid) => colorById(players[pid]?.color).hex;
   const L = v.last;
   const fresh = !!L && L.seq !== tv.seq;
   tv.seq = L?.seq ?? null;
   const overKey = v.phase === 'over' ? `${v.round}` : null;
-  const reveal = !!overKey && overKey !== tv.over && !!v.result?.score;
+  const ended = !!overKey && overKey !== tv.over;
+  const reveal = ended && !!v.result?.score;
   tv.over = overKey;
+  // Sounds once per event: the result, a capture.
+  if (ended) sound('win');
+  else if (fresh && L?.captured?.length) sound(L.captured.length >= BIG_CAPTURE ? 'alert' : 'card');
 
   // Headline
   let title, sub = '';
@@ -282,7 +286,9 @@ function renderPhone(host, v, ctx) {
   if (v.my_turn && ui.turnSeen !== (L?.seq ?? 0)) vibrate(40);
   ui.turnSeen = v.my_turn ? (L?.seq ?? 0) : null;
   if (v.phase === 'over' && ui.over !== v.round) {
-    vibrate(v.result.winner === v.color ? [60, 40, 60, 40, 160] : [300]);
+    const won = v.result.winner === v.color;
+    vibrate(won ? [60, 40, 60, 40, 160] : [300], { silent: true });
+    sound(won ? 'win' : 'lose');
     ui.over = v.round;
   }
 
@@ -307,7 +313,10 @@ function renderPhone(host, v, ctx) {
     else if (L?.kind === 'play' && L.captured.length) h2 = `${opp} captured ${L.captured.length} of yours`;
     else h2 = 'Your move';
   } else {
-    h2 = L?.by === v.me && L.captured.length ? `You captured ${L.captured.length}!` : `${opp} is thinking…`;
+    // Your own move stays on your phone while they think.
+    h2 = L?.by === v.me && L.kind === 'play'
+      ? `You played ${esc(L.name)}${L.captured.length ? ` · captured ${L.captured.length} stone${L.captured.length === 1 ? '' : 's'}!` : ''}`
+      : `${opp} is thinking…`;
   }
 
   let hint;
