@@ -4,7 +4,18 @@
 // Phone: your chips and bet (chip buttons, Deal), then Hit / Stand / Double /
 // Split / Surrender with your total and a basic-strategy hint.
 
-import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
+
+// Sounds play once per event: each cue has a key, and a key only ever
+// sounds once (redraws, bots and other players' taps never repeat it).
+const cued = new Set();
+function cue(key, name, delay = 0) {
+  if (cued.has(key)) return;
+  if (cued.size > 400) cued.clear();
+  cued.add(key);
+  if (delay <= 0.02) sound(name);
+  else setTimeout(() => sound(name), delay * 1000);
+}
 
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 const SUITS = ['♠', '♥', '♦', '♣'];
@@ -68,12 +79,15 @@ function makeClock() {
   const born = new Map();
   let round = null;
   return {
-    /** animation-delay for `key`, starting `d` seconds after it was first seen. */
-    at(round_, key, d = 0) {
+    /** animation-delay for `key`, starting `d` seconds after it was first
+     *  seen. With `sfx`, that sound plays once when the animation starts. */
+    at(round_, key, d = 0, sfx = null) {
       if (round !== round_) { round = round_; born.clear(); }
       const now = performance.now() / 1000;
       if (!born.has(key)) born.set(key, now);
-      return born.get(key) + d - now;
+      const delay = born.get(key) + d - now;
+      if (sfx) cue(`${round_}:${key}:${sfx}`, sfx, delay);
+      return delay;
     },
   };
 }
@@ -107,17 +121,19 @@ function renderTV(el, v, { players }) {
   const dealIdx = (pid, i) => (i === 0 ? dealt.indexOf(pid) : dealt.length + 1 + dealt.indexOf(pid));
   const cardAnim = (pid, hi, i, hand) => {
     const opening = hi === 0 && i < 2 && !hand.split;
-    return tv.at(round, `${pid}:${hi}:${i}`, opening ? dealIdx(pid, i) * DEAL_STEP : 0);
+    return tv.at(round, `${pid}:${hi}:${i}`, opening ? dealIdx(pid, i) * DEAL_STEP : 0, 'card');
   };
 
   // ---- dealer
   let dealerCards = '';
   if (D.cards.length) {
-    const up = card(D.cards[0], { cls: 'deal', anim: tv.at(round, 'd0', dealt.length * DEAL_STEP) });
+    const up = card(D.cards[0], { cls: 'deal', anim: tv.at(round, 'd0', dealt.length * DEAL_STEP, 'card') });
     let rest = '';
     if (D.hole) {
-      rest = card(null, { cls: 'deal', anim: tv.at(round, 'd1', (2 * dealt.length + 1) * DEAL_STEP) });
+      rest = card(null, { cls: 'deal', anim: tv.at(round, 'd1', (2 * dealt.length + 1) * DEAL_STEP, 'card') });
     } else {
+      cue(`tv:${round}:flip`, 'card', revealDelay + FLIP_AT);
+      D.cards.slice(2).forEach((_, k) => cue(`tv:${round}:draw${k}`, 'card', revealDelay + FLIP_AT + FLIP_LEN + k * DRAW_STEP));
       rest = `<div class="bj-flip" style="animation-delay:${(revealDelay + FLIP_AT).toFixed(2)}s">${card(D.cards[1])}${card(null)}</div>`;
       rest += D.cards.slice(2).map((c, k) => card(c, { cls: 'deal', anim: revealDelay + FLIP_AT + FLIP_LEN + k * DRAW_STEP })).join('');
     }
@@ -276,8 +292,14 @@ function renderPhone(el, v, ctx) {
   if (pending) ui.timer = setTimeout(() => renderPhone(el, v, ctx), wait * 1000 + 30);
 
   if (ui.buzz == null) ui.buzz = v.buzz;
-  if (v.buzz > ui.buzz) vibrate(v.buzz_kind === 'blackjack' ? [60, 40, 60, 40, 240] : [350]);
+  if (v.buzz > ui.buzz) {
+    vibrate(v.buzz_kind === 'blackjack' ? [60, 40, 60, 40, 240] : [350], { silent: true });
+    sound(v.buzz_kind === 'blackjack' ? 'win' : 'lose');
+  }
   ui.buzz = v.buzz;
+  // A card for each one that lands in your hand.
+  const nCards = mine.hands.reduce((a, h) => a + h.cards.length, 0);
+  if (mine.in_round && v.phase !== 'bet' && nCards > 0) cue(`ph:${v.hand_no}:${nCards}`, 'card');
   const turnKey = v.my_turn != null ? `${v.hand_no}:${v.my_turn}` : null;
   if (turnKey && turnKey !== ui.turnKey) vibrate(40);
   ui.turnKey = turnKey;
@@ -340,6 +362,8 @@ function renderPhone(el, v, ctx) {
         // Pop once per hand: later redraws (others betting, bots) keep it still.
         const calm = ui.verdictFor === v.hand_no ? 'calm' : '';
         ui.verdictFor = v.hand_no;
+        // Bust and blackjack already sounded the moment they happened.
+        if (!mine.hands.every((h) => immediate(h.outcome))) cue(`ph:${v.hand_no}:verdict`, mood === 'win' ? 'win' : mood === 'lose' ? 'lose' : 'tick');
         head = `<div class="bj-verdict ${mood} ${calm}">${verdict} <em>${signed(net)}</em></div>`;
         body = `${dealerLine}${handsHtml()}${mine.ins_net != null ? `<p class="bj-vs">Insurance ${signed(mine.ins_net)}</p>` : ''}`;
       } else {
@@ -370,7 +394,7 @@ function renderPhone(el, v, ctx) {
     <div class="bj-stack"><span>Chips</span><b>${money(v.my_chips)}</b></div>
   </div>`;
 
-  onTap(el, '[data-chip]', (b) => { if (!b.disabled) { vibrate(10); send({ type: 'chip', v: +b.dataset.chip }); } });
+  onTap(el, '[data-chip]', (b) => { if (!b.disabled) { vibrate(10, { silent: true }); sound('tick'); send({ type: 'chip', v: +b.dataset.chip }); } });
   onTap(el, '[data-a]', (b) => {
     if (b.disabled) return;
     const a = b.dataset.a;
