@@ -24,9 +24,24 @@ The wheel on the left: 24 wedges of cash, a big top wedge (2,500, then 3,500, th
 - **Bonus round:** pick three consonants and a vowel, then fill the blanks for your one try (or pass).
 - **Waiting:** the board and the letters called. Your phone buzzes when your turn comes, on Bankrupt and Lose a Turn, and on every solve.
 
+## Your own puzzles
+
+Before the game, any phone can tap **Your own puzzles** and paste or type a list, one puzzle per line, with its category first if you like:
+
+```
+# lines starting with # are skipped
+Holiday | Camping in the rain
+Food & Drink | Grandma's apple pie
+A day at the beach
+```
+
+A puzzle without a category shows as *Puzzle*. Letters A to Z, spaces, apostrophes, hyphens and `&` are allowed; each needs at least 3 letters and has to fit the board (four rows of 14). The phone counts the puzzles as you type and lists the lines it skipped and why. Then pick **Built-in only**, **Mine only** (at least 6 puzzles, enough for five rounds and the bonus) or **Mix** (yours half the time while they last). The phone remembers the list for next time, and a rematch keeps it. The main screen only says whose list is in use and how many puzzles it has (*Ben's puzzles · 7*); a puzzle shows only as blank tiles once it is in play. In Mine only, the bonus round uses one of your puzzles when one is short enough (up to three words and 16 letters), otherwise a built-in one.
+
+<p><img src="phone-own-puzzles.png" alt="A phone pasting its own puzzles, with the count, a skipped line and the three modes" width="200"></p>
+
 ## Rules
 
-- Each round is one puzzle from the built-in list (over 350, in 15 categories). Turns go round the table; each round starts one seat further.
+- Each round is one puzzle from the built-in list (over 350, in 15 categories), or from your own. Turns go round the table; each round starts one seat further.
 - **Spin**, then call a consonant: every place it shows up earns the wedge's value in round money, and you go again. None, and the turn passes. Bankrupt loses your round money and the turn; Lose a Turn passes it; Free Spin gives you a token and another spin. When only vowels are left, the wheel is closed.
 - **Buy a vowel** for 250 of your round money and keep the turn if it is there. With only vowels left and less than 250, it is free.
 - **Solve:** right banks your round money (at least 1,000) and ends the round; the others lose their round money. Wrong passes the turn. Whoever finds the last letter solves it too.
@@ -35,7 +50,7 @@ The wheel on the left: 24 wedges of cash, a big top wedge (2,500, then 3,500, th
 
 ## Bots
 
-A bot only knows what its phone shows: the board, the letters called, the wrong solves, the category and its own money. Until enough of the board shows (each bot has its own eye, between a quarter and a half of the letters) it calls the most common consonant left. After that it thinks of the puzzles it knows (each bot knows about 70 % of the list) that fit, calls the consonant that fills the most blanks in them, buys a useful vowel when it has money to spare, and solves once one puzzle is left and most of it shows. With only vowels left it buys them. In the bonus round it picks letters the same way and solves only when it is sure, now and then blanking under the lights. A bot in the host seat starts the game and moves on after each puzzle.
+A bot only knows what its phone shows: the board, the letters called, the wrong solves, the category and its own money. Until enough of the board shows (each bot has its own eye, between a quarter and a half of the letters) it calls the most common consonant left. After that it thinks of the puzzles it knows (each bot knows about 70 % of the list) that fit, calls the consonant that fills the most blanks in them, buys a useful vowel when it has money to spare, and solves once one puzzle is left and most of it shows. With only vowels left it buys them. In the bonus round it picks letters the same way and solves only when it is sure, now and then blanking under the lights. Your own puzzles aren't in any bot's head: a bot plays them on letters, and once a quarter or fewer of the letters are hidden it gets the answer about a third of the time (always with one letter left); in the bonus round it gets one in three. A bot in the host seat starts the game and moves on after each puzzle.
 
 ## Code
 

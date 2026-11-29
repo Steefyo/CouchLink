@@ -22,6 +22,9 @@
 //! winner gets a short puzzle with R, S, T, L, N and E shown, picks three
 //! more consonants and a vowel, then has one try to solve it for a prize
 //! in a sealed envelope. The highest bank wins.
+//!
+//! Before the game any seated player can send the room's own puzzles (see
+//! [`parse_puzzles`]): built-in only, theirs only, or a mix of both.
 
 mod puzzles;
 
@@ -239,7 +242,8 @@ pub struct State {
     pub bonus_on: bool,
     /// Current round, from 0.
     pub round: u32,
-    /// Index into the list; never in a view.
+    /// Index into the built-in list, or `total() + i` for the room's own
+    /// puzzle `i`; never in a view.
     pub puzzle: Option<usize>,
     pub called: Vec<char>,
     pub attempts: Vec<Attempt>,
@@ -254,6 +258,18 @@ pub struct State {
     pub results: Vec<RoundResult>,
     pub bonus: Option<Bonus>,
     pub used: Vec<usize>,
+    /// The room's own puzzles, kept across rematches. Never shown to anyone
+    /// until they are played.
+    #[serde(default)]
+    pub custom: Vec<CustomPuzzle>,
+    #[serde(default)]
+    pub mode: ListMode,
+    /// Who sent the list.
+    #[serde(default)]
+    pub list_by: Option<String>,
+    /// Lines skipped from the last list sent.
+    #[serde(default)]
+    pub skipped: u32,
     pub game: u32,
     pub seq: u32,
     pub rng: Rng,
@@ -268,12 +284,30 @@ impl State {
         self.order.iter().any(|p| p == pid)
     }
 
-    pub fn text(&self) -> Option<&'static str> {
-        self.puzzle.map(|id| entry(id).1)
+    pub fn text(&self) -> Option<&str> {
+        self.puzzle.map(|id| self.text_of(id))
     }
 
-    pub fn category(&self) -> Option<&'static str> {
-        self.puzzle.map(|id| LIST[entry(id).0].name)
+    pub fn category(&self) -> Option<&str> {
+        self.puzzle.map(|id| if id < total() { LIST[entry(id).0].name } else { self.custom[id - total()].category.as_str() })
+    }
+
+    fn text_of(&self, id: usize) -> &str {
+        if id < total() { entry(id).1 } else { &self.custom[id - total()].text }
+    }
+
+    /// Whether the puzzle in play is one of the room's own.
+    pub fn is_custom(&self) -> bool {
+        self.puzzle.is_some_and(|id| id >= total())
+    }
+
+    /// How many puzzles the list in use can deal.
+    pub fn list_size(&self) -> usize {
+        match self.mode {
+            ListMode::Builtin => total(),
+            ListMode::Mine => self.custom.len(),
+            ListMode::Mix => total() + self.custom.len(),
+        }
     }
 
     /// Whoever acts now: the player on turn, or the bonus player.
@@ -354,18 +388,127 @@ impl State {
     }
 }
 
+// ------------------------------------------------------------ own puzzles
+
+/// At most this many of the room's own puzzles are kept, from at most this
+/// much text.
+pub const MAX_CUSTOM: usize = 500;
+pub const MAX_TEXT: usize = 50_000;
+/// Mine only needs enough for a whole game: five rounds and the bonus.
+pub const MIN_MINE: usize = 6;
+/// The category shown for a puzzle sent without one.
+pub const DEFAULT_CATEGORY: &str = "Puzzle";
+pub const MAX_CATEGORY: usize = 24;
+
+/// Where puzzles are dealt from.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ListMode {
+    /// The built-in list.
+    #[default]
+    Builtin,
+    /// Only the room's own (needs `MIN_MINE`).
+    Mine,
+    /// Both: the room's own half the time while they last.
+    Mix,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CustomPuzzle {
+    pub category: String,
+    pub text: String,
+}
+
+/// A line that was skipped, and why.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Skipped {
+    pub line: String,
+    pub why: &'static str,
+}
+
+/// Reads the room's own puzzles: one per line, `phrase` or
+/// `Category | phrase`; empty lines and lines starting with `#` are
+/// ignored. A phrase is letters A to Z with spaces, apostrophes, hyphens
+/// and `&`, at least 3 letters, and must fit the board (four rows of 14).
+/// Returns the puzzles kept (upper case, in order, no repeats) and the
+/// lines skipped with the reason.
+pub fn parse_puzzles(text: &str) -> (Vec<CustomPuzzle>, Vec<Skipped>) {
+    let text: String = text.chars().take(MAX_TEXT).collect();
+    let (mut ok, mut bad) = (Vec::new(), Vec::new());
+    let mut seen = std::collections::HashSet::new();
+    for raw in text.lines() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let skip = |why| Skipped { line: line.chars().take(60).collect(), why };
+        let fields: Vec<&str> = line.split('|').collect();
+        let (cat, phrase) = match fields.as_slice() {
+            [p] => (DEFAULT_CATEGORY.to_string(), *p),
+            [c, p] => {
+                let c = c.split_whitespace().collect::<Vec<_>>().join(" ");
+                (if c.is_empty() { DEFAULT_CATEGORY.to_string() } else { c.chars().take(MAX_CATEGORY).collect() }, *p)
+            }
+            _ => {
+                bad.push(skip("more than one |"));
+                continue;
+            }
+        };
+        let phrase = phrase.replace(['\u{2019}', '\u{2018}'], "'").replace(['\u{2013}', '\u{2014}'], "-");
+        let phrase = phrase.split_whitespace().collect::<Vec<_>>().join(" ").to_uppercase();
+        if phrase.is_empty() {
+            bad.push(skip("no phrase"));
+        } else if !phrase.chars().all(|c| c.is_ascii_uppercase() || " '-&".contains(c)) {
+            bad.push(skip("letters A to Z only"));
+        } else if letters(&phrase).len() < 3 {
+            bad.push(skip("at least 3 letters"));
+        } else if layout(&phrase).is_none() {
+            bad.push(skip("too long for the board"));
+        } else if !seen.insert(letters(&phrase)) {
+            bad.push(skip("already in the list"));
+        } else if ok.len() < MAX_CUSTOM {
+            ok.push(CustomPuzzle { category: cat, text: phrase });
+        }
+    }
+    (ok, bad)
+}
+
 // ------------------------------------------------------------------ rules
 
-fn pick_puzzle(state: &mut State, ok: impl Fn(&str) -> bool) -> usize {
-    let n = total();
-    let mut open: Vec<usize> = (0..n).filter(|i| !state.used.contains(i) && ok(entry(*i).1)).collect();
+/// A random puzzle from `ids` that passes `ok`, preferring ones not played
+/// yet (a short list starts over once it runs out), or `None`.
+fn pick_from(state: &mut State, ids: std::ops::Range<usize>, ok: &impl Fn(&str) -> bool) -> Option<usize> {
+    let fits: Vec<usize> = ids.filter(|i| ok(state.text_of(*i))).collect();
+    if fits.is_empty() {
+        return None;
+    }
+    let mut open: Vec<usize> = fits.iter().copied().filter(|i| !state.used.contains(i)).collect();
     if open.is_empty() {
-        state.used.clear();
-        open = (0..n).filter(|i| ok(entry(*i).1)).collect();
+        state.used.retain(|i| !fits.contains(i));
+        open = fits;
     }
     let id = open[state.rng.below(open.len())];
     state.used.push(id);
-    id
+    Some(id)
+}
+
+/// The next puzzle from the list in use. Mine only deals the room's own
+/// (built-in if none of them fits, e.g. for the bonus round); Mix deals
+/// theirs half the time while there are unplayed ones.
+fn pick_puzzle(state: &mut State, ok: impl Fn(&str) -> bool) -> usize {
+    let n = total();
+    let mine = n..n + state.custom.len();
+    let custom_first = match state.mode {
+        ListMode::Builtin => false,
+        ListMode::Mine => true,
+        ListMode::Mix => mine.clone().any(|i| !state.used.contains(&i) && ok(state.text_of(i))) && state.rng.chance(0.5),
+    };
+    if custom_first {
+        if let Some(id) = pick_from(state, mine, &ok) {
+            return id;
+        }
+    }
+    pick_from(state, 0..n, &ok).or_else(|| pick_from(state, 0..n, &|_: &str| true)).unwrap_or(0)
 }
 
 fn event(state: &State, pid: &str, kind: Kind) -> Event {
@@ -604,6 +747,13 @@ pub enum Action {
     Pick { letters: String },
     /// The bonus player gives up.
     Pass,
+    /// Any seated player, during setup: the room's own puzzles (see
+    /// [`parse_puzzles`]) and how to use them.
+    Custom {
+        mode: ListMode,
+        #[serde(default)]
+        text: String,
+    },
     /// From a solved puzzle to the next round (or the bonus / the end).
     Next {
         #[serde(default)]
@@ -641,6 +791,10 @@ impl Game for WheelOfFortune {
             results: vec![],
             bonus: None,
             used: vec![],
+            custom: vec![],
+            mode: ListMode::Builtin,
+            list_by: None,
+            skipped: 0,
             game: 0,
             seq: 0,
             rng: Rng::new(seed),
@@ -668,6 +822,22 @@ impl Game for WheelOfFortune {
                 }
             }
             (Phase::Setup, Action::Start) if host => start(state),
+            (Phase::Setup, Action::Custom { mode, text }) => {
+                let (custom, bad) = if mode == ListMode::Builtin { (vec![], vec![]) } else { parse_puzzles(&text) };
+                let enough = match mode {
+                    ListMode::Builtin => true,
+                    ListMode::Mine => custom.len() >= MIN_MINE,
+                    ListMode::Mix => !custom.is_empty(),
+                };
+                if !enough {
+                    return;
+                }
+                state.list_by = (mode != ListMode::Builtin).then(|| pid.to_string());
+                state.skipped = bad.len() as u32;
+                state.custom = custom;
+                state.mode = mode;
+                state.used.retain(|i| *i < total());
+            }
             (Phase::Turn, Action::Spin { power }) if mine && state.consonants_left() => spin(state, pid, power.unwrap_or(0.5)),
             (Phase::Call, Action::Call { letter }) if mine => {
                 let l = letter.to_ascii_uppercase();
@@ -751,6 +921,9 @@ impl Game for WheelOfFortune {
             _ if state.actor() != Some(pid) => None,
             _ => {
                 let view = Self::private_view(state, pid);
+                if let Some(a) = bot_guess_custom(state, &view) {
+                    return Some(a);
+                }
                 Some(bot_move(&view, pid, &mut state.rng))
             }
         }
@@ -798,6 +971,13 @@ impl Game for WheelOfFortune {
             results: state.results.clone(),
             bonus,
             given: GIVEN.to_string(),
+            list: ListInfo {
+                mode: state.mode,
+                size: state.list_size(),
+                custom: state.custom.len(),
+                by: state.list_by.clone(),
+                skipped: state.skipped,
+            },
             winners: state.winners(),
         }
     }
@@ -980,6 +1160,32 @@ pub fn bot_move(v: &Private, pid: &str, rng: &mut Rng) -> Action {
     }
 }
 
+/// The room's own puzzles aren't in any bot's head, so a bot can't work
+/// them out from a list. Instead, once most of one shows, it now and then
+/// "gets it" (as a person reading the board would): about a third of the
+/// time with a quarter or fewer of the letters hidden, always with one
+/// hidden. In the bonus round it gets one in three. Otherwise it plays on
+/// letters.
+fn bot_guess_custom(state: &mut State, v: &Private) -> Option<Action> {
+    if !state.is_custom() || !matches!(state.phase, Phase::Turn | Phase::BonusSolve) {
+        return None;
+    }
+    let cells: Vec<&Option<char>> = v.public.board.iter().flatten().filter(|c| !matches!(c, Some(c) if !c.is_ascii_alphabetic())).collect();
+    let hidden = cells.iter().filter(|c| c.is_none()).count();
+    let text = state.text()?.to_string();
+    let gets_it = match state.phase {
+        Phase::BonusSolve => state.rng.chance(0.35),
+        _ => hidden <= 1 || (hidden * 4 <= cells.len() && state.rng.chance(0.35)),
+    };
+    if gets_it {
+        Some(Action::Solve { text })
+    } else if state.phase == Phase::BonusSolve {
+        Some(Action::Pass)
+    } else {
+        None
+    }
+}
+
 // ------------------------------------------------------------------ views
 
 #[derive(Clone, Debug, Serialize)]
@@ -1049,7 +1255,21 @@ pub struct Public {
     pub results: Vec<RoundResult>,
     pub bonus: Option<BonusView>,
     pub given: String,
+    /// Which puzzle list is in use, without its puzzles.
+    pub list: ListInfo,
     pub winners: Vec<String>,
+}
+
+/// Which puzzle list is in use: never the puzzles themselves.
+#[derive(Clone, Debug, Serialize)]
+pub struct ListInfo {
+    pub mode: ListMode,
+    /// How many puzzles it can deal.
+    pub size: usize,
+    /// How many of those are the room's own.
+    pub custom: usize,
+    pub by: Option<String>,
+    pub skipped: u32,
 }
 
 #[derive(Clone, Debug, Serialize)]

@@ -51,6 +51,76 @@ function cue(key, name, delay = 0) {
   else setTimeout(() => sound(name), delay);
 }
 
+// ----------------------------------------------------------- own puzzles
+//
+// Any seated phone can send the room's own puzzles before the game. The
+// rules (parse_puzzles in Rust) have the final say; this mirror only drives
+// the live count and the list of skipped lines.
+
+export const MIN_MINE = 6;
+const MAX_CUSTOM = 500;
+const MAX_TEXT = 50000;
+const MAX_CATEGORY = 24;
+const DEFAULT_CATEGORY = 'Puzzle';
+const STORE = 'couchlink.wheel-of-fortune.custom';
+
+/** Whether a phrase fits the board: lines of at most 14, at most 4 lines. */
+function fitsBoard(phrase) {
+  const words = phrase.split(' ');
+  if (words.some((w) => !w || w.length > COLS)) return false;
+  let lines = 1, len = 0;
+  for (const w of words) {
+    if (!len) len = w.length;
+    else if (len + 1 + w.length <= COLS) len += 1 + w.length;
+    else { lines++; len = w.length; }
+  }
+  return lines <= LINES;
+}
+
+/** Mirrors parse_puzzles: { ok: [{ category, text }], bad: [{ line, why }] }. */
+export function parsePuzzles(text) {
+  const t = [...String(text || '')].slice(0, MAX_TEXT).join('');
+  const ok = [], bad = [], seen = new Set();
+  for (const raw of t.split(/\r?\n|\r/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const skip = (why) => bad.push({ line: [...line].slice(0, 60).join(''), why });
+    const fields = line.split('|');
+    if (fields.length > 2) { skip('more than one |'); continue; }
+    let cat = DEFAULT_CATEGORY, phrase = fields[0];
+    if (fields.length === 2) {
+      const c = fields[0].trim().split(/\s+/).filter(Boolean).join(' ');
+      cat = c ? [...c].slice(0, MAX_CATEGORY).join('') : DEFAULT_CATEGORY;
+      phrase = fields[1];
+    }
+    phrase = phrase.replace(/[\u2018\u2019]/g, "'").replace(/[\u2013\u2014]/g, '-')
+      .trim().split(/\s+/).filter(Boolean).join(' ').toUpperCase();
+    const key = phrase.replace(/[^A-Z]/g, '');
+    if (!phrase) skip('no phrase');
+    else if (!/^[A-Z '&-]+$/.test(phrase)) skip('letters A to Z only');
+    else if (key.length < 3) skip('at least 3 letters');
+    else if (!fitsBoard(phrase)) skip('too long for the board');
+    else if (seen.has(key)) skip('already in the list');
+    else if (ok.length < MAX_CUSTOM) { seen.add(key); ok.push({ category: cat, text: phrase }); }
+  }
+  return { ok, bad };
+}
+
+const loadList = () => {
+  try { return JSON.parse(localStorage.getItem(STORE) || 'null') || {}; } catch { return {}; }
+};
+const saveList = (text, mode) => {
+  try { localStorage.setItem(STORE, JSON.stringify({ text, mode })); } catch { /* private mode */ }
+};
+
+/** "Built-in · 363 puzzles", "Ann's puzzles · 12" or "Mix · 12 of Ann's + built-in". */
+function listLine(list, players) {
+  const who = list.by ? `${esc(players[list.by]?.name || '?')}'s` : 'Own';
+  if (list.mode === 'mine') return `<b>${who} puzzles</b> · ${list.custom}`;
+  if (list.mode === 'mix') return `<b>Mix</b> · ${list.custom} of ${list.by ? who : 'your own'} + built-in`;
+  return `<b>Built-in</b> · ${plural(list.size, 'puzzle')}`;
+}
+
 // ----------------------------------------------------------------- wheel
 
 const N = 24, SEG = 360 / N;
@@ -341,6 +411,7 @@ function renderTV(el, v, ctx) {
           <div class="wf-opt"><small>Puzzles</small><b>${v.rounds}</b><em>highest bank wins</em></div>
           <div class="wf-opt"><small>Bonus round</small><b>${v.bonus_on ? 'On' : 'Off'}</b><em>${v.bonus_on ? 'for the winner' : 'straight to the scores'}</em></div>
         </div>
+        <p class="wf-listline">Puzzles: ${listLine(v.list, players)}${v.list.mode === 'builtin' ? ' · <span>bring your own from any phone</span>' : ''}</p>
         <ul class="wf-how">
           <li>Flick the wheel on your phone, then call a consonant: each one pays the wedge.</li>
           <li>Buy a vowel for ${v.vowel_cost}, or solve the puzzle to bank your round money.</li>
@@ -434,7 +505,7 @@ function freshRoot(el) {
   return root;
 }
 
-const ph = { seq: -1, turnKey: null, mode: null, modeKey: null, fill: null, picks: [], pending: null, timer: null, drag: null, view: null, send: null, rerender: null };
+const ph = { seq: -1, turnKey: null, mode: null, modeKey: null, fill: null, picks: [], pending: null, timer: null, drag: null, view: null, send: null, rerender: null, listOpen: false, listText: null, listMode: null, listSel: null };
 
 function keyboard(v, { active, allow = () => true, mark = () => '', back = false }) {
   return `<div class="wf-kbd">${ROWS.map((row, r) => `<div class="wf-krow">${[...row].map((l) => {
@@ -521,6 +592,13 @@ function renderPhone(el, v, ctx) {
   let body = '';
   const turnName = s.spinning ? W.name(s.sp.pid) : W.name(v.turn);
 
+  if (v.phase !== 'setup') ph.listOpen = false;
+  if (v.phase === 'setup' && ph.listOpen) {
+    phoneList(el, v, ctx, rerender);
+    return;
+  }
+  const listCard = `<div class="wf-plist"><span>${listLine(v.list, players)}</span><button class="btn" data-a="list">Your own puzzles</button></div>`;
+
   if (v.phase === 'setup') {
     if (v.can_config) {
       body = `<div class="wf-card"><h2>Set up the show</h2>
@@ -528,10 +606,12 @@ function renderPhone(el, v, ctx) {
         <div class="wf-field"><small>Bonus round for the winner</small><div class="wf-seg">
           <button class="${v.bonus_on ? 'on' : ''}" data-bonus="1">On</button><button class="${v.bonus_on ? '' : 'on'}" data-bonus="0">Off</button></div></div>
         <p class="muted wf-small">${v.order.length === 1 ? 'Solo: beat your own best bank.' : `${plural(v.order.length, 'contestant')}, taking turns at the wheel.`}</p></div>
+        ${listCard}
         <button class="btn primary big wf-go" data-a="start">Start</button>`;
     } else {
       body = `<div class="wf-card"><h2>Get ready</h2><p class="muted"><b>${W.name(v.host)}</b> is setting up: ${plural(v.rounds, 'puzzle')}${v.bonus_on ? ' and a bonus round' : ''}.</p>
-        <p class="muted wf-small">On your turn, flick the wheel on this phone and call letters. Watch the wheel on the main screen.</p></div>`;
+        <p class="muted wf-small">On your turn, flick the wheel on this phone and call letters. Watch the wheel on the main screen.</p></div>
+        ${listCard}`;
     }
   } else if (v.phase === 'turn' || v.phase === 'call') {
     const mine = !s.spinning && (v.can_spin || v.can_buy || v.can_solve || v.can_call);
@@ -648,6 +728,7 @@ function renderPhone(el, v, ctx) {
   onTap(root, '[data-a]', (b) => {
     const a = b.dataset.a;
     if (a === 'start') send({ type: 'start' });
+    if (a === 'list') { ph.listOpen = true; rerender(); }
     if (a === 'spin') spinNow(0.6);
     if (a === 'buy') { ph.mode = 'buy'; rerender(); }
     if (a === 'cancel') { ph.mode = null; ph.fill = null; rerender(); }
@@ -680,6 +761,69 @@ function renderPhone(el, v, ctx) {
     const p = ph.pending;
     setTimeout(() => { if (ph.pending === p) { ph.pending = null; rerender(); } }, 3000);
   }
+}
+
+/** The room's own puzzles: a textarea (remembered on this phone) and a mode. */
+function phoneList(el, v, { send }, rerender) {
+  if (ph.listText == null) { const saved = loadList(); ph.listText = saved.text || ''; ph.listMode = saved.mode || null; }
+  const { ok } = parsePuzzles(ph.listText);
+  const allowed = (m) => m === 'builtin' || (m === 'mine' ? ok.length >= MIN_MINE : ok.length >= 1);
+  let mode = ph.listMode || (v.list.mode !== 'builtin' ? v.list.mode : ok.length >= MIN_MINE ? 'mine' : 'mix');
+  if (!allowed(mode)) mode = allowed('mix') ? 'mix' : 'builtin';
+  const opt = (m, label, sub) => `<label class="wf-mode ${allowed(m) ? '' : 'off'}">
+      <input type="radio" name="wf-mode" value="${m}" ${mode === m ? 'checked' : ''} ${allowed(m) ? '' : 'disabled'}>
+      <span><b>${label}</b><small>${sub}</small></span></label>`;
+  const report = () => {
+    const { ok: o, bad: b } = parsePuzzles(ph.listText);
+    const skipped = b.slice(0, 4).map((x) => `<li><s>${esc(x.line)}</s> · ${esc(x.why)}</li>`).join('');
+    return `<p class="wf-count ${b.length ? 'bad' : ''}">${plural(o.length, 'puzzle')}${b.length ? ` · ${b.length} skipped` : ''}</p>
+      ${b.length ? `<ul class="wf-skips">${skipped}${b.length > 4 ? `<li>…and ${b.length - 4} more</li>` : ''}</ul>` : ''}`;
+  };
+  const root = freshRoot(el);
+  root.innerHTML = `<div class="wf-phone">
+    <h2 class="wf-h">Your own puzzles</h2>
+    <p class="muted wf-small">One puzzle per line, with its category first if you like. Letters, spaces, <b>'</b> <b>-</b> and <b>&amp;</b>; it has to fit the board (four rows of 14). The main screen only shows how many there are.</p>
+    <p class="wf-format">Format: <code>Food &amp; Drink | Grandma's apple pie</code> or just <code>A day at the beach</code> · <code>#</code> starts a comment</p>
+    <textarea class="wf-text" rows="8" maxlength="${MAX_TEXT}" spellcheck="false" autocapitalize="sentences" placeholder="Holiday | Camping in the rain" aria-label="Your puzzles">${esc(ph.listText)}</textarea>
+    <div class="wf-report">${report()}</div>
+    <div class="wf-modes">
+      ${opt('builtin', 'Built-in only', 'The game\'s own puzzles')}
+      ${opt('mine', 'Mine only', ok.length >= MIN_MINE ? `Only these ${ok.length}` : `Needs ${MIN_MINE} puzzles (${ok.length} so far)`)}
+      ${opt('mix', 'Mix', 'These and the built-in ones')}
+    </div>
+    <div class="wf-foot"><button class="btn" data-a="listback">Back</button><button class="btn primary" data-a="use">Use this list</button></div>
+  </div>`;
+  const ta = root.querySelector('.wf-text');
+  const sel = ph.listSel;
+  if (sel) { ta.focus(); ta.setSelectionRange(sel[0], sel[1]); ta.scrollTop = sel[2]; }
+  let wasMine = ok.length >= MIN_MINE, hadAny = ok.length >= 1;
+  ta.addEventListener('input', () => {
+    ph.listText = ta.value;
+    ph.listSel = [ta.selectionStart, ta.selectionEnd, ta.scrollTop];
+    saveList(ph.listText, ph.listMode);
+    const { ok: o } = parsePuzzles(ph.listText);
+    root.querySelector('.wf-report').innerHTML = report();
+    // Crossing the minimums changes which modes are allowed.
+    if ((o.length >= MIN_MINE) !== wasMine || (o.length >= 1) !== hadAny) rerender();
+    wasMine = o.length >= MIN_MINE; hadAny = o.length >= 1;
+  });
+  ta.addEventListener('blur', () => { ph.listSel = null; });
+  root.querySelectorAll('input[name="wf-mode"]').forEach((r) => r.addEventListener('change', () => {
+    ph.listMode = r.value;
+    saveList(ph.listText, ph.listMode);
+    rerender();
+  }));
+  onTap(root, '[data-a]', (b) => {
+    if (b.dataset.a === 'listback') { ph.listOpen = false; ph.listSel = null; rerender(); }
+    if (b.dataset.a === 'use') {
+      const m = root.querySelector('input[name="wf-mode"]:checked')?.value || 'builtin';
+      ph.listMode = m;
+      saveList(ph.listText, m);
+      send({ type: 'custom', mode: m, text: m === 'builtin' ? '' : ph.listText });
+      ph.listOpen = false; ph.listSel = null;
+      rerender();
+    }
+  });
 }
 
 function solveBody(v, bonus = false) {

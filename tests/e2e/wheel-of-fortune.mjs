@@ -1,8 +1,8 @@
-// Plays Wheel of Fortune through real TV and phone tabs: three phones spin
+// Plays Wheel of Fortune through real main-screen and phone tabs: three phones spin
 // the wheel, call consonants on their keyboards, buy a vowel, try a wrong
 // solve and a right one, play the rounds out and the bonus round. The main
 // screen never shows a letter that wasn't called. Then one phone plays with
-// two bots.
+// two bots, and one phone sends its own puzzles.
 //   node tests/e2e/wheel-of-fortune.mjs                # check
 //   node tests/e2e/wheel-of-fortune.mjs --screenshots  # also refresh docs/games/wheel-of-fortune/*.png
 import assert from 'node:assert/strict';
@@ -263,6 +263,65 @@ async function typeSolve(s, phone, answer, called) {
     await noLeak(s);
     assert.deepEqual(errorsIn(s), [], 'no page errors');
     console.log('single player with bots: ok');
+  } finally {
+    await s.close();
+  }
+}
+
+// 3. Own puzzles: Ben pastes a list on his phone, picks Mine only, and the
+// game deals only from it. The main screen shows only whose list and how many.
+{
+  const s = await startSession({ players: 2, game: 'wheel-of-fortune' });
+  try {
+    const [ann, ben] = s.phones;
+    const OURS = [
+      ['Holiday', 'CAMPING IN THE RAIN'], ['Food & Drink', "GRANDMA'S APPLE PIE"], ['Puzzle', 'THE BIG RED BARN'],
+      ['Pets', 'A DOG CALLED BISCUIT'], ['Phrase', 'SEE YOU LATER ALLIGATOR'], ['Thing', 'THE BLUE BICYCLE'], ['Sport', 'SUNDAY FOOTBALL'],
+    ];
+    const text = "# our family's puzzles\nHoliday | Camping in the rain\nFood & Drink | grandma's apple pie\nthe big red barn\n"
+      + 'Pets | A dog called Biscuit\nPhrase | see you later alligator\nThing | the blue bicycle\nSport | Sunday football\nOops | a | b\n';
+    await s.tv.until(`document.querySelector('.wf-logo')`);
+    assert.match(await s.tv.text(), /Built-in · 3\d\d puzzles/);
+    await ben.click('[data-a="list"]');
+    await ben.until(`document.querySelector('.wf-text')`);
+    assert.equal(await ben.eval(`document.querySelector('input[value="mine"]').disabled`), true, 'Mine needs enough puzzles');
+    await ben.eval(`(() => { const t = document.querySelector('.wf-text'); t.value = ${JSON.stringify(text)}; t.dispatchEvent(new Event('input')); })()`);
+    await ben.until(`document.querySelector('.wf-count')?.textContent.startsWith('7 puzzles · 1 skipped')`);
+    await ben.until(`!document.querySelector('input[value="mine"]').disabled`);
+    assert.match(await ben.text(), /more than one \|/, 'skipped lines say why');
+    await ben.click('input[value="mine"]');
+    if (DOCS) await shot(ben, `${DOCS}/phone-own-puzzles.png`);
+    await ben.click('[data-a="use"]');
+    await s.tv.until(`document.querySelector('.wf-listline')?.textContent.includes("Ben's puzzles · 7")`);
+    await ann.until(`document.querySelector('.wf-plist')?.textContent.includes("Ben's puzzles · 7")`);
+    // The phone remembers the list.
+    assert.ok((await ben.eval(`localStorage.getItem('couchlink.wheel-of-fortune.custom')`)).includes('Biscuit'));
+    const words = OURS.flatMap(([, t]) => t.split(' ')).filter((w) => w.length >= 5);
+    const before = await s.tv.text();
+    for (const w of words) assert.ok(!before.toUpperCase().includes(w) || w === 'PUZZLE', `the main screen shows ${w} before play`);
+    for (const p of [ann]) {
+      const t = (await p.text()).toUpperCase();
+      for (const w of words) assert.ok(!t.includes(w) || w === 'PUZZLE', `${p.label} shows ${w}`);
+    }
+    if (DOCS) await shot(s.tv, 'tests/e2e/out/wof-own-setup.png');
+
+    await ann.click('[data-a="start"]');
+    for (let r = 0; r < 3; r++) {
+      await s.tv.until(`document.querySelector('.wf-round b')?.textContent === '${r + 1}'`);
+      const ans = await secretOf(s);
+      const st = await hostState(s);
+      const cat = await s.tv.eval(`document.querySelector('.wf-cat').textContent`);
+      assert.ok(OURS.some(([c, t]) => t === ans && c === cat), `puzzle ${r + 1} (${cat}) is from Ben's list`);
+      await noLeak(s);
+      const p = await onTurn(s, st.order);
+      await p.click('[data-a="solving"]');
+      await typeSolve(s, p, ans, st.called);
+      await s.tv.until(`document.querySelector('.wf-status.good')`);
+      await ann.click('[data-a="next"]');
+    }
+    await s.tv.until(`document.querySelector('.wf-env')`);
+    assert.deepEqual(errorsIn(s), [], 'no page errors');
+    console.log('own puzzles: ok');
   } finally {
     await s.close();
   }

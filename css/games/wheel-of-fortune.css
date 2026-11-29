@@ -341,6 +341,32 @@
 .wf-plus { font-family: var(--display); font-weight: 800; font-size: 2.4rem; color: var(--wf-good); }
 .wf-bonusline { font-weight: 700; color: var(--text) !important; }
 
+/* Own puzzles */
+.wf-listline { margin: 0; font-size: 1.05em; color: var(--muted); }
+.wf-listline b { color: var(--text); }
+.wf-listline span { font-size: .9em; }
+.wf-plist { display: flex; align-items: center; justify-content: space-between; gap: .6rem; background: var(--surface-2); border-radius: 14px; padding: .55rem .6rem .55rem .9rem; font-size: .9rem; color: var(--muted); }
+.wf-plist b { color: var(--text); }
+.wf-plist .btn { flex: none; min-height: 44px; }
+.wf-format { margin: 0; font-size: .82rem; color: var(--muted); line-height: 1.5; }
+.wf-format code { background: var(--surface-2); color: var(--text); border-radius: 6px; padding: .05rem .35rem; font-size: .8rem; }
+.wf-text {
+  width: 100%; box-sizing: border-box; min-height: 180px; resize: vertical; border-radius: 14px; border: 2px solid var(--line);
+  background: var(--phone-bg); color: var(--text); font: inherit; font-size: 1rem; line-height: 1.45; padding: .7rem .8rem;
+}
+.wf-text:focus { outline: none; border-color: var(--me, var(--wf-gold)); }
+.wf-report { display: flex; flex-direction: column; gap: .2rem; }
+.wf-count { margin: 0; font-weight: 700; font-size: .95rem; }
+.wf-count.bad { color: var(--danger); }
+.wf-skips { margin: 0; padding-left: 1.1rem; font-size: .82rem; color: var(--muted); }
+.wf-skips s { color: var(--text); text-decoration-color: var(--danger); }
+.wf-modes { display: flex; flex-direction: column; gap: .45rem; }
+.wf-mode { display: flex; align-items: center; gap: .7rem; padding: .6rem .8rem; border-radius: 14px; background: var(--surface-2); cursor: pointer; }
+.wf-mode input { width: 1.2rem; height: 1.2rem; accent-color: var(--primary); flex: none; }
+.wf-mode span { display: flex; flex-direction: column; }
+.wf-mode small { color: var(--muted); font-size: .82rem; }
+.wf-mode.off { opacity: .5; cursor: default; }
+
 @media (prefers-reduced-motion: reduce) {
   .wf-tv *, .wf-phone * { animation: none !important; }
 }

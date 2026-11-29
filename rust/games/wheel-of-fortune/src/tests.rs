@@ -302,7 +302,7 @@ fn rounds_bonus_and_the_end() {
     for r in 0..3 {
         assert_eq!(s.round, r);
         let who = s.actor().unwrap().to_string();
-        let text = s.text().unwrap();
+        let text = s.text().unwrap().to_string();
         if r < 2 {
             s.scores.get_mut(&who).unwrap().cash = 1500;
         }
@@ -329,14 +329,14 @@ fn rounds_bonus_and_the_end() {
     act(&mut s, "a", json!({"type": "pick", "letters": "cdma"}));
     assert_eq!(s.phase, Phase::BonusSolve);
     assert_eq!(s.called.len(), 10);
-    let text = s.text().unwrap();
+    let text = s.text().unwrap().to_string();
     act(&mut s, "a", json!({"type": "solve", "text": text}));
     assert_eq!(s.phase, Phase::Over);
     assert_eq!(s.scores["a"].bank, 2500 + bonus.prize);
     assert_eq!(s.winners(), vec!["a".to_string()]);
     let v = G::public_view(&s);
     assert_eq!(v.bonus.as_ref().unwrap().prize, Some(bonus.prize));
-    assert_eq!(v.solution.as_deref(), Some(text));
+    assert_eq!(v.solution.as_deref(), Some(text.as_str()));
     act(&mut s, "b", json!({"type": "rematch"}));
     assert_eq!(s.phase, Phase::Setup);
     assert!(s.scores.values().all(|x| x.bank == 0));
@@ -348,7 +348,7 @@ fn a_missed_or_passed_bonus_pays_nothing_and_no_bonus_ends_at_once() {
     act(&mut s, "a", json!({"type": "start"}));
     s.rounds = 3;
     s.round = 2;
-    let text = s.text().unwrap();
+    let text = s.text().unwrap().to_string();
     act(&mut s, "a", json!({"type": "solve", "text": text}));
     act(&mut s, "a", json!({"type": "next"}));
     assert_eq!(s.phase, Phase::BonusPick);
@@ -362,7 +362,7 @@ fn a_missed_or_passed_bonus_pays_nothing_and_no_bonus_ends_at_once() {
     act(&mut s, "a", json!({"type": "config", "bonus": false}));
     act(&mut s, "a", json!({"type": "start"}));
     s.round = 2;
-    let text = s.text().unwrap();
+    let text = s.text().unwrap().to_string();
     act(&mut s, "a", json!({"type": "solve", "text": text}));
     act(&mut s, "b", json!({"type": "next"}));
     assert_eq!(s.phase, Phase::Over);
@@ -374,7 +374,7 @@ fn bonus_pass() {
     let mut s = fresh(1);
     act(&mut s, "a", json!({"type": "start"}));
     s.round = 2;
-    let text = s.text().unwrap();
+    let text = s.text().unwrap().to_string();
     act(&mut s, "a", json!({"type": "solve", "text": text}));
     act(&mut s, "a", json!({"type": "next"}));
     act(&mut s, "a", json!({"type": "pick", "letters": "CDMA"}));
@@ -392,7 +392,7 @@ fn puzzles_do_not_repeat() {
     for _ in 0..5 {
         assert!(seen.insert(s.puzzle.unwrap()));
         let who = s.actor().unwrap().to_string();
-        let text = s.text().unwrap();
+        let text = s.text().unwrap().to_string();
         act(&mut s, &who, json!({"type": "solve", "text": text}));
         act(&mut s, "a", json!({"type": "next"}));
     }
@@ -406,7 +406,7 @@ fn the_solution_never_reaches_a_view_before_it_is_solved() {
     for seed in 0..40 {
         let mut s = G::setup(&players(3), seed);
         act(&mut s, "a", json!({"type": "start"}));
-        let text = s.text().unwrap();
+        let text = s.text().unwrap().to_string();
         let word = text.split(' ').max_by_key(|w| w.len()).unwrap();
         for pid in ["a", "b", "c", "zz"] {
             let j = serde_json::to_string(&G::private_view(&s, pid)).unwrap();
@@ -431,10 +431,10 @@ fn the_bonus_puzzle_and_prize_stay_hidden() {
     let mut s = fresh(2);
     act(&mut s, "a", json!({"type": "start"}));
     s.round = 2;
-    let text = s.text().unwrap();
+    let text = s.text().unwrap().to_string();
     act(&mut s, "a", json!({"type": "solve", "text": text}));
     act(&mut s, "a", json!({"type": "next"}));
-    let text = s.text().unwrap();
+    let text = s.text().unwrap().to_string();
     let prize = s.bonus.as_ref().unwrap().prize;
     for phase in 0..2 {
         for pid in ["a", "b"] {
@@ -645,4 +645,192 @@ fn bots_play_like_contestants() {
     assert!(solves * 2 >= rounds, "{solves} of {rounds} solved");
     assert!(wrong * 4 <= rounds, "{wrong} wrong solves in {rounds} rounds");
     assert!(spins >= rounds * 3);
+}
+
+// ---------------------------------------------------------- own puzzles
+
+const MINE: &str = "# our family's puzzles\n\
+Holiday | Camping in the rain\n\
+Food & Drink | grandma's apple pie\n\
+the big red barn\n\
+Pets | A dog called Biscuit\n\
+  Phrase |   see you   later   alligator  \n\
+Thing | the blue bicycle\n\
+Sport | Sunday football\n";
+
+#[test]
+fn parsing_own_puzzles() {
+    let (ok, bad) = parse_puzzles(MINE);
+    assert_eq!(ok.len(), 7);
+    assert!(bad.is_empty(), "{bad:?}");
+    assert_eq!(ok[0], CustomPuzzle { category: "Holiday".into(), text: "CAMPING IN THE RAIN".into() });
+    assert_eq!(ok[1].text, "GRANDMA'S APPLE PIE");
+    assert_eq!(ok[2].category, DEFAULT_CATEGORY);
+    assert_eq!(ok[4], CustomPuzzle { category: "Phrase".into(), text: "SEE YOU LATER ALLIGATOR".into() });
+
+    let (ok, bad) = parse_puzzles("Fun | It\u{2019}s a match\nA | B | C\nCaf\u{e9} au lait\nOK\nTHIS PUZZLE IS FAR TOO LONG TO FIT ON THE BOARD OF FOUR ROWS AT ALL\nfun | its a match\n | Nameless\nx|   \n");
+    assert_eq!(ok.len(), 2, "{ok:?}");
+    assert_eq!(ok[0].text, "IT'S A MATCH");
+    assert_eq!(ok[1], CustomPuzzle { category: DEFAULT_CATEGORY.into(), text: "NAMELESS".into() });
+    let whys: Vec<&str> = bad.iter().map(|b| b.why).collect();
+    assert_eq!(whys, ["more than one |", "letters A to Z only", "at least 3 letters", "too long for the board", "already in the list", "no phrase"]);
+
+    // Caps: entries and category length.
+    let many: String = (0..700).map(|i| format!("puzzle {}\n", spelled(i))).collect();
+    assert_eq!(parse_puzzles(&many).0.len(), MAX_CUSTOM);
+    let long_cat = format!("{} | hello there", "X".repeat(80));
+    assert_eq!(parse_puzzles(&long_cat).0[0].category.len(), MAX_CATEGORY);
+}
+
+/// A distinct spelled-out number, letters only ("ONE TWO" for 21).
+fn spelled(mut i: usize) -> String {
+    const D: [&str; 10] = ["ZERO", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE"];
+    let mut out = vec![];
+    loop {
+        out.push(D[i % 10]);
+        i /= 10;
+        if i == 0 {
+            break;
+        }
+    }
+    out.join(" ")
+}
+
+#[test]
+fn own_puzzle_modes_and_minimums() {
+    let mut s = fresh(3);
+    // Any seated player, during setup only.
+    act(&mut s, "zz", json!({"type": "custom", "mode": "mine", "text": MINE}));
+    assert!(s.custom.is_empty());
+    let few = "one two three\nfour five six\n";
+    act(&mut s, "b", json!({"type": "custom", "mode": "mine", "text": few}));
+    assert_eq!(s.mode, ListMode::Builtin, "Mine needs {MIN_MINE}");
+    act(&mut s, "b", json!({"type": "custom", "mode": "mix", "text": few}));
+    assert_eq!((s.mode, s.custom.len()), (ListMode::Mix, 2));
+    act(&mut s, "c", json!({"type": "custom", "mode": "mix", "text": "!!!"}));
+    assert_eq!(s.custom.len(), 2, "an empty list changes nothing");
+    act(&mut s, "b", json!({"type": "custom", "mode": "mine", "text": format!("{MINE}\nbad|line|here")}));
+    assert_eq!((s.mode, s.custom.len(), s.skipped), (ListMode::Mine, 7, 1));
+    let v = G::public_view(&s);
+    assert_eq!((v.list.size, v.list.custom, v.list.by.as_deref()), (7, 7, Some("b")));
+    act(&mut s, "a", json!({"type": "custom", "mode": "builtin"}));
+    assert_eq!((s.mode, s.custom.len(), s.list_by.clone()), (ListMode::Builtin, 0, None));
+    act(&mut s, "b", json!({"type": "custom", "mode": "mine", "text": MINE}));
+    act(&mut s, "a", json!({"type": "start"}));
+    let before = dump(&s);
+    act(&mut s, "a", json!({"type": "custom", "mode": "builtin"}));
+    assert_eq!(dump(&s), before, "not once the game is on");
+}
+
+#[test]
+fn mine_only_deals_the_rooms_puzzles_and_rematch_keeps_them() {
+    let (mine, _) = parse_puzzles(MINE);
+    let mut s = fresh(2);
+    act(&mut s, "a", json!({"type": "config", "rounds": 5}));
+    act(&mut s, "b", json!({"type": "custom", "mode": "mine", "text": MINE}));
+    for game in 0..2 {
+        act(&mut s, "a", json!({"type": "start"}));
+        let mut seen = BTreeSet::new();
+        let mut guard = 0;
+        while s.phase != Phase::Over {
+            guard += 1;
+            assert!(guard < 100);
+            if matches!(s.phase, Phase::Turn | Phase::BonusSolve) {
+                let text = s.text().unwrap().to_string();
+                if s.phase == Phase::Turn {
+                    let cat = s.category().unwrap().to_string();
+                    assert!(mine.iter().any(|p| p.text == text && p.category == cat), "{text} is not ours");
+                    assert!(seen.insert(text.clone()), "{text} repeats in one game");
+                    assert!(s.is_custom());
+                }
+                let who = s.actor().unwrap().to_string();
+                act(&mut s, &who, json!({"type": "solve", "text": text}));
+            } else if s.phase == Phase::BonusPick {
+                let who = s.actor().unwrap().to_string();
+                let open: String = "BCDFGHJKMPQVWXYZ".chars().filter(|c| !s.called.contains(c)).take(3).chain(['A']).collect();
+                act(&mut s, &who, json!({"type": "pick", "letters": open}));
+            } else {
+                act(&mut s, "a", json!({"type": "next"}));
+            }
+        }
+        assert_eq!(seen.len(), 5, "game {game}");
+        act(&mut s, "a", json!({"type": "rematch"}));
+        assert_eq!((s.mode, s.custom.len()), (ListMode::Mine, 7), "a rematch keeps the list");
+    }
+}
+
+#[test]
+fn mix_deals_from_both() {
+    let (mut ours, mut theirs) = (0, 0);
+    for seed in 0..20 {
+        let mut s = G::setup(&players(2), seed);
+        act(&mut s, "a", json!({"type": "custom", "mode": "mix", "text": MINE}));
+        act(&mut s, "a", json!({"type": "start"}));
+        if s.is_custom() {
+            ours += 1
+        } else {
+            theirs += 1
+        }
+    }
+    assert!(ours >= 4 && theirs >= 4, "{ours} own, {theirs} built-in");
+}
+
+#[test]
+fn own_puzzles_never_leak_before_they_are_played() {
+    let (mine, _) = parse_puzzles(MINE);
+    let mut s = fresh(3);
+    act(&mut s, "c", json!({"type": "custom", "mode": "mine", "text": MINE}));
+    let check = |s: &State| {
+        let current = s.text().map(str::to_string);
+        for pid in ["a", "b", "c", "zz"] {
+            let j = serde_json::to_string(&G::private_view(s, pid)).unwrap();
+            for p in &mine {
+                let played = s.results.iter().any(|r| r.text == p.text);
+                let solved_now = s.phase == Phase::Solved && current.as_deref() == Some(p.text.as_str());
+                if played || solved_now {
+                    continue;
+                }
+                let on_board = current.as_deref() == Some(p.text.as_str());
+                for w in p.text.split(' ').filter(|w| w.len() >= 5) {
+                    let all_called = w.chars().all(|c| s.called.contains(&c));
+                    assert!((on_board && all_called) || !j.contains(w), "{pid} sees {w} in {:?}", s.phase);
+                }
+                if !on_board {
+                    assert!(!j.contains(&format!("\"{}\"", p.category)), "{pid} sees category {}", p.category);
+                }
+            }
+        }
+    };
+    check(&s);
+    act(&mut s, "a", json!({"type": "start"}));
+    check(&s);
+    spin_to(&mut s, "a", is_cash);
+    act(&mut s, "a", json!({"type": "call", "letter": "T"}));
+    check(&s);
+    let text = s.text().unwrap().to_string();
+    let who = s.actor().unwrap().to_string();
+    act(&mut s, &who, json!({"type": "solve", "text": text}));
+    check(&s);
+}
+
+#[test]
+fn bots_finish_games_with_the_rooms_own_puzzles() {
+    let short = "Fun | hide and seek\nFun | tag you are it\nfrozen peas\nlong walks on the beach\nZoo | a cheeky monkey\nHome | the kitchen sink\nwet socks\nHome | a squeaky door\n";
+    for n in [1, 3, 5] {
+        for seed in 0..6 {
+            for mode in ["mine", "mix"] {
+                let mut s = G::setup(&bots(n), seed * 7 + n as u64);
+                act(&mut s, "a", json!({"type": "custom", "mode": mode, "text": short}));
+                assert_eq!(s.custom.len(), 8);
+                s.rounds = 5;
+                let pids = s.order.clone();
+                let steps = bot_playout::<G>(&mut s, &pids, 20_000);
+                assert_eq!(s.phase, Phase::Over, "{n} bots, {mode}, seed {seed}: stuck in {:?} after {steps}", s.phase);
+                assert_eq!(s.results.len(), 5);
+                if mode == "mine" {
+                    assert!(s.results.iter().all(|r| s.custom.iter().any(|p| p.text == r.text)));
+                }
+            }
+        }
+    }
 }
