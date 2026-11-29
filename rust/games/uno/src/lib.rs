@@ -58,6 +58,15 @@
 //!   other's hands on their phones, never on the main screen; no one catches their
 //!   own teammate. When either teammate goes out the team wins the round and
 //!   scores the opponents' hands; the team score goes to 500.
+//! - 0/7: a 7 swaps hands: its player picks any other player (a teammate
+//!   too) and the two swap hands. A 0 passes hands on: every player gives
+//!   their whole hand to the next player in the direction of play. Going out
+//!   on a 7 or a 0 ends the round without a swap; a 7 or 0 turned up as the
+//!   first card does nothing. A jumped-in 7 swaps like any 7 (there is one
+//!   0 per colour, so a 0 can't be jumped in). No 7 or 0 answers a Draw
+//!   stack. Anyone
+//!   left holding one card by a swap or a pass must call UNO (an earlier
+//!   call no longer counts) and can be caught until the next player acts.
 
 use std::collections::BTreeMap;
 
@@ -136,6 +145,22 @@ pub fn full_deck() -> Vec<Card> {
     d
 }
 
+/// Reads `exposed` as a list, or as the single player (or null) that states
+/// saved before 0/7 held.
+fn one_or_many<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum OneOrMany {
+        One(String),
+        Many(Vec<String>),
+    }
+    Ok(match Option::<OneOrMany>::deserialize(d)? {
+        None => vec![],
+        Some(OneOrMany::One(x)) => vec![x],
+        Some(OneOrMany::Many(v)) => v,
+    })
+}
+
 fn hand_points(h: &[Card]) -> u32 {
     h.iter().map(Card::points).sum()
 }
@@ -158,6 +183,8 @@ pub struct Rules {
     /// Shuffle the play order at the start.
     pub random: bool,
     pub teams: bool,
+    /// 0/7: a 7 swaps hands with a chosen player, a 0 passes every hand on.
+    pub seven_zero: bool,
 }
 
 impl Rules {
@@ -227,7 +254,9 @@ pub struct Pending4 {
 pub struct Moment {
     pub seq: u32,
     /// deal, order, play, jump, stack, draw, keep, pass, skip, reverse,
-    /// draw2, wild4, challenge, uno, catch, reshuffle, win
+    /// draw2, wild4, challenge, uno, catch, reshuffle, win, swap (a 0/7
+    /// seven: `by` and `target` swapped hands; `n` is what `by` got), rotate
+    /// (a 0/7 zero: every hand moved on, the way `dir` says)
     pub kind: String,
     pub by: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -243,6 +272,9 @@ pub struct Moment {
     /// challenge: whether the bluff was caught.
     #[serde(default)]
     pub ok: bool,
+    /// rotate: the way the hands went (1 down the order, -1 up it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dir: Option<i8>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -275,9 +307,10 @@ pub struct State {
     /// The card the current player just drew and may still play.
     pub drawn: Option<u8>,
     pub challenge: Option<Pending4>,
-    /// Holds one card without having called UNO; catchable until the next
-    /// player acts.
-    pub exposed: Option<String>,
+    /// Hold one card without having called UNO; catchable until the next
+    /// player acts. Usually one player; after a 0/7 swap or pass, several.
+    #[serde(deserialize_with = "one_or_many")]
+    pub exposed: Vec<String>,
     pub log: Vec<Moment>,
     pub seq: u32,
     pub round: u32,
@@ -329,7 +362,7 @@ impl State {
     fn moment(&mut self, kind: &str, by: &str) -> &mut Moment {
         self.seq += 1;
         self.log.push(Moment {
-            seq: self.seq, kind: kind.into(), by: by.into(), target: None, card: None, color: None, n: 0, ok: false,
+            seq: self.seq, kind: kind.into(), by: by.into(), target: None, card: None, color: None, n: 0, ok: false, dir: None,
         });
         if self.log.len() > LOG {
             self.log.remove(0);
@@ -360,9 +393,7 @@ impl State {
         if got > 0 {
             let s = self.seats.get_mut(pid).unwrap();
             s.called = false;
-            if self.exposed.as_deref() == Some(pid) {
-                self.exposed = None;
-            }
+            self.exposed.retain(|x| x != pid);
         }
         got
     }
@@ -428,17 +459,87 @@ impl State {
         s.hand.len() == 1 || (s.hand.len() == 2 && (!self.playable(pid).is_empty() || !self.jump_cards(pid).is_empty()))
     }
 
-    /// The player `pid` could catch right now (never their own teammate).
-    pub fn catchable(&self, pid: &str) -> Option<String> {
-        let x = self.exposed.as_ref()?;
-        let s = self.seats.get(x)?;
-        (self.phase == Phase::Play
+    /// Whether `pid` could catch `x` right now (never their own teammate).
+    pub fn can_catch(&self, pid: &str, x: &str) -> bool {
+        let Some(s) = self.seats.get(x) else { return false };
+        self.phase == Phase::Play
             && self.seats.contains_key(pid)
+            && self.exposed.iter().any(|e| e == x)
             && x != pid
             && !self.mates(pid, x)
             && s.hand.len() == 1
-            && !s.called)
-            .then(|| x.clone())
+            && !s.called
+    }
+
+    /// The first player `pid` could catch right now.
+    pub fn catchable(&self, pid: &str) -> Option<String> {
+        self.exposed.iter().find(|x| self.can_catch(pid, x)).cloned()
+    }
+
+    /// Someone acted: the catch windows of everyone else close.
+    fn acted(&mut self, pid: &str) {
+        self.exposed.retain(|x| x == pid);
+    }
+
+    /// 0/7: whether playing `c` needs a player to swap hands with (a 7
+    /// that doesn't go out).
+    pub fn needs_target(&self, pid: &str, c: &Card) -> bool {
+        self.rules.seven_zero && c.v == 7 && self.seats.get(pid).is_some_and(|s| s.hand.len() > 1)
+    }
+
+    /// Checks the swap target for playing `c`: Some(target) when the play is
+    /// fine (None inside when no swap is needed), None when it isn't.
+    fn swap_target(&self, pid: &str, c: &Card, target: Option<String>) -> Option<Option<String>> {
+        if !self.needs_target(pid, c) {
+            return Some(None);
+        }
+        match target {
+            Some(t) if t != pid && self.seats.contains_key(&t) => Some(Some(t)),
+            _ => None,
+        }
+    }
+
+    /// 0/7: `pid` and `t` swap hands.
+    fn swap(&mut self, pid: &str, t: &str) {
+        let a = std::mem::take(&mut self.seats.get_mut(pid).unwrap().hand);
+        let b = std::mem::replace(&mut self.seats.get_mut(t).unwrap().hand, a);
+        let got = b.len() as u32;
+        self.seats.get_mut(pid).unwrap().hand = b;
+        let m = self.moment("swap", pid);
+        m.target = Some(t.into());
+        m.n = got;
+        self.hands_moved(&[pid.to_string(), t.to_string()]);
+    }
+
+    /// 0/7: every hand goes to the next player in the direction of play.
+    fn rotate(&mut self, pid: &str) {
+        let old: Vec<Vec<Card>> =
+            self.order.clone().iter().map(|p| std::mem::take(&mut self.seats.get_mut(p).unwrap().hand)).collect();
+        for (i, h) in old.into_iter().enumerate() {
+            let to = self.order[self.step(i, 1)].clone();
+            self.seats.get_mut(&to).unwrap().hand = h;
+        }
+        let dir = self.dir;
+        self.moment("rotate", pid).dir = Some(dir);
+        let all = self.order.clone();
+        self.hands_moved(&all);
+    }
+
+    /// After a swap or a pass: earlier UNO calls no longer count, and anyone
+    /// now holding one card must call it (and can be caught until the next
+    /// player acts).
+    fn hands_moved(&mut self, who: &[String]) {
+        self.exposed.retain(|x| !who.contains(x));
+        for p in &self.order {
+            if !who.contains(p) {
+                continue;
+            }
+            let s = self.seats.get_mut(p).unwrap();
+            s.called = false;
+            if s.hand.len() == 1 {
+                self.exposed.push(p.clone());
+            }
+        }
     }
 
     /// Sets the play order for a new game: teams alternate, and with random
@@ -504,7 +605,7 @@ impl State {
         self.drawn = None;
         self.challenge = None;
         self.stack = None;
-        self.exposed = None;
+        self.exposed.clear();
         self.result = None;
         self.round += 1;
         // The first card acts as if the dealer had played it.
@@ -555,8 +656,9 @@ impl State {
         self.turn = self.step(self.turn, k);
     }
 
-    /// Plays card `id` from `pid`'s hand (already checked legal).
-    fn play(&mut self, pid: &str, id: u8, color: Col) {
+    /// Plays card `id` from `pid`'s hand (already checked legal); `target` is
+    /// who a 0/7 seven swaps with.
+    fn play(&mut self, pid: &str, id: u8, color: Col, target: Option<String>) {
         let prev = self.color;
         let seat = self.seats.get_mut(pid).unwrap();
         let idx = seat.hand.iter().position(|c| c.id == id).unwrap();
@@ -573,8 +675,8 @@ impl State {
         if card.is_wild() {
             m.color = Some(color);
         }
-        if left == 1 && !called {
-            self.exposed = Some(pid.into());
+        if left == 1 && !called && !self.exposed.iter().any(|x| x == pid) {
+            self.exposed.push(pid.into());
         }
         let stacking = (card.v == DRAW2 && self.rules.stack) || (card.v == WILD4 && self.rules.stack4);
         if stacking {
@@ -595,6 +697,13 @@ impl State {
         }
         if left == 0 {
             return self.win(pid, card);
+        }
+        if self.rules.seven_zero {
+            match (card.v, target) {
+                (7, Some(t)) => self.swap(pid, &t),
+                (0, _) => self.rotate(pid),
+                _ => {}
+            }
         }
         match card.v {
             SKIP => {
@@ -673,7 +782,7 @@ impl State {
         m.card = Some(card);
         m.n = points;
         self.result = Some(RoundResult { winner: pid.into(), points, card, hands, team });
-        self.exposed = None;
+        self.exposed.clear();
         self.drawn = None;
         self.challenge = None;
         for s in self.seats.values_mut() {
@@ -703,14 +812,20 @@ pub enum Action {
         #[serde(default)]
         rules: Option<Rules>,
     },
-    /// Play a card; a wild needs the colour.
+    /// Play a card; a wild needs the colour, a 0/7 seven who to swap with.
     Play {
         card: u8,
         #[serde(default)]
         color: Option<Col>,
+        #[serde(default)]
+        target: Option<String>,
     },
     /// Jump-in: play a card identical to the top card, out of turn.
-    Jump { card: u8 },
+    Jump {
+        card: u8,
+        #[serde(default)]
+        target: Option<String>,
+    },
     /// Draw one card instead of playing.
     Draw,
     /// Keep the card just drawn and end the turn.
@@ -720,7 +835,11 @@ pub enum Action {
     /// Challenge the Wild Draw Four.
     Challenge,
     Uno,
-    Catch,
+    /// Catch `target`, or the first player this seat can catch.
+    Catch {
+        #[serde(default)]
+        target: Option<String>,
+    },
     /// Ready for the next round.
     Next,
     Rematch,
@@ -747,7 +866,7 @@ fn new_state(players: &[Player], seed: u64) -> State {
         single: None,
         drawn: None,
         challenge: None,
-        exposed: None,
+        exposed: vec![],
         log: vec![],
         seq: 0,
         round: 0,
@@ -799,22 +918,24 @@ impl Game for Uno {
             (Phase::Play, Action::Uno) => {
                 if s.can_uno(pid) {
                     s.seats.get_mut(pid).unwrap().called = true;
-                    if s.exposed.as_deref() == Some(pid) {
-                        s.exposed = None;
-                    }
+                    s.exposed.retain(|x| x != pid);
                     s.moment("uno", pid);
                 }
             }
-            (Phase::Play, Action::Catch) => {
-                if let Some(x) = s.catchable(pid) {
-                    s.exposed = None;
+            (Phase::Play, Action::Catch { target }) => {
+                let x = match target {
+                    Some(t) => s.can_catch(pid, &t).then_some(t),
+                    None => s.catchable(pid),
+                };
+                if let Some(x) = x {
+                    s.exposed.retain(|e| *e != x);
                     let got = s.penalty(&x, 2) as u32;
                     let m = s.moment("catch", pid);
                     m.target = Some(x);
                     m.n = got;
                 }
             }
-            (Phase::Play, Action::Play { card, color }) => {
+            (Phase::Play, Action::Play { card, color, target }) => {
                 if !s.playable(pid).contains(&card) {
                     return;
                 }
@@ -827,35 +948,31 @@ impl Game for Uno {
                 } else {
                     c.c
                 };
-                if s.exposed.as_deref() != Some(pid) {
-                    s.exposed = None;
-                }
-                s.play(pid, card, colour);
+                let Some(target) = s.swap_target(pid, &c, target) else { return };
+                s.acted(pid);
+                s.play(pid, card, colour, target);
             }
-            (Phase::Play, Action::Jump { card }) => {
+            (Phase::Play, Action::Jump { card, target }) => {
                 if !s.jump_cards(pid).contains(&card) {
                     return;
                 }
-                if s.exposed.as_deref() != Some(pid) {
-                    s.exposed = None;
-                }
-                let passed = s.current().to_string();
                 let c = *s.hand(pid).iter().find(|c| c.id == card).unwrap();
+                let Some(target) = s.swap_target(pid, &c, target) else { return };
+                s.acted(pid);
+                let passed = s.current().to_string();
                 let m = s.moment("jump", pid);
                 m.target = Some(passed);
                 m.card = Some(c);
                 // As if it were their turn: play goes on from them.
                 s.turn = s.index(pid).unwrap();
                 s.drawn = None;
-                s.play(pid, card, c.c);
+                s.play(pid, card, c.c, target);
             }
             (Phase::Play, Action::Draw) => {
                 if s.current() != pid || s.challenge.is_some() || s.stack.is_some() || s.drawn.is_some() {
                     return;
                 }
-                if s.exposed.as_deref() != Some(pid) {
-                    s.exposed = None;
-                }
+                s.acted(pid);
                 match s.draw_card() {
                     None => {
                         s.moment("pass", pid);
@@ -864,7 +981,7 @@ impl Game for Uno {
                     Some(c) => {
                         s.seats.get_mut(pid).unwrap().hand.push(c);
                         s.seats.get_mut(pid).unwrap().called = false;
-                        s.exposed = None;
+                        s.exposed.clear();
                         s.moment("draw", pid).n = 1;
                         if c.fits(s.top(), s.color) {
                             s.drawn = Some(c.id);
@@ -876,9 +993,7 @@ impl Game for Uno {
             }
             (Phase::Play, Action::Keep) => {
                 if s.current() == pid && s.drawn.is_some() {
-                    if s.exposed.as_deref() != Some(pid) {
-                        s.exposed = None;
-                    }
+                    s.acted(pid);
                     s.moment("keep", pid);
                     s.end_turn(1);
                 }
@@ -894,7 +1009,7 @@ impl Game for Uno {
                 let st = s.stack.take();
                 let by = st.as_ref().map(|x| x.by.clone()).or(ch.map(|c| c.by)).unwrap_or_default();
                 let n = st.map_or(4, |x| x.n) as usize;
-                s.exposed = None;
+                s.exposed.clear();
                 let got = s.penalty(pid, n) as u32;
                 let kind = if s.top().v == DRAW2 { "draw2" } else { "wild4" };
                 let m = s.moment(kind, &by);
@@ -909,7 +1024,7 @@ impl Game for Uno {
                 }
                 s.challenge = None;
                 s.stack = None;
-                s.exposed = None;
+                s.exposed.clear();
                 if ch.bluff {
                     // Caught: the bluffer draws four and the challenger plays on.
                     let got = s.penalty(&ch.by, 4) as u32;
@@ -966,6 +1081,7 @@ impl Game for Uno {
                     stack4: s.rng.chance(0.5),
                     random: s.rng.chance(0.5),
                     teams: s.rng.chance(0.5),
+                    seven_zero: s.rng.chance(0.5),
                 };
                 Action::Mode { single: false, rules: Some(rules.fixed(s.n())) }
             }),
@@ -1005,8 +1121,10 @@ impl Game for Uno {
             players,
             exposed: s
                 .exposed
-                .clone()
-                .filter(|x| s.phase == Phase::Play && s.seats[x].hand.len() == 1 && !s.seats[x].called),
+                .iter()
+                .filter(|x| s.phase == Phase::Play && s.seats[*x].hand.len() == 1 && !s.seats[*x].called)
+                .cloned()
+                .collect(),
             challenge: s.challenge.as_ref().map(|c| PubChallenge { by: c.by.clone(), target: c.target.clone(), prev: c.prev }),
             stack: s.stack.clone(),
             drawing: s.drawn.is_some(),
@@ -1098,13 +1216,16 @@ fn best_colour(hand: &[Card], rng: &mut Rng) -> Col {
 /// - teams: never hits a teammate with a Skip or a Draw card, skips to a
 ///   teammate close to going out, calls a wild in the colour a teammate
 ///   about to go out holds, and doesn't jump in on a teammate's turn
-///   (except to take a stack off them).
+///   (except to take a stack off them);
+/// - 0/7: likes a 7 or a 0 when the hand it would get is smaller than its
+///   own, swaps with the player holding the fewest cards (in teams, with a
+///   teammate when no opponent holds fewer cards than it does).
 fn bot_play(s: &mut State, pid: &str) -> Option<Action> {
     if s.catchable(pid).is_some() && s.rng.chance(0.6) {
-        return Some(Action::Catch);
+        return Some(Action::Catch { target: None });
     }
     let seat = &s.seats[pid];
-    if seat.hand.len() == 1 && !seat.called && s.exposed.as_deref() == Some(pid) && s.rng.chance(0.5) {
+    if seat.hand.len() == 1 && !seat.called && s.exposed.iter().any(|x| x == pid) && s.rng.chance(0.5) {
         return Some(Action::Uno);
     }
     if s.current() != pid {
@@ -1126,7 +1247,7 @@ fn bot_play(s: &mut State, pid: &str) -> Option<Action> {
                 let rest: Vec<Card> = hand.iter().copied().filter(|x| x.id != id).collect();
                 best_colour(&rest, &mut s.rng)
             });
-            return Some(Action::Play { card: id, color });
+            return Some(Action::Play { card: id, color, target: None });
         }
         if let Some(ch) = &s.challenge {
             let their = s.seats[&ch.by].hand.len();
@@ -1158,6 +1279,20 @@ fn bot_play(s: &mut State, pid: &str) -> Option<Action> {
         } else {
             // Following cards of the same colour stay playable.
             v += 8 * rest.iter().filter(|x| x.c == c.c).count() as i64;
+        }
+        if s.rules.seven_zero && !rest.is_empty() {
+            // 0/7: worth it when the hand coming in is smaller than ours.
+            v += 12 * match c.v {
+                7 => {
+                    let t = swap_pick(s, pid, rest.len());
+                    if s.mates(pid, &t) { 0 } else { rest.len() as i64 - s.seats[&t].hand.len() as i64 }
+                }
+                0 => {
+                    let from = &s.order[s.step(s.index(pid).unwrap(), s.n() - 1)];
+                    rest.len() as i64 - s.seats[from].hand.len() as i64
+                }
+                _ => 0,
+            };
         }
         if matches!(c.v, SKIP | REVERSE | DRAW2 | WILD4) {
             v += if mate_next && c.v != REVERSE {
@@ -1193,7 +1328,36 @@ fn bot_play(s: &mut State, pid: &str) -> Option<Action> {
             }
         }
     });
-    Some(Action::Play { card: card.id, color })
+    let target = s.needs_target(pid, &card).then(|| swap_pick(s, pid, hand.len() - 1));
+    Some(Action::Play { card: card.id, color, target })
+}
+
+/// 0/7: who to swap with, holding `mine` cards after the 7. Without teams,
+/// the player with the fewest cards. With teams, the swap that leaves the
+/// bot's side with the smallest hand, then the opponents with the biggest:
+/// an opponent with fewer cards than the bot, else a teammate (a swap
+/// inside the team costs it nothing, one with a bigger opponent hand would).
+fn swap_pick(s: &State, pid: &str, mine: usize) -> String {
+    let len = |p: &str| if p == pid { mine } else { s.seats[p].hand.len() };
+    let i = s.index(pid).unwrap();
+    let mut best: Option<((usize, i64, i64), String)> = None;
+    // Others in play order from the bot, so ties go to whoever plays next.
+    for k in 1..s.n() {
+        let t = s.order[s.step(i, k)].clone();
+        let after = |p: &str| if p == pid { len(&t) } else if p == t { mine } else { len(p) };
+        let side = |p: &str| p == pid || s.mates(pid, p);
+        let ours = s.order.iter().filter(|p| side(p)).map(|p| after(p)).min().unwrap_or(0);
+        let theirs: Vec<usize> = s.order.iter().filter(|p| !side(p)).map(|p| after(p)).collect();
+        let key = (
+            ours,
+            -(theirs.iter().copied().min().unwrap_or(0) as i64),
+            -(theirs.iter().sum::<usize>() as i64),
+        );
+        if best.as_ref().map_or(true, |(b, _)| key < *b) {
+            best = Some((key, t));
+        }
+    }
+    best.unwrap().1
 }
 
 /// Out of turn: jump in now and then.
@@ -1210,7 +1374,12 @@ fn bot_jump(s: &mut State, pid: &str) -> Option<Action> {
     } else {
         0.45
     };
-    s.rng.chance(p).then_some(Action::Jump { card: id })
+    if !s.rng.chance(p) {
+        return None;
+    }
+    let c = *s.hand(pid).iter().find(|c| c.id == id)?;
+    let target = s.needs_target(pid, &c).then(|| swap_pick(s, pid, s.hand(pid).len() - 1));
+    Some(Action::Jump { card: id, target })
 }
 
 // ------------------------------------------------------------------ views
@@ -1245,7 +1414,7 @@ pub struct Public {
     pub discard: usize,
     pub players: BTreeMap<String, PubSeat>,
     /// Forgot to call UNO and can be caught.
-    pub exposed: Option<String>,
+    pub exposed: Vec<String>,
     pub challenge: Option<PubChallenge>,
     /// The running Draw stack the current player faces.
     pub stack: Option<Stack>,

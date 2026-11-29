@@ -37,6 +37,10 @@ async function move(p, { uno = true, colour = 'blue', stack = false } = {}) {
     return pick('[data-a="accept"]', 'accept') || pick('.un-hand.live .un-card.lit', 'play')
       || pick('[data-a="keep"]', 'keep') || pick('[data-a="draw"]:not([disabled])', 'draw');
   })()`);
+  if ((did === 'play' || did === 'stack') && await p.eval(`!!document.querySelector('.un-sheet [data-target]')`)) {
+    await p.click('.un-sheet [data-target]');
+    return 'swap';
+  }
   if ((did === 'play' || did === 'stack') && await p.eval(`!!document.querySelector('.un-sheet')`)) {
     await p.click(`[data-colour="${colour}"]`);
     return 'wild';
@@ -277,6 +281,109 @@ async function turn(s, opts = {}) {
     }
     console.log('teams: partner strips match the partner hands, the main screen shows none: ok');
     assert.deepEqual(errorsIn(s), [], 'no page errors');
+  } finally {
+    await s.close();
+  }
+}
+// ------------------------------- 5. 0/7: a 7 swap and a 0 pass, by taps
+{
+  const s = await startSession({ players: 3, game: 'uno' });
+  try {
+    const [ann, ben] = s.phones;
+    const NAMES = ['Ann', 'Ben', 'Cas'];
+    await ann.until(`document.querySelector('[data-rule="seven_zero"]')`);
+    await ann.click('[data-rule="seven_zero"]');
+    await s.tv.until(`document.querySelector('.un-rule-chip[data-rule="seven_zero"]')`);
+    await ben.until(`document.querySelector('.un-rule-chip[data-rule="seven_zero"]')`);
+    await ann.click('[data-mode="points"]');
+    await s.tv.until(`document.querySelector('.un-discard .un-card')`);
+    assert.ok(await s.tv.eval(`!!document.querySelector('.un-foot-tv .un-rule-chip[data-rule="seven_zero"]')`), '0/7 chip on the main screen');
+
+    const sizes = () => Promise.all(s.phones.map(handSize));
+    /** Waits until the phones' hand sizes are `want`. */
+    const sizesBecome = async (want) => {
+      const end = Date.now() + 6000;
+      for (;;) {
+        const now = await sizes();
+        if (now.join() === want.join()) return now;
+        if (Date.now() > end) throw new Error(`hand sizes ${now} but expected ${want}`);
+        await s.sleep(150);
+      }
+    };
+    let swapped = 0, passed = 0, shotSheet = false;
+    for (let k = 0; k < 700 && !(swapped >= 1 && passed >= 1); k++) {
+      // The phone that is up plays a 7 or a 0 when it can (with more than one card).
+      let done = false;
+      for (const [i, p] of s.phones.entries()) {
+        const pick = await p.eval(`(() => {
+          if (!document.querySelector('.un-phone.turn') || document.querySelectorAll('.un-hand .un-card').length < 2) return null;
+          const c = [...document.querySelectorAll('.un-hand.live .un-card.lit')].find((x) => / [07]$/.test(x.getAttribute('aria-label')));
+          return c ? c.getAttribute('aria-label') : null;
+        })()`);
+        if (!pick) continue;
+        const before = await sizes();
+        const cw = (await s.tv.eval(`document.querySelector('.un-dir').textContent`)).startsWith('↻');
+        if (pick.endsWith(' 7')) {
+          await p.click(`.un-hand.live .un-card.lit[aria-label="${pick}"]`);
+          await p.until(`document.querySelectorAll('.un-sheet .un-target').length === 2`);
+          if (DOCS && !shotSheet) { await p.shot(`${DOCS}/phone-swap.png`); shotSheet = true; }
+          // Swap with whoever holds the most cards, to see it clearly.
+          const name = await p.eval(`(() => {
+            const t = [...document.querySelectorAll('.un-target')].sort((a, b) => +b.querySelector('.un-target-count b').textContent - +a.querySelector('.un-target-count b').textContent)[0];
+            t.click();
+            return t.querySelector('.un-target-name b').textContent;
+          })()`);
+          const j = NAMES.indexOf(name);
+          const want = [...before];
+          want[i] = before[j];
+          want[j] = before[i] - 1;
+          await s.tv.until(`document.querySelector('.un-burst.swap') || document.querySelector('.un-result')`, 4000);
+          if (await s.tv.eval(`!!document.querySelector('.un-result')`)) break;
+          await s.sleep(500);
+          if (DOCS && !swapped) await s.tv.shot(`${DOCS}/tv-swap.png`);
+          assert.ok(await s.tv.eval(`document.querySelectorAll('.un-fly').length`) >= 2, 'hands fly between the seats');
+          await assertNoHandsOnTV(s.tv);
+          await sizesBecome(want);
+          assert.match(await s.phones[j].text(), /swapped hands with you/);
+          swapped++;
+          console.log(`turn ${k}: ${NAMES[i]} swapped with ${name}: ${before} -> ${want}`);
+        } else {
+          const night = DOCS && !passed;
+          if (night) await s.theme('night');
+          await p.click(`.un-hand.live .un-card.lit[aria-label="${pick}"]`);
+          await s.tv.until(`document.querySelector('.un-burst.rotate') || document.querySelector('.un-result')`, 4000);
+          if (await s.tv.eval(`!!document.querySelector('.un-result')`)) { if (night) await s.theme('day'); break; }
+          const n = before.length, want = [...before];
+          want[i] -= 1;
+          const moved = want.map((_, x) => want[((x - (cw ? 1 : -1)) % n + n) % n]);
+          await s.sleep(550);
+          if (night) {
+            await s.tv.shot(`${DOCS}/tv-pass-night.png`);
+            await s.theme('day');
+          }
+          assert.equal(await s.tv.eval(`document.querySelectorAll('.un-fly').length`), 3, 'three hands fly on');
+          await assertNoHandsOnTV(s.tv);
+          await sizesBecome(moved);
+          if (DOCS && !passed) { await s.sleep(800); await s.phones[(i + (cw ? 1 : n - 1)) % n].shot(`${DOCS}/phone-pass.png`); }
+          passed++;
+          console.log(`turn ${k}: ${NAMES[i]} played a 0 (${cw ? 'clockwise' : 'counter-clockwise'}): ${before} -> ${moved}`);
+        }
+        // Whoever was left with one card may call UNO now.
+        for (const q of s.phones) {
+          if (await q.eval(`document.querySelectorAll('.un-hand .un-card').length === 1 && !!document.querySelector('[data-a="uno"]:not([disabled])')`)) await q.click('[data-a="uno"]:not([disabled])');
+        }
+        done = true;
+        await s.sleep(300);
+        break;
+      }
+      if (done) continue;
+      const t = await turn(s);
+      if (!t) break;
+    }
+    assert.ok(swapped >= 1, `swapped ${swapped} times`);
+    assert.ok(passed >= 1, `passed ${passed} times`);
+    assert.deepEqual(errorsIn(s), [], 'no page errors');
+    console.log(`0/7: ${swapped} swaps and ${passed} passes by phone taps: ok`);
   } finally {
     await s.close();
   }
