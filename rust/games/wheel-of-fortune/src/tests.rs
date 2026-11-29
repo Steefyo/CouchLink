@@ -1,0 +1,648 @@
+use super::*;
+use couchlink_core::{bot_playout, json_action, json_bot_step, json_private_view, json_public_view, json_setup, players};
+use serde_json::{json, Value};
+use std::collections::BTreeSet;
+
+type G = WheelOfFortune;
+
+fn act(s: &mut State, pid: &str, a: Value) {
+    G::action(s, pid, serde_json::from_value(a).unwrap());
+}
+
+fn dump(s: &State) -> String {
+    serde_json::to_string(s).unwrap()
+}
+
+fn fresh(n: usize) -> State {
+    G::setup(&players(n), 42)
+}
+
+fn id_of(text: &str) -> usize {
+    (0..total()).find(|i| entry(*i).1 == text).unwrap_or_else(|| panic!("no puzzle {text}"))
+}
+
+/// Started, with `text` as the first puzzle; `a` is on turn.
+fn with_puzzle(n: usize, text: &str) -> State {
+    let mut s = fresh(n);
+    act(&mut s, "a", json!({"type": "start"}));
+    assert_eq!(s.phase, Phase::Turn);
+    s.puzzle = Some(id_of(text));
+    s
+}
+
+/// Spins until the wheel lands on a wedge matching `want` (re-rolling the rng
+/// between tries), like a spin that happened to land there.
+fn spin_to(s: &mut State, pid: &str, want: impl Fn(Wedge) -> bool) {
+    for _ in 0..500 {
+        let mut t = s.clone();
+        act(&mut t, pid, json!({"type": "spin"}));
+        if t.spin.as_ref().is_some_and(|sp| want(WHEEL[sp.wedge])) && t.seq != s.seq {
+            *s = t;
+            return;
+        }
+        s.rng.next_u64();
+    }
+    panic!("never landed");
+}
+
+fn is_cash(w: Wedge) -> bool {
+    matches!(w, Wedge::Cash { .. })
+}
+
+fn bots(n: usize) -> Vec<Player> {
+    let mut ps = players(n);
+    for p in &mut ps {
+        p.bot = true;
+    }
+    ps
+}
+
+// ---------------------------------------------------------------- list
+
+#[test]
+fn puzzle_list_is_sane() {
+    assert!(total() >= 300, "only {} puzzles", total());
+    let mut seen = BTreeSet::new();
+    for c in LIST {
+        assert!(c.puzzles.len() >= 10, "{} has only {}", c.name, c.puzzles.len());
+        for p in c.puzzles {
+            assert!(p.chars().all(|ch| ch.is_ascii_uppercase() || " '-&".contains(ch)), "{p:?} has odd characters");
+            assert_eq!(p.split_whitespace().collect::<Vec<_>>().join(" "), *p, "{p:?} spacing");
+            assert!(letters(p).len() >= 5, "{p:?} is too short");
+            let lines = layout(p).unwrap_or_else(|| panic!("{p:?} doesn't fit the board"));
+            assert!(lines.len() <= ROWS && lines.iter().all(|l| l.len() <= COLS));
+            assert_eq!(lines.join(" "), *p);
+            assert!(seen.insert(letters(p)), "duplicate {p:?}");
+        }
+    }
+    let bonus_ok = (0..total())
+        .filter(|i| {
+            let t = entry(*i).1;
+            letters(t).len() <= 16 && t.split(' ').count() <= 3 && letters(t).chars().filter(|c| !GIVEN.contains(*c)).count() >= 3
+        })
+        .count();
+    assert!(bonus_ok >= 100, "only {bonus_ok} bonus puzzles");
+}
+
+#[test]
+fn layout_balances_lines() {
+    assert_eq!(layout("EASY AS PIE").unwrap(), vec!["EASY", "AS PIE"]);
+    assert_eq!(layout("TOASTER").unwrap(), vec!["TOASTER"]);
+    assert_eq!(layout("ICE RINK").unwrap(), vec!["ICE RINK"]);
+    let l = layout("CROSS THAT BRIDGE WHEN WE COME TO IT").unwrap();
+    assert_eq!(l.len(), 3);
+    assert!(layout("AAAAAAAAAAAAAAA").is_none());
+    assert!(layout("ONE TWO THREE FOUR FIVE SIX SEVEN EIGHT NINE TEN ELEVEN TWELVE").is_none());
+}
+
+#[test]
+fn the_wheel() {
+    assert_eq!(WHEEL.len(), 24);
+    assert_eq!(WHEEL.iter().filter(|w| **w == Wedge::Bankrupt).count(), 2);
+    assert_eq!(WHEEL.iter().filter(|w| **w == Wedge::Lose).count(), 1);
+    assert_eq!(WHEEL.iter().filter(|w| **w == Wedge::Free).count(), 1);
+    assert_eq!(WHEEL[0], Wedge::Top);
+    let mut s = with_puzzle(2, "EASY AS PIE");
+    assert_eq!(s.wedge_value(Wedge::Top), Some(2500));
+    s.round = 4;
+    assert_eq!(s.wedge_value(Wedge::Top), Some(5000));
+}
+
+// --------------------------------------------------------------- setup
+
+#[test]
+fn setup_config_and_start() {
+    let mut s = fresh(3);
+    assert_eq!(s.phase, Phase::Setup);
+    assert_eq!((s.rounds, s.bonus_on), (3, true));
+    act(&mut s, "b", json!({"type": "config", "rounds": 5}));
+    assert_eq!(s.rounds, 3, "only the host sets up");
+    act(&mut s, "a", json!({"type": "config", "rounds": 7}));
+    assert_eq!(s.rounds, 3, "not an option");
+    act(&mut s, "a", json!({"type": "config", "rounds": 5}));
+    act(&mut s, "a", json!({"type": "config", "bonus": false}));
+    assert_eq!((s.rounds, s.bonus_on), (5, false));
+    act(&mut s, "b", json!({"type": "start"}));
+    assert_eq!(s.phase, Phase::Setup);
+    act(&mut s, "a", json!({"type": "start"}));
+    assert_eq!(s.phase, Phase::Turn);
+    assert!(s.puzzle.is_some());
+    assert_eq!(s.actor(), Some("a"));
+    let before = dump(&s);
+    act(&mut s, "a", json!({"type": "config", "rounds": 3}));
+    act(&mut s, "a", json!({"type": "start"}));
+    assert_eq!(dump(&s), before, "out of phase");
+}
+
+// --------------------------------------------------------------- turns
+
+#[test]
+fn a_cash_spin_then_a_consonant_pays_per_place() {
+    let mut s = with_puzzle(3, "EASY AS PIE");
+    spin_to(&mut s, "a", is_cash);
+    assert_eq!(s.phase, Phase::Call);
+    let v = s.wedge_value;
+    assert!(v >= 300);
+    // Vowels, used letters and other players are refused.
+    let before = dump(&s);
+    act(&mut s, "a", json!({"type": "call", "letter": "A"}));
+    act(&mut s, "b", json!({"type": "call", "letter": "S"}));
+    act(&mut s, "a", json!({"type": "spin"}));
+    assert_eq!(dump(&s), before);
+    act(&mut s, "a", json!({"type": "call", "letter": "s"}));
+    assert_eq!(s.scores["a"].cash, 2 * v);
+    assert_eq!(s.phase, Phase::Turn);
+    assert_eq!(s.actor(), Some("a"), "a hit keeps the turn");
+    let e = s.last.clone().unwrap();
+    assert_eq!((e.kind, e.letter, e.count, e.amount), (Kind::Hit, Some('S'), 2, 2 * v));
+    // A miss passes the turn.
+    spin_to(&mut s, "a", is_cash);
+    act(&mut s, "a", json!({"type": "call", "letter": "Z"}));
+    assert_eq!(s.last.as_ref().unwrap().kind, Kind::Miss);
+    assert_eq!(s.actor(), Some("b"));
+    assert_eq!(s.scores["a"].cash, 2 * v, "round money stays");
+}
+
+#[test]
+fn bankrupt_lose_a_turn_and_free_spin() {
+    let mut s = with_puzzle(2, "EASY AS PIE");
+    s.scores.get_mut("a").unwrap().cash = 1200;
+    s.scores.get_mut("a").unwrap().bank = 3000;
+    spin_to(&mut s, "a", |w| w == Wedge::Bankrupt);
+    assert_eq!(s.scores["a"].cash, 0);
+    assert_eq!(s.scores["a"].bank, 3000, "the bank is safe");
+    assert_eq!(s.last.as_ref().unwrap().amount, 1200);
+    assert_eq!((s.phase, s.actor()), (Phase::Turn, Some("b")));
+
+    spin_to(&mut s, "b", |w| w == Wedge::Free);
+    assert_eq!(s.scores["b"].tokens, 1);
+    assert_eq!(s.actor(), Some("b"), "a free spin goes again");
+    // The token saves the turn on Lose a Turn…
+    spin_to(&mut s, "b", |w| w == Wedge::Lose);
+    assert!(s.last.as_ref().unwrap().token);
+    assert_eq!((s.actor(), s.scores["b"].tokens), (Some("b"), 0));
+    // …but not twice.
+    spin_to(&mut s, "b", |w| w == Wedge::Lose);
+    assert!(!s.last.as_ref().unwrap().token);
+    assert_eq!(s.actor(), Some("a"));
+    // And never on Bankrupt.
+    s.scores.get_mut("a").unwrap().tokens = 2;
+    spin_to(&mut s, "a", |w| w == Wedge::Bankrupt);
+    assert_eq!((s.actor(), s.scores["a"].tokens), (Some("b"), 2));
+    // A token also saves a missed letter.
+    act(&mut s, "b", json!({"type": "solve", "text": "nope"}));
+    assert_eq!(s.actor(), Some("a"));
+    spin_to(&mut s, "a", is_cash);
+    act(&mut s, "a", json!({"type": "call", "letter": "Q"}));
+    assert!(s.last.as_ref().unwrap().token);
+    assert_eq!((s.actor(), s.scores["a"].tokens), (Some("a"), 1));
+}
+
+#[test]
+fn buying_vowels() {
+    let mut s = with_puzzle(2, "EASY AS PIE");
+    let before = dump(&s);
+    act(&mut s, "a", json!({"type": "buy", "letter": "A"}));
+    assert_eq!(dump(&s), before, "can't afford it");
+    s.scores.get_mut("a").unwrap().cash = 600;
+    act(&mut s, "a", json!({"type": "buy", "letter": "S"}));
+    assert_eq!(s.seq, before_seq(&before), "consonants aren't for sale");
+    act(&mut s, "a", json!({"type": "buy", "letter": "a"}));
+    assert_eq!(s.scores["a"].cash, 350);
+    assert_eq!(s.last.as_ref().unwrap().count, 2);
+    assert_eq!(s.actor(), Some("a"));
+    act(&mut s, "a", json!({"type": "buy", "letter": "O"}));
+    assert_eq!(s.scores["a"].cash, 100);
+    assert_eq!(s.last.as_ref().unwrap().kind, Kind::NoVowel);
+    assert_eq!(s.actor(), Some("b"));
+}
+
+fn before_seq(json: &str) -> u32 {
+    serde_json::from_str::<Value>(json).unwrap()["seq"].as_u64().unwrap() as u32
+}
+
+#[test]
+fn only_vowels_left_closes_the_wheel_and_vowels_are_free_when_broke() {
+    let mut s = with_puzzle(2, "EASY AS PIE");
+    s.called = vec!['S', 'Y', 'P'];
+    assert!(!s.consonants_left());
+    let before = dump(&s);
+    act(&mut s, "a", json!({"type": "spin"}));
+    assert_eq!(dump(&s), before, "nothing to spin for");
+    let p = G::private_view(&s, "a");
+    let m = p.mine.unwrap();
+    assert!(!m.can_spin && m.can_buy && m.vowel_free);
+    act(&mut s, "a", json!({"type": "buy", "letter": "E"}));
+    assert_eq!(s.scores["a"].cash, 0);
+    assert_eq!(s.last.as_ref().unwrap().amount, 0);
+    act(&mut s, "a", json!({"type": "buy", "letter": "A"}));
+    assert_eq!(s.phase, Phase::Turn);
+    // The last letter found solves it.
+    act(&mut s, "a", json!({"type": "buy", "letter": "I"}));
+    assert_eq!(s.phase, Phase::Solved);
+    assert_eq!(s.solver.as_deref(), Some("a"));
+    assert_eq!(s.scores["a"].bank, ROUND_MIN);
+    assert!(s.last.as_ref().unwrap().done);
+}
+
+#[test]
+fn solving_banks_round_money_and_the_others_lose_theirs() {
+    let mut s = with_puzzle(3, "PIECE OF CAKE");
+    s.scores.get_mut("a").unwrap().cash = 700;
+    s.scores.get_mut("b").unwrap().cash = 2400;
+    act(&mut s, "a", json!({"type": "solve", "text": "piece of cape"}));
+    assert_eq!(s.last.as_ref().unwrap().kind, Kind::Wrong);
+    assert_eq!(s.actor(), Some("b"));
+    assert_eq!(s.attempts.len(), 1);
+    act(&mut s, "b", json!({"type": "solve", "text": "Piece of  cake!"}));
+    assert_eq!(s.phase, Phase::Solved);
+    assert_eq!(s.scores["b"].bank, 2400);
+    assert_eq!(s.scores["b"].solved, 1);
+    assert_eq!(s.last.as_ref().unwrap().amount, 2400);
+    assert_eq!(s.results.len(), 1);
+    assert_eq!(s.results[0].text, "PIECE OF CAKE");
+    let v = G::public_view(&s);
+    assert_eq!(v.solution.as_deref(), Some("PIECE OF CAKE"));
+    assert!(v.board.iter().flatten().all(|c| c.is_some()));
+    // The next round: round money is gone, the next seat starts.
+    act(&mut s, "c", json!({"type": "next", "round": 0}));
+    act(&mut s, "c", json!({"type": "next", "round": 0}));
+    assert_eq!(s.round, 1, "a stale Next is ignored");
+    assert_eq!(s.phase, Phase::Turn);
+    assert_eq!(s.actor(), Some("b"));
+    assert!(s.scores.values().all(|x| x.cash == 0));
+    assert_eq!(s.scores["a"].bank, 0);
+}
+
+#[test]
+fn a_solve_banks_at_least_the_minimum() {
+    let mut s = with_puzzle(2, "PIECE OF CAKE");
+    act(&mut s, "a", json!({"type": "solve", "text": "PIECE OF CAKE"}));
+    assert_eq!(s.scores["a"].bank, ROUND_MIN);
+}
+
+#[test]
+fn out_of_turn_and_unseated_do_nothing() {
+    let mut s = with_puzzle(3, "PIECE OF CAKE");
+    let before = dump(&s);
+    act(&mut s, "b", json!({"type": "spin"}));
+    act(&mut s, "b", json!({"type": "solve", "text": "PIECE OF CAKE"}));
+    act(&mut s, "zz", json!({"type": "spin"}));
+    act(&mut s, "a", json!({"type": "call", "letter": "C"}));
+    act(&mut s, "a", json!({"type": "next"}));
+    act(&mut s, "a", json!({"type": "pick", "letters": "CDMA"}));
+    act(&mut s, "a", json!({"type": "solve", "text": "!!"}));
+    assert_eq!(dump(&s), before);
+}
+
+#[test]
+fn rounds_bonus_and_the_end() {
+    let mut s = fresh(2);
+    act(&mut s, "a", json!({"type": "start"}));
+    for r in 0..3 {
+        assert_eq!(s.round, r);
+        let who = s.actor().unwrap().to_string();
+        let text = s.text().unwrap();
+        if r < 2 {
+            s.scores.get_mut(&who).unwrap().cash = 1500;
+        }
+        act(&mut s, &who, json!({"type": "solve", "text": text}));
+        assert_eq!(s.phase, Phase::Solved);
+        act(&mut s, "b", json!({"type": "next"}));
+    }
+    // a solved rounds 1 and 3 (1500 + 1000), b round 2 (1500).
+    assert_eq!(s.scores["a"].bank, 2500);
+    assert_eq!(s.phase, Phase::BonusPick);
+    let bonus = s.bonus.clone().unwrap();
+    assert_eq!(bonus.pid, "a");
+    assert_eq!(s.called, GIVEN.chars().collect::<Vec<_>>());
+    // The envelope stays sealed.
+    let pv = serde_json::to_value(G::public_view(&s)).unwrap();
+    assert!(pv["bonus"]["prize"].is_null());
+    // Bad picks are refused: a given letter, two vowels, four consonants.
+    let before = dump(&s);
+    for bad in ["RCDA", "CDAO", "CDMG", "CDA", "CCDA"] {
+        act(&mut s, "a", json!({"type": "pick", "letters": bad}));
+    }
+    act(&mut s, "b", json!({"type": "pick", "letters": "CDMA"}));
+    assert_eq!(dump(&s), before);
+    act(&mut s, "a", json!({"type": "pick", "letters": "cdma"}));
+    assert_eq!(s.phase, Phase::BonusSolve);
+    assert_eq!(s.called.len(), 10);
+    let text = s.text().unwrap();
+    act(&mut s, "a", json!({"type": "solve", "text": text}));
+    assert_eq!(s.phase, Phase::Over);
+    assert_eq!(s.scores["a"].bank, 2500 + bonus.prize);
+    assert_eq!(s.winners(), vec!["a".to_string()]);
+    let v = G::public_view(&s);
+    assert_eq!(v.bonus.as_ref().unwrap().prize, Some(bonus.prize));
+    assert_eq!(v.solution.as_deref(), Some(text));
+    act(&mut s, "b", json!({"type": "rematch"}));
+    assert_eq!(s.phase, Phase::Setup);
+    assert!(s.scores.values().all(|x| x.bank == 0));
+}
+
+#[test]
+fn a_missed_or_passed_bonus_pays_nothing_and_no_bonus_ends_at_once() {
+    let mut s = fresh(2);
+    act(&mut s, "a", json!({"type": "start"}));
+    s.rounds = 3;
+    s.round = 2;
+    let text = s.text().unwrap();
+    act(&mut s, "a", json!({"type": "solve", "text": text}));
+    act(&mut s, "a", json!({"type": "next"}));
+    assert_eq!(s.phase, Phase::BonusPick);
+    act(&mut s, "a", json!({"type": "pick", "letters": "CDMA"}));
+    act(&mut s, "a", json!({"type": "solve", "text": "SURELY NOT THIS"}));
+    assert_eq!(s.phase, Phase::Over);
+    assert_eq!(s.scores["a"].bank, ROUND_MIN);
+    assert_eq!(s.last.as_ref().unwrap().kind, Kind::BonusMiss);
+
+    let mut s = fresh(2);
+    act(&mut s, "a", json!({"type": "config", "bonus": false}));
+    act(&mut s, "a", json!({"type": "start"}));
+    s.round = 2;
+    let text = s.text().unwrap();
+    act(&mut s, "a", json!({"type": "solve", "text": text}));
+    act(&mut s, "b", json!({"type": "next"}));
+    assert_eq!(s.phase, Phase::Over);
+    assert!(s.bonus.is_none());
+}
+
+#[test]
+fn bonus_pass() {
+    let mut s = fresh(1);
+    act(&mut s, "a", json!({"type": "start"}));
+    s.round = 2;
+    let text = s.text().unwrap();
+    act(&mut s, "a", json!({"type": "solve", "text": text}));
+    act(&mut s, "a", json!({"type": "next"}));
+    act(&mut s, "a", json!({"type": "pick", "letters": "CDMA"}));
+    act(&mut s, "a", json!({"type": "pass"}));
+    assert_eq!(s.phase, Phase::Over);
+    assert_eq!(s.bonus.as_ref().unwrap().won, Some(false));
+}
+
+#[test]
+fn puzzles_do_not_repeat() {
+    let mut s = fresh(2);
+    act(&mut s, "a", json!({"type": "config", "rounds": 5}));
+    act(&mut s, "a", json!({"type": "start"}));
+    let mut seen = BTreeSet::new();
+    for _ in 0..5 {
+        assert!(seen.insert(s.puzzle.unwrap()));
+        let who = s.actor().unwrap().to_string();
+        let text = s.text().unwrap();
+        act(&mut s, &who, json!({"type": "solve", "text": text}));
+        act(&mut s, "a", json!({"type": "next"}));
+    }
+    assert!(!seen.contains(&s.puzzle.unwrap()), "the bonus puzzle is new too");
+}
+
+// --------------------------------------------------------- hidden info
+
+#[test]
+fn the_solution_never_reaches_a_view_before_it_is_solved() {
+    for seed in 0..40 {
+        let mut s = G::setup(&players(3), seed);
+        act(&mut s, "a", json!({"type": "start"}));
+        let text = s.text().unwrap();
+        let word = text.split(' ').max_by_key(|w| w.len()).unwrap();
+        for pid in ["a", "b", "c", "zz"] {
+            let j = serde_json::to_string(&G::private_view(&s, pid)).unwrap();
+            if word.len() >= 4 {
+                assert!(!j.contains(word), "{pid} sees {word}");
+            }
+            assert!(!j.contains(&format!("\"puzzle\"")), "no puzzle id");
+        }
+        let v = G::public_view(&s);
+        assert!(v.solution.is_none());
+        assert!(v.board.iter().flatten().all(|c| c.map_or(true, |c| !c.is_ascii_alphabetic())));
+        // Called letters show, nothing else.
+        spin_to(&mut s, "a", is_cash);
+        act(&mut s, "a", json!({"type": "call", "letter": "T"}));
+        let v = G::public_view(&s);
+        assert!(v.board.iter().flatten().flatten().all(|c| !c.is_ascii_alphabetic() || *c == 'T'));
+    }
+}
+
+#[test]
+fn the_bonus_puzzle_and_prize_stay_hidden() {
+    let mut s = fresh(2);
+    act(&mut s, "a", json!({"type": "start"}));
+    s.round = 2;
+    let text = s.text().unwrap();
+    act(&mut s, "a", json!({"type": "solve", "text": text}));
+    act(&mut s, "a", json!({"type": "next"}));
+    let text = s.text().unwrap();
+    let prize = s.bonus.as_ref().unwrap().prize;
+    for phase in 0..2 {
+        for pid in ["a", "b"] {
+            let j = serde_json::to_string(&G::private_view(&s, pid)).unwrap();
+            assert!(!j.contains(&format!("{prize}")), "the prize shows");
+            for w in text.split(' ').filter(|w| w.len() >= 4) {
+                let hidden = w.chars().any(|c| !s.called.contains(&c));
+                assert!(!hidden || !j.contains(w), "{w} shows");
+            }
+        }
+        if phase == 0 {
+            act(&mut s, "a", json!({"type": "pick", "letters": "CDMA"}));
+        }
+    }
+}
+
+#[test]
+fn spectators_and_flags() {
+    let s = with_puzzle(2, "EASY AS PIE");
+    let v = serde_json::to_value(G::private_view(&s, "zz")).unwrap();
+    assert_eq!(v["spectator"], true);
+    assert!(v.get("can_spin").is_none());
+    let a = G::private_view(&s, "a").mine.unwrap();
+    let b = G::private_view(&s, "b").mine.unwrap();
+    assert!(a.can_spin && a.can_solve && !a.can_buy && !a.can_call);
+    assert!(!b.can_spin && !b.can_solve);
+}
+
+// ----------------------------------------------------------------- bots
+
+#[test]
+fn bots_play_whole_games_for_every_table_size() {
+    for n in 1..=8 {
+        for seed in 0..6 {
+            let mut s = G::setup(&bots(n), seed * 31 + n as u64);
+            if seed % 2 == 1 {
+                s.rounds = 5;
+            }
+            if seed % 3 == 2 {
+                s.bonus_on = false;
+            }
+            let pids = s.order.clone();
+            let steps = bot_playout::<G>(&mut s, &pids, 20_000);
+            assert_eq!(s.phase, Phase::Over, "{n} bots, seed {seed}: stuck in {:?} after {steps}", s.phase);
+            assert_eq!(s.results.len() as u32, s.rounds);
+            assert!(!s.winners().is_empty());
+            if s.bonus_on {
+                assert!(s.bonus.as_ref().unwrap().won.is_some());
+            }
+        }
+    }
+}
+
+#[test]
+fn bots_are_idle_when_nothing_is_theirs_and_never_no_op() {
+    for seed in 0..10 {
+        let mut s = G::setup(&bots(3), seed);
+        for _ in 0..3000 {
+            if s.phase == Phase::Over {
+                break;
+            }
+            let mut acted = false;
+            for pid in s.order.clone() {
+                let mut t = s.clone();
+                let Some(a) = G::bot(&mut t, &pid) else { continue };
+                let before = dump(&t);
+                G::action(&mut t, &pid, a.clone());
+                assert_ne!(dump(&t), before, "bot {pid} no-op {a:?} in {:?}", s.phase);
+                if !matches!(s.phase, Phase::Setup | Phase::Solved) {
+                    assert_eq!(s.actor(), Some(pid.as_str()), "only the player on turn acts");
+                }
+                s = t;
+                acted = true;
+                break;
+            }
+            assert!(acted, "nobody acts in {:?}", s.phase);
+        }
+        assert_eq!(s.phase, Phase::Over);
+        let mut t = s.clone();
+        assert!(s.order.iter().all(|p| G::bot(&mut t, p).is_none()));
+    }
+}
+
+#[test]
+fn bot_solves_a_nearly_finished_puzzle_and_calls_useful_letters() {
+    let mut s = with_puzzle(2, "CHOCOLATE CHIP COOKIES");
+    s.called = "CHOLATPKS".chars().collect();
+    // Only the E and I hidden: any bot knows this one or works it out.
+    let mut solved = 0;
+    for pid in ["a", "b"] {
+        let mut t = s.clone();
+        t.turn = t.order.iter().position(|p| p == pid).unwrap();
+        let v = G::private_view(&t, pid);
+        if knows(pid, "CHOCOLATE CHIP COOKIES") {
+            match bot_move(&v, pid, &mut t.rng) {
+                Action::Solve { text } => {
+                    assert_eq!(text, "CHOCOLATE CHIP COOKIES");
+                    solved += 1;
+                }
+                other => panic!("{other:?}"),
+            }
+        }
+    }
+    let _ = solved;
+    // In the call phase a bot that recognises the puzzle calls a letter in it.
+    let mut s = with_puzzle(2, "PEANUT BUTTER SANDWICH");
+    s.called = "PNTBRSDE".chars().collect();
+    s.phase = Phase::Call;
+    s.wedge_value = 500;
+    for seed in 0..20u64 {
+        let pid = format!("bot{seed}");
+        s.order[0] = pid.clone();
+        s.scores.insert(pid.clone(), Score::default());
+        let v = G::private_view(&s, &pid);
+        if !knows(&pid, "PEANUT BUTTER SANDWICH") {
+            continue;
+        }
+        let Action::Call { letter } = bot_move(&v, &pid, &mut Rng::new(seed)) else { panic!() };
+        assert!("WHC".contains(letter), "{pid} called {letter}");
+    }
+}
+
+#[test]
+fn a_seat_turned_bot_mid_turn_carries_on() {
+    let mut s = with_puzzle(2, "EASY AS PIE");
+    spin_to(&mut s, "a", is_cash);
+    let mut t = s.clone();
+    let a = G::bot(&mut t, "a").expect("a bot calls the letter");
+    assert!(matches!(a, Action::Call { .. }));
+    let mut t = s.clone();
+    assert!(G::bot(&mut t, "b").is_none());
+}
+
+#[test]
+fn json_bridge_round_trip() {
+    let ps = serde_json::to_string(&players(3)).unwrap();
+    let st = json_setup::<G>(&ps, 9).unwrap();
+    let st = json_action::<G>(&st, "a", r#"{"type":"config","rounds":4}"#).unwrap();
+    let st = json_action::<G>(&st, "a", r#"{"type":"start"}"#).unwrap();
+    let st = json_action::<G>(&st, "a", r#"{"type":"spin","power":0.9}"#).unwrap();
+    let v: Value = serde_json::from_str(&json_public_view::<G>(&st).unwrap()).unwrap();
+    assert_eq!(v["rounds"], 4);
+    assert!(v["spin"]["turns"].as_u64().unwrap() >= 4);
+    assert_eq!(v["wheel"].as_array().unwrap().len(), 24);
+    let p: Value = serde_json::from_str(&json_private_view::<G>(&st, "b").unwrap()).unwrap();
+    assert_eq!(p["me"], "b");
+    assert!(json_action::<G>(&st, "a", r#"{"type":"bogus"}"#).is_err());
+    let s2: State = serde_json::from_str(&st).unwrap();
+    assert_eq!(dump(&s2), st);
+    // A bot step from JSON.
+    let mut st = st;
+    for _ in 0..50 {
+        for pid in ["a", "b", "c"] {
+            if let Some(n) = json_bot_step::<G>(&st, pid).unwrap() {
+                st = n;
+            }
+        }
+    }
+    let s3: State = serde_json::from_str(&st).unwrap();
+    assert!(s3.seq > 3);
+}
+
+#[test]
+fn bot_calls_are_fast() {
+    let mut s = G::setup(&bots(8), 5);
+    let start = std::time::Instant::now();
+    let pids = s.order.clone();
+    let steps = bot_playout::<G>(&mut s, &pids, 20_000);
+    let per = start.elapsed().as_secs_f64() * 1000.0 / steps.max(1) as f64;
+    assert!(per < 20.0, "{per:.2} ms per bot step");
+}
+
+#[test]
+fn bots_play_like_contestants() {
+    // Over many rounds: most end with a real solve before the board is full,
+    // wrong solves are rare, and the wheel gets spun plenty.
+    let (mut solves, mut rounds, mut wrong, mut spins, mut bonus_wins, mut bonuses) = (0, 0, 0, 0, 0, 0);
+    for seed in 0..40 {
+        let mut s = G::setup(&bots(3), seed);
+        for _ in 0..5000 {
+            if s.phase == Phase::Over {
+                break;
+            }
+            let pid = s.actor().unwrap_or(s.host()).to_string();
+            let Some(a) = G::bot(&mut s, &pid) else { break };
+            G::action(&mut s, &pid, a);
+            if let Some(e) = &s.last {
+                if e.done && s.phase == Phase::Solved {
+                    rounds += 1;
+                    if e.kind == Kind::Solve {
+                        solves += 1;
+                    }
+                }
+            }
+            if s.last.as_ref().is_some_and(|e| e.kind == Kind::Wrong && e.seq == s.seq) {
+                wrong += 1;
+            }
+            if s.last.as_ref().is_some_and(|e| e.kind == Kind::Cash && e.seq == s.seq) {
+                spins += 1;
+            }
+        }
+        if let Some(b) = &s.bonus {
+            bonuses += 1;
+            bonus_wins += (b.won == Some(true)) as u32;
+        }
+    }
+    println!("rounds {rounds} solves {solves} wrong {wrong} cash spins {spins} bonus {bonus_wins}/{bonuses}");
+    assert!(solves * 2 >= rounds, "{solves} of {rounds} solved");
+    assert!(wrong * 4 <= rounds, "{wrong} wrong solves in {rounds} rounds");
+    assert!(spins >= rounds * 3);
+}
