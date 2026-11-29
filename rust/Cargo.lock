@@ -285,6 +285,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "couchlink-rummikub"
+version = "0.1.0"
+dependencies = [
+ "couchlink-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "couchlink-rummy"
 version = "0.1.0"
 dependencies = [
