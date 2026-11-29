@@ -89,10 +89,10 @@ def players_of(i):
     a, b = m.groups()
     return a if a == b else f'{a}–{b}'
 
-rows = ['| | Game | Players | On the TV |', '| --- | --- | --- | --- |']
+rows = ['| | Game | Players | On the main screen |', '| --- | --- | --- | --- |']
 for i, n in have:
     doc = f'docs/games/{i}'
-    thumb = f'<img src="{doc}/tv-night.png" width="220" alt="{n} on the TV">' if os.path.exists(f'{doc}/tv-night.png') else ''
+    thumb = f'<img src="{doc}/tv-night.png" width="220" alt="{n} on the main screen">' if os.path.exists(f'{doc}/tv-night.png') else ''
     link = f'[{n}]({doc}/README.md)' if os.path.exists(f'{doc}/README.md') else n
     rows.append(f'| {ICONS[i]} | **{link}** | {players_of(i)} | {thumb} |')
 if soon:

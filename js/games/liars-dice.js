@@ -294,7 +294,8 @@ function renderPhone(el, v, ctx) {
   }
   const name = (pid) => (pid === v.me ? 'You' : esc(players[pid]?.name || '?'));
   const color = (pid) => colorById(players[pid]?.color).hex;
-  const rerender = () => renderPhone(el, v, ctx);
+  const host = el; // el becomes a fresh root below; redraws must start from the original
+  const rerender = () => renderPhone(host, v, ctx);
 
   // Hold the verdict back until the cups have lifted on the main screen.
   const R = v.reveal;

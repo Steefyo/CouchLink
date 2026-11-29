@@ -154,11 +154,13 @@ class Tab {
 // Test browsers whose test was killed (e.g. by a time limit, which on Windows
 // skips exit handlers) would otherwise run on forever. Each new session
 // closes those first: test browsers whose parent Node process is gone.
+// Only the top-level browser counts: its tab and GPU processes (--type=…)
+// share the flags but have the browser, not Node, as their parent.
 function reapOrphans() {
   if (process.platform !== 'win32') return;
   const ps = `$live=@{}; Get-CimInstance Win32_Process | % { $live[[int]$_.ProcessId]=$_ };
     Get-CimInstance Win32_Process -Filter "Name='msedge.exe' OR Name='chrome.exe'" |
-    ? { $_.CommandLine -like '*couchlink-e2e-*' -and $_.CommandLine -like '*--remote-debugging-port*' } |
+    ? { $_.CommandLine -like '*couchlink-e2e-*' -and $_.CommandLine -like '*--remote-debugging-port*' -and $_.CommandLine -notlike '*--type=*' } |
     ? { $p=$live[[int]$_.ParentProcessId]; -not $p -or $p.Name -ne 'node.exe' } |
     % { taskkill /PID $_.ProcessId /T /F | Out-Null }`;
   try { spawnSync('powershell', ['-NoProfile', '-Command', ps], { stdio: 'ignore', timeout: 20000 }); } catch { /* best effort */ }
@@ -173,7 +175,7 @@ export async function startSession({ players = 2, game = null, names, peer = fal
   const base = `http://127.0.0.1:${server.address().port}`;
   const profile = mkdtempSync(join(tmpdir(), 'couchlink-e2e-'));
   const proc = spawn(browserPath(), [
-    '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+    '--headless=new', '--mute-audio', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
     '--no-first-run', '--no-default-browser-check', '--disable-background-timer-throttling',
     '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', 'about:blank',
   ], { stdio: 'ignore' });

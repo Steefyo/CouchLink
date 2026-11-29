@@ -348,7 +348,8 @@ function renderPhone(el, v, ctx) {
   if (endKey && ui.ended !== endKey && ui.ended !== null) sound(v.result.winner === v.me ? 'win' : 'lose');
   ui.ended = endKey || '';
 
-  const rerender = () => renderPhone(el, v, ctx);
+  const host = el; // el becomes a fresh root below; redraws must start from the original
+  const rerender = () => renderPhone(host, v, ctx);
   el = freshRoot(el);
 
   if (v.phase === 'setup') return setupPhone(el, v, players, send, rerender);

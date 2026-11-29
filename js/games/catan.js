@@ -334,7 +334,8 @@ function renderPhone(el, v, ctx) {
     el.innerHTML = '<p class="muted center">Watching this game on the main screen.</p>';
     return;
   }
-  const rerender = () => renderPhone(el, v, ctx);
+  const host = el; // el becomes a fresh root below; redraws must start from the original
+  const rerender = () => renderPhone(host, v, ctx);
   const me = v.me;
   const myTurn = v.turn === me;
   const phase = v.phase;

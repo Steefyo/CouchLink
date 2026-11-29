@@ -354,7 +354,8 @@ function renderPhone(el, v, ctx) {
   ui.jumpKey = jumpKey;
   if (!v.playable?.includes(ui.wild)) ui.wild = null;
 
-  const rerender = () => renderPhone(el, v, ctx);
+  const host = el; // el becomes a fresh root below; redraws must start from the original
+  const rerender = () => renderPhone(host, v, ctx);
   el = freshRoot(el);
 
   if (v.phase === 'setup') {

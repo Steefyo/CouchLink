@@ -265,7 +265,8 @@ function renderPhone(el, v, ctx) {
   }
   ph.rows = v.rows.length;
   const popAt = performance.now() - ph.rowAt < POP ? ph.rowAt : null;
-  const rerender = () => renderPhone(el, v, ctx);
+  const host = el; // el becomes a fresh root below; redraws must start from the original
+  const rerender = () => renderPhone(host, v, ctx);
   const roundKey = `${v.game}:${v.round}`;
 
   // Buzzes: you cracked it, your turn in a duel, the round's result.
