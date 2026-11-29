@@ -728,7 +728,7 @@ fn check_views(s: &State, pids: &[String]) {
         }
         if let Some(f) = &s.fast {
             for &q in &f.qs[f.answers.len().min(f.qs.len())..] {
-                hidden.extend(bank()[q].answers.iter().map(|a| a.text.clone()));
+                hidden.extend(s.q_of(q).answers.iter().map(|a| a.text.clone()));
             }
         }
     } else if !s.slots.is_empty() {
@@ -743,7 +743,7 @@ fn check_views(s: &State, pids: &[String]) {
         let mut ks = vec![];
         keys(v, "", &mut ks);
         for k in &ks {
-            assert!(!k.contains("acc") && !k.contains("react") && !k.contains("deck") && !k.contains("rng") && !k.contains("alts") && !k.contains("qs"), "leaks {k}");
+            assert!(!k.contains("acc") && !k.contains("react") && !k.contains("deck") && !k.contains("rng") && !k.contains("alts") && !k.contains("qs") && !k.ends_with(".custom"), "leaks {k}");
         }
         let text = v.to_string();
         for h in &hidden {
@@ -785,4 +785,164 @@ fn views_never_leak_hidden_answers() {
         }
         assert_eq!(s.phase, Phase::Over);
     }
+}
+
+// ---------------------------------------------------------- your own survey
+
+/// Six pasted questions whose answers appear nowhere in the built-in bank.
+fn my_survey() -> String {
+    let mut t = String::from("# our party\n");
+    for i in 0..6 {
+        t += &format!("Name a thing in house number {i} | Zorbleflax{i} = 40 | Quintaroo{i} / blue gadget{i} = 30 | Vexelplum{i} = 20 | Mirtlewog{i}\n");
+    }
+    t += "Broken line | only one\n";
+    t
+}
+
+fn custom(mode: ListMode, text: &str) -> Action {
+    Action::Custom { mode, text: text.to_string() }
+}
+
+#[test]
+fn anyone_can_paste_a_survey_before_the_start() {
+    let mut s = new(3, 800);
+    act(&mut s, "c", custom(ListMode::Mine, &my_survey()));
+    assert_eq!(s.mode, ListMode::Mine);
+    assert_eq!(s.custom.len(), 6);
+    assert_eq!(s.skipped, 1);
+    assert_eq!(s.list_by.as_deref(), Some("c"));
+    let v = G::public_view(&s);
+    assert_eq!((v.list.count, v.list.size, v.list.skipped), (6, 6, 1));
+    // The same list again changes nothing; too few for "Mine only" neither.
+    illegal(&mut s, "a", custom(ListMode::Mine, &my_survey()));
+    let three: String = my_survey().lines().take(4).map(|l| format!("{l}\n")).collect();
+    illegal(&mut s, "a", custom(ListMode::Mine, &three));
+    illegal(&mut s, "a", custom(ListMode::Mix, "nothing | valid"));
+    act(&mut s, "a", custom(ListMode::Mix, &three));
+    assert_eq!((s.mode, s.custom.len()), (ListMode::Mix, 3));
+    act(&mut s, "b", custom(ListMode::Builtin, ""));
+    assert_eq!((s.mode, s.custom.len(), s.list_by.clone()), (ListMode::Builtin, 0, None));
+    illegal(&mut s, "zz", custom(ListMode::Mine, &my_survey()));
+    act(&mut s, "a", Action::Start);
+    illegal(&mut s, "a", custom(ListMode::Mine, &my_survey()));
+}
+
+#[test]
+fn mine_only_plays_only_your_questions_and_a_shorter_fast_money() {
+    let mut s = new(2, 801);
+    act(&mut s, "a", custom(ListMode::Mine, &my_survey()));
+    act(&mut s, "a", Action::Start);
+    let n = bank().len();
+    let mut seen = vec![];
+    for _ in 0..ROUNDS {
+        assert!(s.q >= n, "a pasted question");
+        seen.push(s.q);
+        assert!(s.question().text.starts_with("Name a thing in house"));
+        // The rules match your own wordings too.
+        let p = s.face[0].clone();
+        act(&mut s, &p, Action::Buzz);
+        let alt = s.question().answers[1].alts[1].clone();
+        act(&mut s, &p, ans(&alt.to_uppercase()));
+        assert_eq!(s.last.as_ref().unwrap().outcome, Outcome::Hit);
+        assert_eq!(s.last.as_ref().unwrap().slot, Some(1));
+        let o = s.answerer.clone();
+        let top = text(&s, 0);
+        act(&mut s, &o, ans(&top));
+        act(&mut s, &o, Action::Play);
+        while s.phase == Phase::Answer {
+            let i = s.slots.iter().position(|x| x.is_none()).unwrap();
+            let t = text(&s, i);
+            let p = s.answerer.clone();
+            act(&mut s, &p, ans(&t));
+        }
+        act(&mut s, "a", Action::Next);
+    }
+    // Six questions: two are left for Fast Money, worth reaching 40.
+    let f = s.fast.as_ref().expect("fast money");
+    assert_eq!(f.qs.len(), 2);
+    assert_eq!(f.target, 40);
+    seen.extend(f.qs.iter().copied());
+    let set: HashSet<_> = seen.iter().collect();
+    assert_eq!(set.len(), 6, "no repeats");
+    // Rematch keeps the room's list.
+    while s.phase != Phase::Over {
+        let p = s.answerer.clone();
+        let top = s.question().answers[0].text.clone();
+        act(&mut s, &p, ans(&top));
+    }
+    assert!(s.fast.as_ref().unwrap().total() >= 40);
+    act(&mut s, "b", Action::Rematch);
+    assert_eq!(s.mode, ListMode::Mine);
+    act(&mut s, "a", Action::Start);
+    assert!(s.q >= n);
+}
+
+#[test]
+fn mix_alternates_yours_and_built_in() {
+    let mut s = new(2, 802);
+    act(&mut s, "a", custom(ListMode::Mix, &my_survey()));
+    act(&mut s, "a", Action::Start);
+    let n = bank().len();
+    let mut ids = vec![s.q];
+    for _ in 1..ROUNDS {
+        finish_round(&mut s, 0);
+        ids.push(s.q);
+    }
+    let mine: Vec<bool> = ids.iter().map(|&q| q >= n).collect();
+    assert_eq!(mine, vec![true, false, true, false]);
+}
+
+#[test]
+fn bots_finish_games_with_your_own_survey_and_never_leak_it() {
+    for (k, mode) in [ListMode::Mine, ListMode::Mix].into_iter().enumerate() {
+        for n in [2, 5] {
+            let mut ps = players(n);
+            ps.iter_mut().for_each(|p| p.bot = true);
+            let mut s = G::setup(&ps, 900 + k as u64 * 10 + n as u64);
+            act(&mut s, "a", custom(mode, &my_survey()));
+            let pids = s.order.clone();
+            // Before the start nothing pasted shows anywhere.
+            for v in std::iter::once(serde_json::to_value(G::public_view(&s)).unwrap())
+                .chain(pids.iter().map(|p| serde_json::to_value(G::private_view(&s, p)).unwrap()))
+            {
+                let t = v.to_string();
+                assert!(!t.contains("Zorbleflax") && !t.contains("house number"), "pasted content in a view");
+            }
+            let mut steps = 0;
+            while s.phase != Phase::Over && steps < 20000 {
+                let mut acted = false;
+                for p in &pids {
+                    let j = json(&s);
+                    if let Ok(Some(next)) = json_bot_step::<G>(&j, p) {
+                        s = serde_json::from_str(&next).unwrap();
+                        acted = true;
+                        steps += 1;
+                        check_views(&s, &pids);
+                    }
+                }
+                assert!(acted, "stuck in {:?}", s.phase);
+            }
+            assert_eq!(s.phase, Phase::Over, "{mode:?}, {n} bots");
+        }
+    }
+}
+
+#[test]
+fn bots_know_your_survey_less_well() {
+    let mut s = new(2, 803);
+    act(&mut s, "a", custom(ListMode::Mine, &my_survey()));
+    act(&mut s, "a", Action::Start);
+    into_play(&mut s, 0);
+    s.seats.get_mut("a").unwrap().acc = 0.9;
+    let revealed = s.revealed();
+    let mut hits = 0;
+    for k in 0..300 {
+        let mut t = s.clone();
+        t.rng = Rng::new(k);
+        let g = bot_guess(&mut t, "a");
+        if t.question().best(&g, &revealed).is_some_and(|i| !revealed[i]) {
+            hits += 1;
+        }
+    }
+    assert!((60..180).contains(&hits), "{hits}/300");
 }

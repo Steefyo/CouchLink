@@ -10,6 +10,66 @@ import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
 const MULT_NAME = { 1: 'Single points', 2: 'Double points', 3: 'Triple points' };
 const list = (xs) => xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
 const fam = (t) => `ff-f${t}`;
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+// ------------------------------------------------------- your own survey
+//
+// The rules (rust/games/family-feud/src/survey.rs) parse and check the
+// pasted text; this mirror only gives the phone a live count.
+
+const STORE = 'couchlink.family-feud.custom';
+const MIN_MINE = 4;
+const MAX_TEXT = 50000;
+const loadList = () => {
+  try { return JSON.parse(localStorage.getItem(STORE) || 'null') || {}; } catch { return {}; }
+};
+const saveList = (text, mode) => {
+  try { localStorage.setItem(STORE, JSON.stringify({ text, mode })); } catch { /* private mode */ }
+};
+const key = (x) => x.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/s$/, '');
+
+/** { ok: number of questions, bad: [[line, reason]] }, like the rules. */
+function parseSurvey(text) {
+  let ok = 0;
+  const bad = [];
+  const seenQ = new Set();
+  String(text).slice(0, MAX_TEXT).split(/\r?\n/).forEach((raw, n) => {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) return;
+    const parts = line.split('|').map((x) => x.trim().replace(/\s+/g, ' '));
+    const answers = parts.slice(1).filter(Boolean);
+    let why = '';
+    if (!parts[0]) why = 'no question before the first |';
+    else if (parts[0].length > 150) why = 'question too long';
+    else if (answers.length < 3) why = 'needs at least 3 answers';
+    else if (answers.length > 8) why = 'more than 8 answers';
+    else {
+      const seen = new Set();
+      for (const a of answers) {
+        const m = a.match(/^(.*)=\s*([^=]*)$/);
+        if (m && !(/^\d+$/.test(m[2].trim()) && +m[2] >= 1 && +m[2] <= 100)) { why = 'points must be 1 to 100'; break; }
+        const alts = (m ? m[1] : a).split('/').map((x) => x.trim()).filter(Boolean);
+        if (!alts.length) { why = 'an empty answer'; break; }
+        if (alts.some((x) => x.length > 40)) { why = 'answer too long'; break; }
+        const ks = [...new Set(alts.map(key))];
+        if (ks.some((k) => !k || seen.has(k))) { why = 'an answer twice'; break; }
+        ks.forEach((k) => seen.add(k));
+      }
+    }
+    if (!why && seenQ.has(key(parts[0]))) why = 'the same question twice';
+    if (why) bad.push([n + 1, why]);
+    else { ok++; seenQ.add(key(parts[0])); }
+  });
+  return { ok, bad };
+}
+
+/** "Built-in · 144 questions", "Ann's questions · 12" or "Mix · 12 of Ann's + built-in". */
+function listLine(list, nameOf) {
+  const whose = list.by ? `${nameOf(list.by)}'s` : 'Your';
+  if (list.mode === 'mine') return `<b>${whose} questions</b> · ${list.count}`;
+  if (list.mode === 'mix') return `<b>Mix</b> · ${list.count} of ${list.by ? whose : 'your'} questions + built-in`;
+  return `<b>Built-in survey</b> · ${plural(list.size, 'question')}`;
+}
 
 // ------------------------------------------------------------- timing
 //
@@ -135,7 +195,8 @@ function renderTV(el, v, ctx) {
       ${v.teams[t].members.map((p) => `<div class="ff-team-m"><i style="--pc:${colorById(players[p]?.color).hex}"></i>${name(p)}${bot(p)}</div>`).join('') || '<div class="ff-team-m empty">Nobody yet</div>'}</div>`;
     stage = `<div class="ff-teams"><div class="ff-logo">Family Feud</div>
       <div class="ff-team-cols">${col(0)}<div class="ff-vs">vs</div>${col(1)}</div>
-      <p class="ff-sub">Switch families on your phone. ${v.fast_rule ? 'Four rounds, then Fast Money for the winners.' : 'Four rounds: single, single, double and triple points.'}</p></div>`;
+      <p class="ff-sub">Switch families on your phone. ${v.fast_rule ? 'Four rounds, then Fast Money for the winners.' : 'Four rounds: single, single, double and triple points.'}</p>
+      <div class="ff-listline">${listLine(v.list, name)}</div></div>`;
     status = v.can_start ? 'Start the game from any phone' : 'Both families need at least one player';
   } else if (v.stage === 'fast' || (P === 'over' && v.fast)) {
     const F = v.fast;
@@ -207,7 +268,70 @@ function freshRoot(el) {
   return root;
 }
 
-const ui = { buzzed: null, hits: null, struck: null, wins: null, draft: '', turnKey: null, sent: null, judgeKey: null };
+const ui = { buzzed: null, hits: null, struck: null, wins: null, draft: '', turnKey: null, sent: null, judgeKey: null, listOpen: false, listText: null, listMode: null, listSel: null };
+
+/** The "Your own questions" sheet. */
+function phoneList(root, v, send, rerender) {
+  if (ui.listText == null) { const saved = loadList(); ui.listText = saved.text || ''; ui.listMode = saved.mode || null; }
+  const { ok, bad } = parseSurvey(ui.listText);
+  const allowed = (m) => m === 'builtin' || (m === 'mine' ? ok >= MIN_MINE : ok >= 1);
+  let mode = ui.listMode || (v.list.mode !== 'builtin' ? v.list.mode : ok >= MIN_MINE ? 'mine' : 'mix');
+  if (!allowed(mode)) mode = allowed('mix') ? 'mix' : 'builtin';
+  const opt = (m, label, sub) => `<label class="ff-mode ${allowed(m) ? '' : 'off'}">
+      <input type="radio" name="ff-mode" value="${m}" ${mode === m ? 'checked' : ''} ${allowed(m) ? '' : 'disabled'}>
+      <span><b>${label}</b><small>${sub}</small></span></label>`;
+  const count = () => {
+    const r = parseSurvey(ui.listText);
+    const skipped = r.bad.slice(0, 3).map(([n, why]) => `line ${n}: ${esc(why)}`).join('<br>');
+    return `${plural(r.ok, 'question')}${r.bad.length ? ` · ${r.bad.length} skipped<br><small>${skipped}${r.bad.length > 3 ? '<br>…' : ''}</small>` : ''}`;
+  };
+  root.innerHTML = `<div class="ff-phone ${fam(v.team)}">
+    <h2 class="ff-ph-title">Your own questions</h2>
+    <p class="ff-ph-hint">One question per line, then its answers, most popular first. Points are optional; <b>/</b> adds another wording. The main screen only shows how many there are.</p>
+    <p class="ff-format">Name a pizza topping | Cheese = 40 | Pepperoni / salami = 30 | Mushrooms = 15</p>
+    <textarea class="ff-list" rows="7" maxlength="${MAX_TEXT}" spellcheck="false" placeholder="Question | answer = 40 | answer = 25 | answer" aria-label="Your questions">${esc(ui.listText)}</textarea>
+    <p class="ff-count ${bad.length ? 'bad' : ''}">${count()}</p>
+    <div class="ff-modes">
+      ${opt('builtin', 'Built-in only', 'The game\'s own survey')}
+      ${opt('mine', 'Mine only', ok >= MIN_MINE ? `Play only these ${ok}` : `Needs ${MIN_MINE}, one per round (${ok} so far)`)}
+      ${opt('mix', 'Mix', 'Yours and built-in, taking turns')}
+    </div>
+    <div class="ff-foot">
+      <button class="btn primary ff-wide" data-l="use">Use these questions</button>
+      <button class="btn ff-wide" data-l="back">Back to the families</button>
+    </div></div>`;
+  const ta = root.querySelector('.ff-list');
+  const sel = ui.listSel;
+  if (sel) { ta.focus(); ta.setSelectionRange(sel[0], sel[1]); ta.scrollTop = sel[2]; }
+  let wasMine = ok >= MIN_MINE, hadAny = ok >= 1;
+  ta.addEventListener('input', () => {
+    ui.listText = ta.value;
+    saveList(ui.listText, ui.listMode);
+    const r = parseSurvey(ui.listText);
+    const line = root.querySelector('.ff-count');
+    line.innerHTML = count();
+    line.classList.toggle('bad', r.bad.length > 0);
+    if ((r.ok >= MIN_MINE) !== wasMine || (r.ok >= 1) !== hadAny) { ui.listSel = [ta.selectionStart, ta.selectionEnd, ta.scrollTop]; rerender(); }
+    wasMine = r.ok >= MIN_MINE; hadAny = r.ok >= 1;
+  });
+  root.querySelectorAll('input[name="ff-mode"]').forEach((r) => r.addEventListener('change', () => {
+    ui.listMode = r.value;
+    saveList(ui.listText, ui.listMode);
+    ui.listSel = null;
+    rerender();
+  }));
+  onTap(root, '[data-l]', (b) => {
+    ui.listSel = null;
+    if (b.dataset.l === 'use') {
+      const m = root.querySelector('input[name="ff-mode"]:checked')?.value || 'builtin';
+      ui.listMode = m;
+      saveList(ui.listText, m);
+      send({ type: 'custom', mode: m, text: m === 'builtin' ? '' : ui.listText });
+    }
+    ui.listOpen = false;
+    rerender();
+  });
+}
 
 function renderPhone(el, v, ctx) {
   useGameCss('family-feud');
@@ -236,6 +360,12 @@ function renderPhone(el, v, ctx) {
   if (judgeKey && judgeKey !== ui.judgeKey) vibrate([60, 60, 60]);
   ui.judgeKey = judgeKey;
   const focused = document.activeElement?.classList?.contains('ff-input');
+  if (P !== 'teams') ui.listOpen = false;
+  if (ui.listOpen) {
+    const ae = document.activeElement;
+    if (ae?.classList?.contains('ff-list')) ui.listSel = [ae.selectionStart, ae.selectionEnd, ae.scrollTop];
+    return phoneList(freshRoot(el), v, send, () => renderPhone(el, v, ctx));
+  }
 
   const question = v.stage === 'fast' ? v.fast?.question : v.question;
   const qCard = (extra = '') => question ? `<div class="ff-ph-q"><span class="ff-ph-kick">${v.stage === 'fast' ? `Fast Money · ${v.fast.k + 1} of ${v.fast.of}` : `Round ${v.round} · ${MULT_NAME[v.mult]}`}</span>${esc(question)}${extra}</div>` : '';
@@ -262,7 +392,8 @@ function renderPhone(el, v, ctx) {
       ${v.teams[k].members.map((p) => `<div class="ff-ph-mem"><span>${name(p)}${players[p]?.bot ? ' 🤖' : ''}</span>${v.can_move && p !== v.me ? `<button class="ff-mv" data-move="${esc(p)}" data-to="${1 - k}" aria-label="Move ${esc(players[p]?.name || '')}">⇄</button>` : ''}</div>`).join('') || '<div class="ff-ph-mem muted">Nobody yet</div>'}
     </div>`;
     body = `<div class="ff-ph-teams">${col(0)}${col(1)}</div>
-      <button class="btn ff-wide" data-team="${1 - t}">Join the ${esc(v.teams[1 - t].name)}s</button>`;
+      <button class="btn ff-wide" data-team="${1 - t}">Join the ${esc(v.teams[1 - t].name)}s</button>
+      <div class="ff-plist"><span>${listLine(v.list, name)}</span><button class="btn" data-a="list">Your own questions</button></div>`;
     if (v.is_host) {
       body += `<div class="ff-rule"><span><b>Fast Money</b> after the last round</span>
         <span class="ff-seg"><button class="${v.fast_rule ? '' : 'on'}" data-rule="0">Off</button><button class="${v.fast_rule ? 'on' : ''}" data-rule="1">On</button></span></div>
@@ -382,6 +513,7 @@ function renderPhone(el, v, ctx) {
     if (a === 'pass') send({ type: 'pass' });
     if (a === 'next') send({ type: 'next' });
     if (a === 'rematch') send({ type: 'rematch' });
+    if (a === 'list') { ui.listOpen = true; ui.listSel = null; renderPhone(el, v, ctx); }
   });
 }
 

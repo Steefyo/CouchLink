@@ -248,3 +248,21 @@ b.ff-f0, b.ff-f1 { color: var(--fc); }
 .ff-ph-scores > div.mine { background: var(--fc-soft); color: var(--fc-ink); }
 .ff-ph-scores span { font-weight: 600; font-size: .95rem; text-align: center; }
 .ff-ph-scores b { font-family: var(--display); font-size: 2rem; }
+
+/* your own questions */
+.ff-listline { color: var(--muted); font-size: 1.05rem; }
+.ff-listline b { color: var(--text); }
+.ff-plist { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font-size: .95rem; }
+.ff-plist .btn { flex: none; }
+.ff-format { margin: 0; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .8rem; word-break: break-word; }
+.ff-list { width: 100%; box-sizing: border-box; font: inherit; font-size: .95rem; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--line);
+  background: var(--surface); color: var(--text); resize: vertical; min-height: 150px; }
+.ff-list:focus { outline: none; border-color: var(--fc); }
+.ff-count { margin: 0; font-size: .9rem; color: var(--muted); }
+.ff-count.bad small { color: var(--ff-bad); }
+.ff-modes { display: flex; flex-direction: column; gap: 6px; }
+.ff-mode { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); cursor: pointer; }
+.ff-mode.off { opacity: .5; cursor: default; }
+.ff-mode input { width: 20px; height: 20px; accent-color: var(--fc); flex: none; }
+.ff-mode span { display: flex; flex-direction: column; }
+.ff-mode small { color: var(--muted); }

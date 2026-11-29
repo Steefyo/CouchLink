@@ -10,6 +10,7 @@
   <img src="phone-teams.png" alt="The host's phone before the start: both families, move buttons and the Fast Money switch" width="200">
   <img src="phone-buzz.png" alt="A phone at the face-off: the question and a giant BUZZ button" width="200">
   <img src="phone-answer.png" alt="The phone that buzzed first: a text box for the answer" width="200">
+  <img src="phone-questions.png" alt="Your own questions: pasted survey lines, a live count and the Mine only / Mix choice" width="200">
   <img src="phone-judge.png" alt="The host's phone: accept or reject an answer the board did not recognise" width="200">
   <img src="phone-answer-night.png" alt="A phone in night mode" width="200">
 </p>
@@ -20,12 +21,29 @@ Both families with their members and scores, the round with its multiplier, and 
 
 ## On your phone
 
-- **Before the start:** both families. Tap **Join the …** to switch; the host can move anyone (bots too) with ⇄ and switch Fast Money off. Any phone starts the game.
+- **Before the start:** both families. Tap **Join the …** to switch; the host can move anyone (bots too) with ⇄ and switch Fast Money off. Anyone can bring **Your own questions** (below). Any phone starts the game.
 - **Face-off:** the two players at the buzzers get a giant BUZZ button (it fires on touch-down).
 - **Your turn:** the question and a text box. Type your answer and tap **Answer** (or press Enter). The phone buzzes when your answer is on the board, and the whole family's phones buzz on a strike.
 - **Not on the board:** your family can **Ask the host to accept** it, or **Take the strike**. The host's phone vibrates and shows **Accept it** / **Reject: strike**.
 - **Won the face-off:** **Play** or **Pass**.
 - After a round anyone taps **Next round**; at the end, **Rematch** goes back to picking families.
+
+## Your own questions
+
+Before the start, any player can tap **Your own questions** and paste a survey, one question per line:
+
+```
+Name a pizza topping | Cheese = 40 | Pepperoni / salami = 30 | Mushrooms = 15 | Olives
+# lines starting with # are comments
+```
+
+The question comes first, then 3 to 8 answers separated by `|`. `= 38` gives an answer its points (1 to 100); answers without points get descending defaults (about 100 in all), and the board always shows the most popular first. `/` adds other wordings that count as the same answer. The phone counts the questions as you type and lists skipped lines with the reason (too few answers, an answer twice, bad points…). Up to 500 questions or 50 kB.
+
+- **Built-in only:** the game's own survey.
+- **Mine only:** just your questions; needs 4, one per round. Fast Money uses what is left (up to five), and the goal shrinks with it (20 points a question); with nothing left it is skipped.
+- **Mix:** your questions and built-in ones take turns, yours first.
+
+The main screen and the other phones only show whose list is in use and how many questions it has ("Ann's questions · 12"); a question appears when its round starts and its answers when they are found. The phone remembers your last list and choice, and a rematch keeps the room's list. Bots have never seen your survey, so they come up with its answers less often.
 
 ## Rules
 
@@ -35,9 +53,9 @@ Both families with their members and scores, the round with its multiplier, and 
 - **Steal:** after three strikes the other family gets one answer. On the board: they win the bank plus that answer. Otherwise the family in control keeps the bank. The bank is multiplied by the round's multiplier.
 - **Typed answers** are matched generously: case, spacing, punctuation, "a/the", plurals and small typos don't matter, each answer has a list of accepted wordings, and a longer answer containing one ("a big beach umbrella") counts. When nothing matches, the host decides; an accepted answer counts as the closest answer still hidden.
 - **Fast Money** (house rule, on by default, simplified): the winning family answers five new questions, one member after another, with no strikes. Each answer scores its points; reaching 100 wins Fast Money. It does not change the final scores, and a tie skips it.
-- The survey: 144 original, family-friendly questions with 4–8 answers each. The "survey" numbers are invented for the game and add up to about 100.
+- The built-in survey: 144 original, family-friendly questions with 4–8 answers each. The "survey" numbers are invented for the game and add up to about 100.
 
-**Bots** can fill empty seats from the lobby and take over for players who leave. Each bot has its own feel for what people say. At the buzzers it waits a few bot steps before buzzing, so people reading the question get a fair chance first. When it answers it either knows (more likely early in a round, less when only the rare answers are left) and names a hidden answer, favouring popular ones and going for the top answer in a face-off, or it says something that isn't on the board, now and then repeating an answer already showing. It always plays after winning a face-off and never appeals; as host it trusts the matcher and rejects. With only bots at the table, the host bot starts the game.
+**Bots** can fill empty seats from the lobby and take over for players who leave. Each bot has its own feel for what people say. At the buzzers it waits a few bot steps before buzzing, so people reading the question get a fair chance first. When it answers it either knows (more likely early in a round, less when only the rare answers are left) and names a hidden answer, favouring popular ones and going for the top answer in a face-off, or it says something that isn't on the board, now and then repeating an answer already showing. It always plays after winning a face-off and never appeals; as host it trusts the matcher and rejects. On a survey of your own it guesses right less often (40% at best). With only bots at the table, the host bot starts the game.
 
 ## Code
 
@@ -46,7 +64,7 @@ Both families with their members and scores, the round with its multiplier, and 
 | Rules (Rust → wasm) | [rust/games/family-feud](../../../rust/games/family-feud/src/lib.rs) |
 | Answer matching | [rust/games/family-feud/src/matcher.rs](../../../rust/games/family-feud/src/matcher.rs) |
 | Survey bank | [rust/games/family-feud/src/survey.txt](../../../rust/games/family-feud/src/survey.txt) |
-| TV and phone renderers | [js/games/family-feud.js](../../../js/games/family-feud.js) |
+| Main screen and phone renderers | [js/games/family-feud.js](../../../js/games/family-feud.js) |
 | Play-through | [tests/e2e/family-feud.mjs](../../../tests/e2e/family-feud.mjs) |
 
 Refresh the screenshots with `node tests/e2e/family-feud.mjs --screenshots`.

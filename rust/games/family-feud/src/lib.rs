@@ -21,6 +21,10 @@
 //! - House rule (on by default): Fast Money. The winning family answers five
 //!   new questions, one member after another, and wins it by reaching 100
 //!   points. It does not change the scores. A tie skips it.
+//! - Your own survey: before the start any player can paste questions
+//!   (`Question | answer = 38 | answer / other wording = 24 | …`) and play
+//!   them only (at least four, one per round) or mixed with the built-in
+//!   bank. Bots don't know those answers and guess right less often.
 //! - Buzz order is action order: the rules never read a clock.
 
 use std::collections::BTreeMap;
@@ -30,7 +34,7 @@ use serde::{Deserialize, Serialize};
 
 pub mod matcher;
 pub mod survey;
-use survey::{bank, Question};
+use survey::{bank, parse_survey, Question};
 
 pub const MULTS: [u32; 4] = [1, 1, 2, 3];
 pub const ROUNDS: usize = MULTS.len();
@@ -38,6 +42,23 @@ pub const MAX_STRIKES: u32 = 3;
 pub const FAST_QS: usize = 5;
 pub const FAST_TARGET: u32 = 100;
 pub const MAX_LEN: usize = 40;
+/// "Mine only" needs a question for every round.
+pub const MIN_MINE: usize = ROUNDS;
+/// How likely a bot is to come up with an answer on a survey it has never seen.
+pub const BOT_CUSTOM_KNOW: f64 = 0.4;
+
+/// Where the questions come from.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ListMode {
+    /// The built-in survey bank.
+    #[default]
+    Builtin,
+    /// Only the pasted questions.
+    Mine,
+    /// The pasted questions first, alternating with built-in ones.
+    Mix,
+}
 
 const FAMILY_NAMES: &[&str] = &[
     "Appleton", "Bramble", "Cobble", "Dimple", "Fiddle", "Goodwin", "Huckle", "Juniper", "Kettle", "Lemon",
@@ -182,8 +203,11 @@ pub struct FastAnswer {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Fast {
     pub team: u8,
-    /// Indices into the bank.
+    /// Question ids (see `State::q_of`).
     pub qs: Vec<usize>,
+    /// Points to reach: 100 for five questions, less for fewer.
+    #[serde(default)]
+    pub target: u32,
     pub answers: Vec<FastAnswer>,
 }
 
@@ -206,12 +230,22 @@ pub struct State {
     pub seats: BTreeMap<String, Seat>,
     /// House rule: Fast Money after the last round.
     pub fast_rule: bool,
-    /// The shuffled question bank and how far into it we are.
+    /// Where questions come from, the pasted ones, who pasted them and how
+    /// many lines were skipped.
+    #[serde(default)]
+    pub mode: ListMode,
+    #[serde(default)]
+    pub custom: Vec<Question>,
+    #[serde(default)]
+    pub list_by: Option<String>,
+    #[serde(default)]
+    pub skipped: u32,
+    /// The shuffled question ids and how far into them we are.
     pub deck: Vec<usize>,
     pub deck_pos: usize,
     /// 0-based round.
     pub round: usize,
-    /// The question on the board (index into the bank).
+    /// The question on the board (see `q_of`).
     pub q: usize,
     pub slots: Vec<Option<Claim>>,
     pub bank: u32,
@@ -252,11 +286,53 @@ impl State {
         self.phase == Phase::Teams && self.teams.iter().all(|t| !t.members.is_empty())
     }
 
-    pub fn question(&self) -> &'static Question {
+    /// A question id: the built-in bank first, then the pasted questions.
+    pub fn q_of(&self, id: usize) -> &Question {
         let b = bank();
+        if id < b.len() { &b[id] } else { &self.custom[id - b.len()] }
+    }
+
+    pub fn is_custom(&self, id: usize) -> bool {
+        id >= bank().len()
+    }
+
+    pub fn question(&self) -> &Question {
         match (&self.fast, self.stage) {
-            (Some(f), Stage::Fast) => &b[f.qs[f.answers.len().min(f.qs.len() - 1)]],
-            _ => &b[self.q],
+            (Some(f), Stage::Fast) => self.q_of(f.qs[f.answers.len().min(f.qs.len() - 1)]),
+            _ => self.q_of(self.q),
+        }
+    }
+
+    /// The question ids of the current list, shuffled.
+    fn fresh_deck(&mut self) -> Vec<usize> {
+        let n = bank().len();
+        let mut built: Vec<usize> = (0..n).collect();
+        self.rng.shuffle(&mut built);
+        let mut mine: Vec<usize> = (n..n + self.custom.len()).collect();
+        self.rng.shuffle(&mut mine);
+        match self.mode {
+            ListMode::Builtin => built,
+            ListMode::Mine if !mine.is_empty() => mine,
+            ListMode::Mine => built,
+            ListMode::Mix => {
+                let mut d = vec![];
+                let mut b = built.into_iter();
+                for m in mine {
+                    d.push(m);
+                    d.extend(b.next());
+                }
+                d.extend(b);
+                d
+            }
+        }
+    }
+
+    /// How many questions the current list holds.
+    pub fn list_size(&self) -> usize {
+        match self.mode {
+            ListMode::Builtin => bank().len(),
+            ListMode::Mine => self.custom.len(),
+            ListMode::Mix => bank().len() + self.custom.len(),
         }
     }
 
@@ -273,9 +349,7 @@ impl State {
 
     fn draw(&mut self) -> usize {
         if self.deck_pos >= self.deck.len() {
-            let mut d: Vec<usize> = (0..bank().len()).collect();
-            self.rng.shuffle(&mut d);
-            self.deck = d;
+            self.deck = self.fresh_deck();
             self.deck_pos = 0;
         }
         self.deck_pos += 1;
@@ -293,7 +367,7 @@ impl State {
 
     fn start_round(&mut self) {
         self.q = self.draw();
-        self.slots = vec![None; bank()[self.q].answers.len()];
+        self.slots = vec![None; self.q_of(self.q).answers.len()];
         self.bank = 0;
         self.strikes = 0;
         self.buzzer = None;
@@ -340,7 +414,7 @@ impl State {
     fn reveal(&mut self, slot: usize, by: u8) -> u32 {
         self.seq += 1;
         self.slots[slot] = Some(Claim { by: Some(by), at: self.seq });
-        bank()[self.q].answers[slot].points
+        self.q_of(self.q).answers[slot].points
     }
 
     /// A typed answer: matched, or held for the host when a person's answer
@@ -377,7 +451,7 @@ impl State {
     fn apply(&mut self, pid: &str, text: String, outcome: Outcome, slot: Option<usize>) {
         let hit = matches!(outcome, Outcome::Hit | Outcome::Accepted);
         let team = self.team_of(pid).unwrap_or(0);
-        let q = self.question();
+        let q = self.question().clone();
         let points = if hit { slot.map_or(0, |s| q.answers[s].points) } else { 0 };
         self.seq += 1;
         self.last = Some(Said { seq: self.seq, pid: pid.to_string(), text: text.clone(), outcome, slot, points });
@@ -401,7 +475,7 @@ impl State {
                 if f.answers.len() >= f.qs.len() {
                     self.phase = Phase::Over;
                     self.seq += 1;
-                    if f.total() >= FAST_TARGET {
+                    if f.total() >= f.target {
                         let t = f.team;
                         for m in self.teams[t as usize].members.clone() {
                             self.seats.get_mut(&m).unwrap().wins += 1;
@@ -524,9 +598,12 @@ impl State {
         self.last = None;
         self.seq += 1;
         match self.winner {
-            Some(t) if self.fast_rule => {
-                let qs = (0..FAST_QS).map(|_| self.draw()).collect();
-                self.fast = Some(Fast { team: t, qs, answers: vec![] });
+            // A short list of your own may have nothing left for Fast Money.
+            Some(t) if self.fast_rule && self.fast_left() > 0 => {
+                let k = self.fast_left();
+                let qs = (0..k).map(|_| self.draw()).collect();
+                let target = (FAST_TARGET * k as u32).div_ceil(FAST_QS as u32);
+                self.fast = Some(Fast { team: t, qs, target, answers: vec![] });
                 self.stage = Stage::Fast;
                 self.teams[t as usize].next = 0;
                 self.answerer = self.take_turn(t);
@@ -537,7 +614,22 @@ impl State {
         }
     }
 
+    /// Questions for Fast Money: five, or what a list of your own has left.
+    fn fast_left(&self) -> usize {
+        if self.mode == ListMode::Mine {
+            FAST_QS.min(self.deck.len().saturating_sub(self.deck_pos))
+        } else {
+            FAST_QS
+        }
+    }
+
     fn begin(&mut self) {
+        // A fresh deck when this game would run out (no repeats in a game).
+        let need = (ROUNDS + FAST_QS).min(self.list_size());
+        if self.deck.len().saturating_sub(self.deck_pos) < need {
+            self.deck = self.fresh_deck();
+            self.deck_pos = 0;
+        }
         for t in self.teams.iter_mut() {
             t.score = 0;
         }
@@ -559,6 +651,8 @@ pub enum Action {
     Move { pid: String, team: u8 },
     /// Teams, the host: the Fast Money house rule.
     Rule { fast: bool },
+    /// Teams, anyone: your own survey (`text`, see `survey::parse_survey`).
+    Custom { mode: ListMode, text: String },
     Start,
     Buzz,
     /// A typed answer from a phone.
@@ -624,6 +718,10 @@ impl Game for FamilyFeud {
             teams,
             seats,
             fast_rule: true,
+            mode: ListMode::Builtin,
+            custom: vec![],
+            list_by: None,
+            skipped: 0,
             deck: vec![],
             deck_pos: 0,
             round: 0,
@@ -670,6 +768,24 @@ impl Game for FamilyFeud {
                 if host {
                     state.fast_rule = fast;
                 }
+            }
+            (Phase::Teams, Action::Custom { mode, text }) => {
+                let (custom, bad) = if mode == ListMode::Builtin { (vec![], vec![]) } else { parse_survey(&text) };
+                let enough = match mode {
+                    ListMode::Builtin => true,
+                    ListMode::Mine => custom.len() >= MIN_MINE,
+                    ListMode::Mix => !custom.is_empty(),
+                };
+                if !enough || (mode == state.mode && custom == state.custom) {
+                    return;
+                }
+                state.list_by = (mode != ListMode::Builtin).then(|| pid.to_string());
+                state.skipped = bad.len() as u32;
+                state.custom = custom;
+                state.mode = mode;
+                // A new list: deal from it from now on.
+                state.deck.clear();
+                state.deck_pos = 0;
             }
             (Phase::Teams, Action::Start) => {
                 if state.can_start() {
@@ -795,7 +911,7 @@ impl Game for FamilyFeud {
 
     fn public_view(state: &State) -> Public {
         let in_round = !matches!(state.phase, Phase::Teams | Phase::Over) && state.stage != Stage::Fast;
-        let q = (in_round || state.phase == Phase::Over && !state.slots.is_empty() && state.fast.is_none()).then(|| &bank()[state.q]);
+        let q = (in_round || state.phase == Phase::Over && !state.slots.is_empty() && state.fast.is_none()).then(|| state.q_of(state.q));
         let slots = q
             .map(|q| {
                 state
@@ -811,13 +927,13 @@ impl Game for FamilyFeud {
             .unwrap_or_default();
         let fast = state.fast.as_ref().map(|f| PubFast {
             team: f.team,
-            question: (state.phase != Phase::Over && f.answers.len() < f.qs.len()).then(|| bank()[f.qs[f.answers.len()]].text.clone()),
+            question: (state.phase != Phase::Over && f.answers.len() < f.qs.len()).then(|| state.q_of(f.qs[f.answers.len()]).text.clone()),
             k: f.answers.len(),
             of: f.qs.len(),
             answers: f.answers.clone(),
             total: f.total(),
-            target: FAST_TARGET,
-            won: f.total() >= FAST_TARGET,
+            target: f.target,
+            won: f.total() >= f.target,
         });
         Public {
             phase: state.phase,
@@ -842,6 +958,13 @@ impl Game for FamilyFeud {
             fast,
             winner: state.winner,
             fast_rule: state.fast_rule,
+            list: PubList {
+                mode: state.mode,
+                count: state.custom.len(),
+                size: state.list_size(),
+                by: state.list_by.clone(),
+                skipped: state.skipped,
+            },
             can_start: state.can_start(),
             seq: state.seq,
             strike_seq: state.strike_seq,
@@ -900,11 +1023,17 @@ fn move_to(state: &mut State, pid: &str, team: u8) {
 /// mind first), or something that is not on the board.
 fn bot_guess(state: &mut State, pid: &str) -> String {
     let acc = state.seats[pid].acc;
-    let q = state.question();
+    let q = state.question().clone();
     let revealed = state.revealed();
     let hidden: Vec<usize> = (0..q.answers.len()).filter(|&i| !revealed[i]).collect();
-    // The last few answers are harder to think of.
-    let p_know = (acc - 0.06 * (q.answers.len() - hidden.len()) as f64).clamp(0.15, 0.9);
+    // The last few answers are harder to think of; a survey of your own
+    // is new to the bot, so it only guesses right now and then.
+    let qid = match (&state.fast, state.stage) {
+        (Some(f), Stage::Fast) => f.qs[f.answers.len().min(f.qs.len() - 1)],
+        _ => state.q,
+    };
+    let base = if state.is_custom(qid) { BOT_CUSTOM_KNOW } else { acc };
+    let p_know = (base - 0.06 * (q.answers.len() - hidden.len()) as f64).clamp(0.15, 0.9);
     let face = matches!(state.stage, Stage::FaceFirst | Stage::FaceSecond);
     if !hidden.is_empty() && state.rng.chance(p_know) {
         let w: Vec<u32> = hidden.iter().map(|&i| if face { q.answers[i].points.pow(2) } else { q.answers[i].points + 5 }).collect();
@@ -947,6 +1076,17 @@ pub struct PubSlot {
     pub points: Option<u32>,
     pub by: Option<u8>,
     pub at: u32,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct PubList {
+    pub mode: ListMode,
+    /// How many pasted questions.
+    pub count: usize,
+    /// How many questions the deal draws from.
+    pub size: usize,
+    pub by: Option<String>,
+    pub skipped: u32,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -993,6 +1133,8 @@ pub struct Public {
     pub fast: Option<PubFast>,
     pub winner: Option<u8>,
     pub fast_rule: bool,
+    /// Which questions are in use, and how many (never what they are).
+    pub list: PubList,
     pub can_start: bool,
     pub seq: u32,
     pub strike_seq: u32,

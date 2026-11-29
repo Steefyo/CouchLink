@@ -134,7 +134,6 @@ async function type(phone, text) {
       await s.theme('day');
     }
 
-    console.log('  played: face-off, hit, judged');
     // ---- more strikes, then family 1 steals
     while (g.stage !== 'steal') {
       const n = g.strikes;
@@ -206,6 +205,59 @@ async function type(phone, text) {
     console.log(`bots found answers: ${botHits > 0}`);
     assert.deepEqual(errorsIn(s), [], 'no page errors');
     console.log('one phone with bots: ok');
+  } finally {
+    await s.close();
+  }
+}
+
+// ------------------------------------------------- your own questions
+{
+  const s = await startSession({ players: 2, game: 'family-feud' });
+  const [ann, ben] = s.phones;
+  try {
+    const mine = Array.from({ length: 4 }, (_, i) => `Name a gizmo in drawer ${i} | Zorbleflax${i} = 40 | Quintaroo${i} / blue gadget${i} = 30 | Vexelplum${i} = 20 | Mirtlewog${i}`);
+    const text = `# our party\n${mine.join('\n')}\nOops | just one\n`;
+    await ann.click('[data-a="list"]');
+    await ann.until(`document.querySelector('.ff-list')`);
+    await ann.eval(`(() => { const t = document.querySelector('.ff-list'); t.value = ${JSON.stringify(text)}; t.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await ann.until(`document.querySelector('.ff-count').innerText.includes('4 questions') && document.querySelector('.ff-count').innerText.includes('1 skipped')`);
+    await ann.until(`!document.querySelector('input[value="mine"]').disabled`);
+    await ann.click('input[value="mine"]');
+    if (DOCS) await ann.shot(`${DOCS}/phone-questions.png`);
+    await ann.click('[data-l="use"]');
+    await s.tv.until(`document.querySelector('.ff-listline')?.innerText.includes("Ann's questions · 4")`);
+    assert.ok(await ann.eval(`JSON.parse(localStorage.getItem('couchlink.family-feud.custom')).mode === 'mine'`), 'the phone remembers the list');
+    for (const tab of [s.tv, ben]) {
+      const t = await tab.eval('document.body.innerText');
+      assert.ok(!/Zorbleflax|gizmo in drawer/i.test(t), 'pasted questions stay hidden before play');
+    }
+    await ben.until(`document.querySelector('.ff-plist')?.innerText.includes("Ann's questions")`);
+    await ben.click('[data-a="start"]:not([disabled])');
+    for (let r = 0; r < 2; r++) {
+      let g = await waitState(s, (x) => x.round === r && x.phase === 'buzz', 15000, `round ${r + 1}`);
+      await s.tv.until(`/gizmo in drawer/.test(document.querySelector('.ff-q')?.innerText || '')`);
+      assert.ok(!/Zorbleflax|Quintaroo/i.test(await s.tv.eval(`document.querySelector('.ff-tv').innerText`)), 'answers hidden until said');
+      const pid = await pidsOf(s);
+      const phoneOf = { [pid.Ann]: ann, [pid.Ben]: ben };
+      const face = phoneOf[g.face[0]];
+      await face.click('.ff-buzz');
+      await type(face, g.custom[g.q - BANK.length].answers[0].text.toLowerCase() + 's');
+      g = await waitState(s, (x) => x.phase === 'choose');
+      await face.click('[data-a="play"]');
+      while (g.phase !== 'round_end') {
+        g = await waitState(s, (x) => x.phase === 'answer' || x.phase === 'round_end');
+        if (g.phase === 'round_end') break;
+        const i = g.slots.findIndex((x) => !x);
+        const a = g.custom[g.q - BANK.length].answers[i];
+        await type(phoneOf[g.answerer], a.alts[a.alts.length - 1].toUpperCase());
+        await waitState(s, (x) => x.slots.filter(Boolean).length > g.slots.filter(Boolean).length || x.phase === 'round_end');
+        g = await stateOf(s);
+      }
+      await s.tv.until(`/Mirtlewog/i.test(document.querySelector('.ff-board').innerText)`);
+      await ann.click('[data-a="next"]');
+    }
+    assert.deepEqual(errorsIn(s), [], 'no page errors');
+    console.log('your own questions: ok');
   } finally {
     await s.close();
   }
