@@ -32,7 +32,7 @@ ICONS = {
     'uno': '🟥', 'texas-holdem': '♠️', 'blackjack': '🂡', 'baccarat': '💎', 'roulette': '🔴', 'bingo': '🔢',
     'yahtzee': '🎲', 'ludo': '🏠', 'backgammon': '⚖️', 'liars-dice': '🤥', 'rps': '✂️', 'trivia': '❓',
     'game-show': '🎤', 'werewolf': '🐺', 'scrabble': '🔤', 'rummikub': '🀄',
-    'card-draft': '🍣', 'spell-duel': '🪄',
+    'card-draft': '🧺', 'spell-duel': '🪄',
     'game-of-life': '🚗', 'ganzenbord': '🪿', 'connect-four': '🟡', 'guess-who': '🧑', 'hangman': '🪢',
     'mastermind': '🧠', 'clue': '🔎', 'checkers': '⛀', 'hitster': '🎵', 'horse-race': '🏇', 'labyrinth': '🧭',
     'bridge': '🌉', 'rummy': '🃑', 'crazy-eights': '8️⃣', 'old-maid': '👵', 'codenames': '🕵️',
