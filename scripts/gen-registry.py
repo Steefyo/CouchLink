@@ -10,7 +10,7 @@ ORDER = [
     ('uno', 'UNO'), ('texas-holdem', "Texas Hold'em"), ('blackjack', 'Blackjack'), ('baccarat', 'Baccarat'),
     ('roulette', 'Roulette'), ('bingo', 'Bingo'), ('yahtzee', 'Yahtzee'), ('ludo', 'Ludo'),
     ('backgammon', 'Backgammon'), ('liars-dice', "Liar's Dice"), ('rps', 'Rock Paper Scissors'),
-    ('trivia', 'Trivia'), ('game-show', 'Game Show'), ('word-spies', 'Word Spies'), ('werewolf', 'Werewolf'),
+    ('trivia', 'Trivia'), ('game-show', 'Game Show'), ('codenames', 'Codenames'), ('werewolf', 'Werewolf'),
     ('scrabble', 'Scrabble'), ('rummikub', 'Rummikub'), ('card-draft', 'Card Draft'), ('spell-duel', 'Spell Duel'),
     ('game-of-life', 'The Game of Life'), ('ganzenbord', 'Ganzenbord'), ('connect-four', 'Connect 4'),
     ('guess-who', 'Guess Who'), ('hangman', 'Hangman'), ('mastermind', 'Mastermind'), ('clue', 'Clue'),
@@ -30,7 +30,7 @@ ICONS = {
     'go': '⚫', 'snakes-ladders': '🐍',
     'uno': '🟥', 'texas-holdem': '♠️', 'blackjack': '🂡', 'baccarat': '💎', 'roulette': '🔴', 'bingo': '🔢',
     'yahtzee': '🎲', 'ludo': '🏠', 'backgammon': '⚖️', 'liars-dice': '🤥', 'rps': '✂️', 'trivia': '❓',
-    'game-show': '🎤', 'word-spies': '🕵️', 'werewolf': '🐺', 'scrabble': '🔤', 'rummikub': '🀄',
+    'game-show': '🎤', 'werewolf': '🐺', 'scrabble': '🔤', 'rummikub': '🀄',
     'card-draft': '🍣', 'spell-duel': '🪄',
     'game-of-life': '🚗', 'ganzenbord': '🪿', 'connect-four': '🟡', 'guess-who': '🧑', 'hangman': '🪢',
     'mastermind': '🧠', 'clue': '🔎', 'checkers': '⛀', 'hitster': '🎵', 'horse-race': '🏇', 'labyrinth': '🧭',
@@ -48,7 +48,7 @@ CATEGORIES = [
     ('dice', 'Dice', ['yahtzee', 'liars-dice', 'horse-race']),
     ('tiles', 'Tiles & words', ['triominos', 'dominoes', 'rummikub', 'scrabble', 'hangman', 'lingo', 'wordle']),
     ('party', 'Party & quiz', ['trivia', 'game-show', 'millionaire', 'family-feud', 'wheel-of-fortune', 'codenames',
-        'word-spies', 'werewolf', 'bingo', 'hitster', 'rps']),
+        'werewolf', 'bingo', 'hitster', 'rps']),
 ]
 
 p = 'js/games/index.js'

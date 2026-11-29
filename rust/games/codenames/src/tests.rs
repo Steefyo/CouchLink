@@ -3,7 +3,7 @@ use couchlink_core::{bot_playout, json_action, json_bot_step, json_private_view,
 use serde_json::{json, Value};
 
 fn act_on(s: &mut State, pid: &str, a: Value) {
-    WordSpies::action(s, pid, serde_json::from_value(a).unwrap());
+    Codenames::action(s, pid, serde_json::from_value(a).unwrap());
 }
 
 /// `act!(&mut s, pid, json)`, where pid may borrow `s`.
@@ -20,7 +20,7 @@ fn bots(n: usize) -> Vec<Player> {
 
 /// 4 players: blue = a, c (spy a); orange = b, d (spy b). Dealt.
 fn dealt(seed: u64) -> State {
-    let mut s = WordSpies::setup(&players(4), seed);
+    let mut s = Codenames::setup(&players(4), seed);
     act!(&mut s, "a", json!({"type": "start"}));
     assert_eq!(s.phase, Phase::Clue);
     s
@@ -87,7 +87,7 @@ fn key_has_the_right_counts() {
 #[test]
 fn teams_are_balanced_with_spymasters() {
     for n in 4..=8 {
-        let s = WordSpies::setup(&players(n), 1);
+        let s = Codenames::setup(&players(n), 1);
         let (a, b) = (s.teams[0].members.len(), s.teams[1].members.len());
         assert!(a.abs_diff(b) <= 1 && a + b == n);
         assert!(s.teams.iter().all(|t| t.spy.as_ref().is_some_and(|x| t.members.contains(x))));
@@ -98,7 +98,7 @@ fn teams_are_balanced_with_spymasters() {
 
 #[test]
 fn swapping_teams_and_spymasters() {
-    let mut s = WordSpies::setup(&players(4), 1);
+    let mut s = Codenames::setup(&players(4), 1);
     // a (blue spy) moves to orange: c becomes blue's spy.
     act!(&mut s, "a", json!({"type": "team", "team": 1}));
     assert_eq!(s.teams[0].members, vec!["c"]);
@@ -210,7 +210,7 @@ fn ending_the_turn_needs_one_guess_first() {
 
 #[test]
 fn the_whole_team_must_agree() {
-    let mut s = WordSpies::setup(&players(6), 8); // blue a c e, orange b d f
+    let mut s = Codenames::setup(&players(6), 8); // blue a c e, orange b d f
     act!(&mut s, "a", json!({"type": "start"}));
     let t = s.turn;
     give_clue(&mut s, 2);
@@ -274,7 +274,7 @@ fn finding_every_word_wins_then_rematch() {
     }
     assert_eq!(s.winner, Some(t));
     assert_eq!(s.end, Some(End::Words));
-    let pv = serde_json::to_value(WordSpies::public_view(&s)).unwrap();
+    let pv = serde_json::to_value(Codenames::public_view(&s)).unwrap();
     assert!(pv["cards"].as_array().unwrap().iter().all(|c| !c["kind"].is_null()), "the key shows once it is over");
 
     let starter = s.starter;
@@ -306,7 +306,7 @@ fn regroup_goes_back_to_teams() {
 fn tv_never_sees_the_key() {
     let mut s = dealt(12);
     for step in 0..4 {
-        let v = serde_json::to_value(WordSpies::public_view(&s)).unwrap();
+        let v = serde_json::to_value(Codenames::public_view(&s)).unwrap();
         let text = v.to_string();
         assert!(!text.contains("\"key\""));
         for (i, c) in v["cards"].as_array().unwrap().iter().enumerate() {
@@ -318,7 +318,7 @@ fn tv_never_sees_the_key() {
         }
         // Guessers and spectators get no key either.
         for pid in [guesser(&s, 0), guesser(&s, 1), "zz".to_string()] {
-            let p = serde_json::to_value(WordSpies::private_view(&s, &pid)).unwrap();
+            let p = serde_json::to_value(Codenames::private_view(&s, &pid)).unwrap();
             assert!(p.get("key").is_none(), "{pid}");
         }
         // Each step: a clue and one own word.
@@ -333,14 +333,14 @@ fn tv_never_sees_the_key() {
 fn spymasters_see_the_key() {
     let s = dealt(13);
     for t in 0..2 {
-        let p = serde_json::to_value(WordSpies::private_view(&s, &spy(&s, t))).unwrap();
+        let p = serde_json::to_value(Codenames::private_view(&s, &spy(&s, t))).unwrap();
         assert_eq!(p["role"], "spymaster");
         assert_eq!(p["key"].as_array().unwrap().len(), 25);
         assert_eq!(p["team"], t);
     }
-    let g = serde_json::to_value(WordSpies::private_view(&s, &guesser(&s, 0))).unwrap();
+    let g = serde_json::to_value(Codenames::private_view(&s, &guesser(&s, 0))).unwrap();
     assert_eq!(g["role"], "guesser");
-    let spect = serde_json::to_value(WordSpies::private_view(&s, "zz")).unwrap();
+    let spect = serde_json::to_value(Codenames::private_view(&s, "zz")).unwrap();
     assert_eq!(spect["spectator"], true);
 }
 
@@ -367,27 +367,27 @@ fn bot_guessers_follow_the_clue() {
     let mut s = dealt(14);
     let t = s.turn;
     let sp = spy(&s, t);
-    let a = WordSpies::bot(&mut s, &sp).unwrap();
-    WordSpies::action(&mut s, &sp, a);
+    let a = Codenames::bot(&mut s, &sp).unwrap();
+    Codenames::action(&mut s, &sp, a);
     let clue = s.clue.clone().unwrap().word;
     let g = guesser(&s, t);
-    let Some(Action::Vote { card }) = WordSpies::bot(&mut s, &g) else { panic!("bot should vote") };
+    let Some(Action::Vote { card }) = Codenames::bot(&mut s, &g) else { panic!("bot should vote") };
     assert!(tags_of(&s.words[card as usize]).contains(&clue.as_str()));
     // The other team's bots and the spymaster wait.
     let other = guesser(&s, 1 - t);
-    assert!(WordSpies::bot(&mut s, &other).is_none());
-    assert!(WordSpies::bot(&mut s, &sp).is_none());
+    assert!(Codenames::bot(&mut s, &other).is_none());
+    assert!(Codenames::bot(&mut s, &sp).is_none());
 }
 
 #[test]
 fn bot_guessers_go_along_with_teammates() {
-    let mut s = WordSpies::setup(&players(6), 15);
+    let mut s = Codenames::setup(&players(6), 15);
     act!(&mut s, "a", json!({"type": "start"}));
     let t = s.turn;
     give_clue(&mut s, 2);
     let g = s.teams[t as usize].guessers();
     act!(&mut s, &g[0], json!({"type": "vote", "card": 3}));
-    let a = WordSpies::bot(&mut s, &g[1]);
+    let a = Codenames::bot(&mut s, &g[1]);
     assert!(matches!(a, Some(Action::Vote { card: 3 })), "{a:?}");
 }
 
@@ -397,11 +397,11 @@ fn bots_guess_human_clues_cautiously() {
     let t = s.turn;
     give_clue(&mut s, 3); // a nonsense word the bots cannot place
     let g = guesser(&s, t);
-    let a = WordSpies::bot(&mut s, &g).unwrap();
-    WordSpies::action(&mut s, &g, a);
+    let a = Codenames::bot(&mut s, &g).unwrap();
+    Codenames::action(&mut s, &g, a);
     if s.phase == Phase::Guess && s.turn == t {
         // After its one careful guess it ends the turn.
-        assert!(matches!(WordSpies::bot(&mut s, &g), Some(Action::Vote { card: PASS })));
+        assert!(matches!(Codenames::bot(&mut s, &g), Some(Action::Vote { card: PASS })));
     }
     // A known word links by its associations: "ocean" fits sea words.
     assert!(fit("shark", "ocean") > 0);
@@ -415,9 +415,9 @@ fn bots_play_whole_games() {
     let mut assassins = 0;
     for seed in 0..60 {
         for n in [4, 5, 8] {
-            let mut s = WordSpies::setup(&bots(n), seed);
+            let mut s = Codenames::setup(&bots(n), seed);
             let pids = s.order.clone();
-            let steps = bot_playout::<WordSpies>(&mut s, &pids, 2000);
+            let steps = bot_playout::<Codenames>(&mut s, &pids, 2000);
             assert_eq!(s.phase, Phase::Over, "seed {seed} n {n} after {steps} steps");
             wins[s.winner.unwrap() as usize] += 1;
             if s.end == Some(End::Assassin) { assassins += 1; }
@@ -431,10 +431,10 @@ fn bots_play_whole_games() {
 fn bots_wait_for_humans_to_start() {
     let mut ps = bots(4);
     ps[0].bot = false;
-    let mut s = WordSpies::setup(&ps, 1);
+    let mut s = Codenames::setup(&ps, 1);
     let json = serde_json::to_string(&s).unwrap();
     for p in ["b", "c", "d"] {
-        assert!(json_bot_step::<WordSpies>(&json, p).unwrap().is_none());
+        assert!(json_bot_step::<Codenames>(&json, p).unwrap().is_none());
     }
     act!(&mut s, "a", json!({"type": "start"}));
     let pids = s.order.clone();
@@ -443,21 +443,296 @@ fn bots_wait_for_humans_to_start() {
     if t == 0 {
         give_clue(&mut s, 2);
     }
-    bot_playout::<WordSpies>(&mut s, &pids[1..], 50);
+    bot_playout::<Codenames>(&mut s, &pids[1..], 50);
     assert!(s.phase == Phase::Over || (s.turn == 0 && s.phase == Phase::Clue), "waits for the human spymaster");
 }
 
 #[test]
 fn json_bridge_round_trip() {
-    let st = json_setup::<WordSpies>(r#"[{"pid":"a","name":"A"},{"pid":"b"},{"pid":"c"},{"pid":"d","bot":true}]"#, 9).unwrap();
-    let st = json_action::<WordSpies>(&st, "a", r#"{"type":"start"}"#).unwrap();
-    assert!(json_action::<WordSpies>(&st, "a", r#"{"type":"nonsense"}"#).is_err());
+    let st = json_setup::<Codenames>(r#"[{"pid":"a","name":"A"},{"pid":"b"},{"pid":"c"},{"pid":"d","bot":true}]"#, 9).unwrap();
+    let st = json_action::<Codenames>(&st, "a", r#"{"type":"start"}"#).unwrap();
+    assert!(json_action::<Codenames>(&st, "a", r#"{"type":"nonsense"}"#).is_err());
     let s: State = serde_json::from_str(&st).unwrap();
     assert_eq!(serde_json::to_string(&s).unwrap(), st);
-    let pv: Value = serde_json::from_str(&json_public_view::<WordSpies>(&st).unwrap()).unwrap();
+    let pv: Value = serde_json::from_str(&json_public_view::<Codenames>(&st).unwrap()).unwrap();
     assert_eq!(pv["phase"], "clue");
     assert_eq!(pv["cards"].as_array().unwrap().len(), 25);
-    let me: Value = serde_json::from_str(&json_private_view::<WordSpies>(&st, "a").unwrap()).unwrap();
+    let me: Value = serde_json::from_str(&json_private_view::<Codenames>(&st, "a").unwrap()).unwrap();
     assert_eq!(me["role"], "spymaster");
     assert_eq!(me["key"].as_array().unwrap().len(), 25);
 }
+
+// ------------------------------------------------------------- word lists
+
+/// 30 words the built-in list does not know, so they have no tags.
+const THIRTY: &str = "pikachu, gandalf, zeppelin, origami, kimono, tsunami, yeti, sudoku, karaoke, bonsai,
+haiku, wasabi, tofu, emoji, avocado, burrito, nacho, pretzel, dumpling, croissant,
+macaron, espresso, lasagna, falafel, quinoa, kombucha, tiramisu, meringue, nougat, ninja";
+
+fn thirty() -> Vec<String> {
+    parse_word_list(THIRTY).0
+}
+
+fn set_list(s: &mut State, pid: &str, mode: &str, text: &str) {
+    act!(s, pid, json!({"type": "words", "mode": mode, "text": text}));
+}
+
+#[test]
+fn the_test_list_is_unknown_to_the_bots() {
+    let w = thirty();
+    assert_eq!(w.len(), 30);
+    assert!(w.iter().all(|x| entry(x).is_none() && tags_of(x).is_empty()), "pick words without tags");
+}
+
+#[test]
+fn parsing_word_lists() {
+    let (ok, bad) = parse_word_list("  Apple, banana ,CHERRY\napple\n\nBanana; date ");
+    assert_eq!(ok, ["apple", "banana", "cherry", "date"], "trimmed, lower case, duplicates gone");
+    assert!(bad.is_empty());
+    // Without commas or new lines, spaces separate.
+    assert_eq!(parse_word_list("ice cream  hot\tdog").0, ["ice", "cream", "hot", "dog"]);
+    // With them, short phrases and hyphens are fine; inner spaces collapse.
+    assert_eq!(parse_word_list("ice   cream, hot dog, t-rex, Crème Brûlée").0, ["ice cream", "hot dog", "t-rex", "crème brûlée"]);
+    let (ok, bad) = parse_word_list("ok, a, r2d2, rock'n'roll, -dash, dash-, two  -  hyphen, double--dash, abcdefghijklmnopqrstu, abcdefghijklmnopqrst, x y");
+    assert_eq!(ok, ["ok", "abcdefghijklmnopqrst", "x y"]);
+    assert_eq!(bad.len(), 8, "{bad:?}");
+    assert!(parse_word_list("").0.is_empty());
+    assert!(parse_word_list(" , ,\n ").1.is_empty(), "empty entries are not errors");
+    // Long pastes are capped.
+    let letter = |n: usize| (b'a' + (n % 26) as u8) as char;
+    let many: Vec<String> = (0..1000).map(|i| [letter(i / 676), letter(i / 26), letter(i)].iter().collect()).collect();
+    assert_eq!(parse_word_list(&many.join(",")).0.len(), MAX_CUSTOM);
+    for w in ["ab", "ice cream", "t-rex", "über"] {
+        assert!(word_ok(w), "{w}");
+    }
+    for w in ["a", "", "ice  cream", " ice", "t-", "a1", "o'clock"] {
+        assert!(!word_ok(w), "{w}");
+    }
+}
+
+#[test]
+fn list_modes_and_the_minimum() {
+    let mut s = Codenames::setup(&players(4), 21);
+    assert_eq!(s.mode, ListMode::Builtin);
+    let w = thirty();
+    // Mine needs 25 good words: 24 is not enough, and bad entries do not count.
+    let short = w[..24].join(", ") + ", r2d2, x";
+    set_list(&mut s, "c", "mine", &short);
+    assert_eq!(s.mode, ListMode::Builtin);
+    assert!(s.custom.is_empty());
+    set_list(&mut s, "c", "mine", &(w[..25].join(", ") + ", r2d2"));
+    assert_eq!(s.mode, ListMode::Mine);
+    assert_eq!(s.custom.len(), 25);
+    assert_eq!(s.skipped, 1);
+    assert_eq!(s.list_by.as_deref(), Some("c"));
+    // Mix needs one word.
+    set_list(&mut s, "d", "mix", " ,, ");
+    assert_eq!(s.mode, ListMode::Mine, "unchanged");
+    set_list(&mut s, "d", "mix", "pikachu");
+    assert_eq!(s.mode, ListMode::Mix);
+    assert_eq!(s.custom, ["pikachu"]);
+    assert_eq!(s.list_size(), words().len() + 1);
+    // Built-in forgets the pasted words.
+    set_list(&mut s, "a", "builtin", THIRTY);
+    assert_eq!(s.mode, ListMode::Builtin);
+    assert!(s.custom.is_empty() && s.list_by.is_none());
+    // Unseated pids, unknown modes and later phases do nothing.
+    set_list(&mut s, "zz", "mine", THIRTY);
+    assert_eq!(s.mode, ListMode::Builtin);
+    assert!(serde_json::from_value::<Action>(json!({"type": "words", "mode": "theirs", "text": THIRTY})).is_err());
+    act!(&mut s, "a", json!({"type": "start"}));
+    set_list(&mut s, "a", "mine", THIRTY);
+    assert_eq!(s.mode, ListMode::Builtin);
+}
+
+
+#[test]
+fn mine_deals_only_my_words_and_rematch_keeps_the_list() {
+    let w = thirty();
+    for seed in 0..30 {
+        let mut s = Codenames::setup(&players(4), seed);
+        set_list(&mut s, "b", "mine", THIRTY);
+        act!(&mut s, "a", json!({"type": "start"}));
+        assert_eq!(s.words.len(), CARDS);
+        assert!(s.words.iter().all(|x| w.contains(x)), "seed {seed}: {:?}", s.words);
+        let mut u = s.words.clone();
+        u.sort();
+        u.dedup();
+        assert_eq!(u.len(), CARDS);
+        // End the round and rematch: same list, the 5 unused words come in.
+        let a = cards_of(&s, Kind::Assassin)[0];
+        give_clue(&mut s, 1);
+        vote(&mut s, a);
+        let old = s.words.clone();
+        act!(&mut s, "a", json!({"type": "rematch"}));
+        assert_eq!(s.mode, ListMode::Mine);
+        assert!(s.words.iter().all(|x| w.contains(x)));
+        let fresh: Vec<&String> = w.iter().filter(|x| !old.contains(x)).collect();
+        assert!(fresh.iter().all(|x| s.words.contains(x)), "seed {seed}: unused words come first");
+        // Regroup keeps it too.
+        give_clue(&mut s, 1);
+        let a = cards_of(&s, Kind::Assassin)[0];
+        vote(&mut s, a);
+        act!(&mut s, "a", json!({"type": "regroup"}));
+        assert_eq!(s.mode, ListMode::Mine);
+        assert_eq!(s.custom.len(), 30);
+    }
+}
+
+#[test]
+fn exactly_25_words_deal_again_after_a_rematch() {
+    let w = thirty();
+    let mut s = Codenames::setup(&players(4), 3);
+    set_list(&mut s, "a", "mine", &w[..25].join(" "));
+    act!(&mut s, "a", json!({"type": "start"}));
+    let a = cards_of(&s, Kind::Assassin)[0];
+    give_clue(&mut s, 1);
+    vote(&mut s, a);
+    act!(&mut s, "a", json!({"type": "rematch"}));
+    let mut got = s.words.clone();
+    got.sort();
+    let mut want = w[..25].to_vec();
+    want.sort();
+    assert_eq!(got, want);
+}
+
+#[test]
+fn mix_deals_from_both() {
+    let w = thirty();
+    for seed in 0..30 {
+        let mut s = Codenames::setup(&players(4), seed);
+        set_list(&mut s, "a", "mix", THIRTY);
+        act!(&mut s, "a", json!({"type": "start"}));
+        let mine = s.words.iter().filter(|x| w.contains(x)).count();
+        assert_eq!(mine, MIX_CUSTOM, "seed {seed}");
+        assert!(s.words.iter().filter(|x| !w.contains(x)).all(|x| entry(x).is_some()), "the rest is built-in");
+        let mut u = s.words.clone();
+        u.sort();
+        u.dedup();
+        assert_eq!(u.len(), CARDS);
+    }
+    // A few words: all of them, plus built-in ones; a custom word that is
+    // also built-in is not dealt twice.
+    let mut s = Codenames::setup(&players(4), 4);
+    set_list(&mut s, "a", "mix", "pikachu, Apple, gandalf");
+    act!(&mut s, "a", json!({"type": "start"}));
+    for x in ["pikachu", "apple", "gandalf"] {
+        assert_eq!(s.words.iter().filter(|y| *y == x).count(), 1, "{x}");
+    }
+    // Built-in never deals custom words.
+    let mut s = Codenames::setup(&players(4), 5);
+    set_list(&mut s, "a", "builtin", THIRTY);
+    act!(&mut s, "a", json!({"type": "start"}));
+    assert!(s.words.iter().all(|x| entry(x).is_some()));
+}
+
+#[test]
+fn nobody_sees_the_list_before_the_deal() {
+    let mut s = Codenames::setup(&players(4), 6);
+    set_list(&mut s, "b", "mine", THIRTY);
+    let pv = serde_json::to_value(Codenames::public_view(&s)).unwrap();
+    assert_eq!(pv["list"]["mode"], "mine");
+    assert_eq!(pv["list"]["size"], 30);
+    assert_eq!(pv["list"]["custom"], 30);
+    assert_eq!(pv["list"]["by"], "b");
+    let mut texts = vec![pv.to_string()];
+    for p in ["a", "b", "c", "d", "zz"] {
+        texts.push(serde_json::to_value(Codenames::private_view(&s, p)).unwrap().to_string());
+    }
+    for t in &texts {
+        for x in thirty() {
+            assert!(!t.contains(&x), "{x} leaked: {t}");
+        }
+    }
+    // Once dealt, the TV shows the 25 on the board and still not the other 5.
+    act!(&mut s, "a", json!({"type": "start"}));
+    let t = serde_json::to_value(Codenames::public_view(&s)).unwrap().to_string();
+    let shown = thirty().into_iter().filter(|x| t.contains(&format!("\"{x}\""))).count();
+    assert_eq!(shown, CARDS);
+}
+
+#[test]
+fn clues_against_custom_words() {
+    let board: Vec<String> = ["ice cream", "t-rex", "pikachu", "crème brûlée", "ox"].iter().map(|s| s.to_string()).collect();
+    for bad in ["cream", "creams", "Ice", "icecream", "rex", "trex", "pikachus", "pika", "crème", "box", "ox"] {
+        assert!(clue_problem(bad, &board).is_some(), "{bad}");
+    }
+    for ok in ["dessert", "dinosaur", "pokemon", "custard", "brulee"] {
+        assert_eq!(clue_problem(ok, &board), None, "{ok}");
+    }
+    // In a game: a dealt custom phrase blocks its parts.
+    let mut s = Codenames::setup(&players(4), 7);
+    let list: Vec<String> = thirty()[..24].iter().cloned().chain(["ice cream".to_string()]).collect();
+    set_list(&mut s, "a", "mine", &list.join(", "));
+    act!(&mut s, "a", json!({"type": "start"}));
+    let t = s.turn;
+    act!(&mut s, &spy(&s, t), json!({"type": "clue", "word": "cream", "number": 1}));
+    assert_eq!(s.phase, Phase::Clue);
+    act!(&mut s, &spy(&s, t), json!({"type": "clue", "word": "dessert", "number": 1}));
+    assert_eq!(s.phase, Phase::Guess);
+}
+
+#[test]
+fn bot_clues_on_a_custom_board_are_legal_and_avoid_the_assassin() {
+    let mut stems = 0;
+    for seed in 0..100 {
+        let mut s = Codenames::setup(&players(4), seed);
+        set_list(&mut s, "a", "mine", THIRTY);
+        act!(&mut s, "a", json!({"type": "start"}));
+        let t = s.turn;
+        let (word, n) = bot_clue(&mut s, t);
+        let board = s.unrevealed();
+        assert!(clue_problem(&word, &board).is_none(), "seed {seed}: {word}");
+        assert!((1..=MAX_NUMBER).contains(&n));
+        let open: Vec<usize> = (0..CARDS).collect();
+        let fs: Vec<(u32, usize)> = open.iter().map(|&i| (fit(&s.words[i], &word), i)).collect();
+        let top = fs.iter().map(|x| x.0).max().unwrap();
+        if top > 0 {
+            stems += 1;
+            // The best fit is the team's own word, and never the assassin.
+            assert!(fs.iter().filter(|x| x.0 == top).all(|x| s.key[x.1] == Kind::team(t)), "seed {seed}: {word}");
+        }
+        let a = cards_of(&s, Kind::Assassin)[0];
+        assert_eq!(fit(&s.words[a], &word), 0, "seed {seed}: {word} points at the assassin");
+    }
+    assert!(stems > 80, "the bot usually finds a clue that points somewhere ({stems}/100)");
+}
+
+#[test]
+fn bot_guessers_follow_a_stem_clue() {
+    let mut s = Codenames::setup(&players(4), 8);
+    set_list(&mut s, "a", "mine", THIRTY);
+    act!(&mut s, "a", json!({"type": "start"}));
+    let t = s.turn;
+    let sp = spy(&s, t);
+    let a = Codenames::bot(&mut s, &sp).unwrap();
+    Codenames::action(&mut s, &sp, a);
+    let clue = s.clue.clone().unwrap();
+    let g = guesser(&s, t);
+    let Some(Action::Vote { card }) = Codenames::bot(&mut s, &g) else { panic!("bot should vote") };
+    assert!(fit(&s.words[card as usize], &clue.word) > 0, "{} for {}", s.words[card as usize], clue.word);
+    assert_eq!(s.key[card as usize], Kind::team(t));
+}
+
+#[test]
+fn bots_finish_games_with_custom_lists() {
+    let mut assassins = 0;
+    let mut games = 0;
+    for seed in 0..20 {
+        for (n, mode) in [(4, "mine"), (5, "mix"), (8, "mine")] {
+            let mut s = Codenames::setup(&bots(n), seed);
+            set_list(&mut s, "a", mode, THIRTY);
+            assert_eq!(s.mode, if mode == "mine" { ListMode::Mine } else { ListMode::Mix });
+            let pids = s.order.clone();
+            let steps = bot_playout::<Codenames>(&mut s, &pids, 3000);
+            assert_eq!(s.phase, Phase::Over, "seed {seed} n {n} {mode} after {steps} steps");
+            if mode == "mine" {
+                assert!(s.words.iter().all(|w| thirty().contains(w)));
+            }
+            games += 1;
+            if s.end == Some(End::Assassin) { assassins += 1; }
+        }
+    }
+    assert!(assassins * 3 < games, "bots mostly avoid the assassin even with custom words ({assassins}/{games})");
+}
+

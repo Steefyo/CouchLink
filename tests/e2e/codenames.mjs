@@ -1,12 +1,12 @@
-// Plays Word Spies through real TV and phone tabs: team setup, clues,
+// Plays Codenames through real TV and phone tabs: team setup, clues,
 // votes, a miss, the end of a turn, the assassin and a rematch; then one
-// phone with three bots.
-//   node tests/e2e/word-spies.mjs                # check
-//   node tests/e2e/word-spies.mjs --screenshots  # also refresh docs/games/word-spies/*.png
+// phone with three bots, dealing from a 30-word list pasted on the phone.
+//   node tests/e2e/codenames.mjs                # check
+//   node tests/e2e/codenames.mjs --screenshots  # also refresh docs/games/codenames/*.png
 import assert from 'node:assert/strict';
 import { startSession } from './harness.mjs';
 
-const DOCS = process.argv.includes('--screenshots') ? 'docs/games/word-spies' : null;
+const DOCS = process.argv.includes('--screenshots') ? 'docs/games/codenames' : null;
 const T = 15000;
 const CLUES = ['ocean', 'summer', 'music', 'travel', 'winter', 'kitchen', 'quilt', 'zipper', 'yonder', 'jigsaw', 'velvet', 'tango', 'mellow', 'pixie'];
 let clueNo = 0;
@@ -67,7 +67,7 @@ const mockVibrate = (p) => p.eval(`(() => { window.__vib = []; Object.defineProp
 
 // ------------------------------------------------------------ 4 phones
 {
-  const s = await startSession({ players: 4, game: 'word-spies' });
+  const s = await startSession({ players: 4, game: 'codenames' });
   try {
     const { tv, phones } = s;
     for (const p of phones) await p.until(`document.body.innerText.includes('Pick teams')`, T);
@@ -179,7 +179,10 @@ const mockVibrate = (p) => p.eval(`(() => { window.__vib = []; Object.defineProp
   }
 }
 
-// ------------------------------------------------------ 1 phone, 3 bots
+// ------------------------------------- 1 phone, 3 bots, a pasted word list
+const MY_WORDS = ['pikachu', 'gandalf', 'zeppelin', 'origami', 'kimono', 'tsunami', 'yeti', 'sudoku', 'karaoke', 'bonsai',
+  'haiku', 'wasabi', 'tofu', 'emoji', 'avocado', 'burrito', 'nacho', 'pretzel', 'dumpling', 'croissant',
+  'macaron', 'espresso', 'lasagna', 'falafel', 'quinoa', 'kombucha', 'tiramisu', 'meringue', 'nougat', 'ice cream'];
 {
   const s = await startSession({ players: 1 });
   try {
@@ -188,10 +191,38 @@ const mockVibrate = (p) => p.eval(`(() => { window.__vib = []; Object.defineProp
       await ann.click('[data-addbot]');
       await s.tv.until(`document.querySelectorAll('.lb-seat.bot').length === ${n}`);
     }
-    await ann.click('[data-start="word-spies"]:not([disabled])');
+    await ann.click('[data-start="codenames"]:not([disabled])');
     await ann.until(`document.body.innerText.includes('Pick teams')`, T);
     assert.equal(await s.tv.eval(`document.querySelectorAll('.ws-tv .ws-bot').length`), 3, 'bots are marked');
+    await s.tv.until(`document.querySelector('.ws-list')?.textContent.includes('Built-in')`);
+
+    // Paste 30 words (with a duplicate and a bad one) and choose Mine only.
+    await ann.click('[data-a="list"]');
+    await ann.until(`document.querySelector('.ws-words')`);
+    const paste = async (text) => ann.eval(`(() => { const t = document.querySelector('.ws-words'); t.value = ${JSON.stringify(text)}; t.dispatchEvent(new Event('input')); })()`);
+    await paste(MY_WORDS.slice(0, 20).join(', '));
+    assert.ok(await ann.eval(`document.querySelector('input[value="mine"]').disabled`), 'Mine only needs 25 words');
+    await paste(MY_WORDS.map((w, i) => (i % 3 ? w : w.toUpperCase())).join(',\n') + ', Pikachu, r2-d2');
+    await ann.until(`!document.querySelector('input[value="mine"]').disabled`);
+    assert.match(await ann.eval(`document.querySelector('.ws-count-line').textContent`), /^30 words · 1 skipped/);
+    await ann.eval(`(() => { const r = document.querySelector('input[value="mine"]'); r.checked = true; r.dispatchEvent(new Event('change')); })()`);
+    await ann.until(`document.querySelector('input[value="mine"]').checked`);
+    if (DOCS) await settledShot(ann, `${DOCS}/phone-words.png`);
+    if (DOCS) { await s.theme('night'); await settledShot(ann, 'tests/e2e/out/codenames-words-night.png'); await s.theme('day'); }
+    await ann.click('[data-a="use"]');
+    await ann.until(`document.body.innerText.includes('Pick teams')`, T);
+    await s.tv.until(`document.querySelector('.ws-list')?.textContent.includes("Ann's list · 30 words")`, T);
+    const tvText = (await s.tv.text()).toLowerCase();
+    for (const w of MY_WORDS) assert.ok(!tvText.includes(w), `the TV does not show ${w} before the deal`);
+    assert.ok((await ann.eval(`localStorage.getItem('couchlink.codenames.words')`)).includes('kombucha'), 'the phone remembers the list');
+    if (DOCS) await settledShot(s.tv, `${DOCS}/tv-words.png`);
     await ann.click('[data-a="start"]:not([disabled])');
+    await s.tv.until(`document.querySelectorAll('.ws-tv .ws-card').length === 25`, T);
+    const dealt = await s.tv.eval(`[...document.querySelectorAll('.ws-tv .ws-card .ws-word')].map((w) => w.textContent.toLowerCase())`);
+    assert.equal(new Set(dealt).size, 25);
+    assert.ok(dealt.every((w) => MY_WORDS.includes(w)), `only my words: ${dealt}`);
+    if (DOCS) { await s.theme('night'); await settledShot(s.tv, 'tests/e2e/out/codenames-custom-tv.png'); await s.theme('day'); }
+    console.log('pasted list, Mine only, dealt from it: ok');
     // Ann is Blue's spymaster; the bots guess for her and play Orange.
     let cluesGiven = 0;
     for (let i = 0; i < 2; i++) {
@@ -207,10 +238,10 @@ const mockVibrate = (p) => p.eval(`(() => { window.__vib = []; Object.defineProp
     assert.ok(cluesGiven >= 1);
     assert.ok(orangeClues >= 1 || (await s.tv.text()).includes('wins!'), 'the orange bot spymaster gave a clue');
     await tvKeepsTheKey(s.tv).catch(async (e) => { if (!(await s.tv.text()).includes('wins!')) throw e; });
-    console.log('one phone with three bots: ok');
+    console.log('one phone with three bots on a custom list: ok');
     assert.deepEqual(errorsOf(s), [], 'no page errors');
   } finally {
     await s.close();
   }
 }
-console.log('word-spies e2e: ok');
+console.log('codenames e2e: ok');

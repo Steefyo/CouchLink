@@ -78,6 +78,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "couchlink-codenames"
+version = "0.1.0"
+dependencies = [
+ "couchlink-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "couchlink-core"
 version = "0.1.0"
 dependencies = [
@@ -250,15 +259,6 @@ dependencies = [
 
 [[package]]
 name = "couchlink-werewolf"
-version = "0.1.0"
-dependencies = [
- "couchlink-core",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "couchlink-word-spies"
 version = "0.1.0"
 dependencies = [
  "couchlink-core",
