@@ -78,6 +78,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "couchlink-connect-four"
+version = "0.1.0"
+dependencies = [
+ "couchlink-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "couchlink-core"
 version = "0.1.0"
 dependencies = [
