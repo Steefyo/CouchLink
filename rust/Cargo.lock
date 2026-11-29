@@ -240,6 +240,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "couchlink-old-maid"
+version = "0.1.0"
+dependencies = [
+ "couchlink-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "couchlink-picture-poker"
 version = "0.1.0"
 dependencies = [

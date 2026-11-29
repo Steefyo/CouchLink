@@ -49,6 +49,7 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | 🏠 | **[Ludo](docs/games/ludo/README.md)** | 2–4 | <img src="docs/games/ludo/tv-night.png" width="220" alt="Ludo on the main screen"> |
 | 🧠 | **[Mastermind](docs/games/mastermind/README.md)** | 1–8 | <img src="docs/games/mastermind/tv-night.png" width="220" alt="Mastermind on the main screen"> |
 | 🎩 | **[Monopoly](docs/games/monopoly/README.md)** | 2–6 | <img src="docs/games/monopoly/tv-night.png" width="220" alt="Monopoly on the main screen"> |
+| 👵 | **[Old Maid](docs/games/old-maid/README.md)** | 2–8 | <img src="docs/games/old-maid/tv-night.png" width="220" alt="Old Maid on the main screen"> |
 | 🃏 | **[Picture Poker](docs/games/picture-poker/README.md)** | 1–6 | <img src="docs/games/picture-poker/tv-night.png" width="220" alt="Picture Poker on the main screen"> |
 | 🌍 | **[Risk](docs/games/risk/README.md)** | 2–6 | <img src="docs/games/risk/tv-night.png" width="220" alt="Risk on the main screen"> |
 | ✂️ | **[Rock Paper Scissors](docs/games/rps/README.md)** | 2–8 | <img src="docs/games/rps/tv-night.png" width="220" alt="Rock Paper Scissors on the main screen"> |
@@ -66,7 +67,7 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | 🔠 | **[Wordle](docs/games/wordle/README.md)** | 1–8 | <img src="docs/games/wordle/tv-night.png" width="220" alt="Wordle on the main screen"> |
 | 帥 | **[Xiangqi](docs/games/xiangqi/README.md)** | 2 | <img src="docs/games/xiangqi/tv-night.png" width="220" alt="Xiangqi on the main screen"> |
 | 🎲 | **[Yahtzee](docs/games/yahtzee/README.md)** | 1–8 | <img src="docs/games/yahtzee/tv-night.png" width="220" alt="Yahtzee on the main screen"> |
-| | Card Draft, Clue, Family Feud, The Game of Life, Hitster, Labyrinth, Old Maid, Rummikub, Skip-Bo, Spell Duel, Wheel of Fortune, Who Wants to Be a Millionaire | | Coming soon |
+| | Card Draft, Clue, Family Feud, The Game of Life, Hitster, Labyrinth, Rummikub, Skip-Bo, Spell Duel, Wheel of Fortune, Who Wants to Be a Millionaire | | Coming soon |
 <!-- /games -->
 
 ## Hosting on GitHub Pages
