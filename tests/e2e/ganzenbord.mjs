@@ -57,7 +57,6 @@ async function tvClean(s) {
       const before = await s.tv.eval(`document.querySelector('.gz-story .title').textContent`);
       await p.click('.gz-bigdice.live');
       rolls++;
-      if (process.env.GZ_DEBUG) log('roll', rolls, new Date().toISOString().slice(11, 19));
       await s.tv.until(`document.querySelector('.gz-story .title').textContent !== ${JSON.stringify(before)}`, 10000);
       // Watch the throw play out, looking for a big moment.
       const m = await s.tv.eval(`new Promise((done) => {

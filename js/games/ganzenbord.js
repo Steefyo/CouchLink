@@ -1,10 +1,10 @@
 // Ganzenbord (the Game of the Goose) renderers. The rules live in
-// rust/games/ganzenbord (wasm). The TV is the board: a spiral of 63 squares
+// rust/games/ganzenbord (wasm). The main screen is the board: a spiral of 63 squares
 // drawn in SVG, every goose token, the two dice and the story of each throw.
 // The phone is the dice: the current player taps to roll, the dice tumble on
 // both screens, then the token hops square by square, flies on from geese,
 // crosses the bridge, gets lost in the maze, falls in the well... Big moments
-// get a banner on the TV and a buzz on the affected phone.
+// get a banner on the main screen and a buzz on the affected phone.
 
 import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
 
@@ -583,7 +583,7 @@ function renderPhone(el, v, ctx) {
   useGameCss('ganzenbord');
   ph.args = [el, v, ctx];
   const { send, players } = ctx;
-  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this game on the TV.</p>'; return; }
+  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this game on the main screen.</p>'; return; }
   trackPhone(v);
   const now = performance.now();
   const name = (pid) => esc(players[pid]?.name || '?') + (players[pid]?.bot ? ' 🤖' : '');
@@ -611,11 +611,11 @@ function renderPhone(el, v, ctx) {
     caption = won ? `Square 63 in round ${v.round}.` : `You finished on ${squareName(v.pos)}.`;
     foot = '<button class="btn primary" data-a="rematch">Rematch</button>';
   } else if (tumbling) {
-    head = '<h2>Rolling…</h2>'; caption = 'Watch the TV';
+    head = '<h2>Rolling…</h2>'; caption = 'Watch the main screen';
   } else if (busy) {
     const e = lastAny;
-    head = e ? `<h2>${e.by === v.me ? 'You' : name(e.by)} threw ${e.dice[0] + e.dice[1]}</h2>` : '<h2>Look at the TV</h2>';
-    caption = 'Watch the TV';
+    head = e ? `<h2>${e.by === v.me ? 'You' : name(e.by)} threw ${e.dice[0] + e.dice[1]}</h2>` : '<h2>Look at the main screen</h2>';
+    caption = 'Watch the main screen';
   } else if (canRoll) {
     head = '<h2>Your turn</h2>'; caption = 'Tap the dice to roll';
   } else {
@@ -628,7 +628,7 @@ function renderPhone(el, v, ctx) {
       <div class="gz-chips">${v.outcomes.map((c) => `<div class="gz-chip ${c.effect}"><span class="tot">${c.total}</span><span class="to">${CHIP[c.effect](c)}</span></div>`).join('')}</div>
     </div>` : '';
   if (v.phase === 'play') {
-    foot = `<button class="btn primary" data-a="roll" ${canRoll ? '' : 'disabled'}>${canRoll ? 'Roll the dice' : busy || tumbling ? 'Watch the TV…' : `${name(v.turn)}'s turn`}</button>`;
+    foot = `<button class="btn primary" data-a="roll" ${canRoll ? '' : 'disabled'}>${canRoll ? 'Roll the dice' : busy || tumbling ? 'Watch the main screen…' : `${name(v.turn)}'s turn`}</button>`;
   }
 
   el = freshRoot(el);
