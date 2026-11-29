@@ -2,3 +2,4 @@ pkg/
 tests/e2e/out/
 .claude/worktrees/
 reference/
+.claude/handoff/
