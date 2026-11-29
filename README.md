@@ -55,6 +55,7 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | 🎩 | **[Monopoly](docs/games/monopoly/README.md)** | 2–6 | <img src="docs/games/monopoly/tv-night.png" width="220" alt="Monopoly on the main screen"> |
 | 👵 | **[Old Maid](docs/games/old-maid/README.md)** | 2–8 | <img src="docs/games/old-maid/tv-night.png" width="220" alt="Old Maid on the main screen"> |
 | 🃏 | **[Picture Poker](docs/games/picture-poker/README.md)** | 1–6 | <img src="docs/games/picture-poker/tv-night.png" width="220" alt="Picture Poker on the main screen"> |
+| 🗯️ | **[Punchline](docs/games/punchline/README.md)** | 3–10 | <img src="docs/games/punchline/tv-night.png" width="220" alt="Punchline on the main screen"> |
 | 🌍 | **[Risk](docs/games/risk/README.md)** | 2–6 | <img src="docs/games/risk/tv-night.png" width="220" alt="Risk on the main screen"> |
 | ✂️ | **[Rock Paper Scissors](docs/games/rps/README.md)** | 2–8 | <img src="docs/games/rps/tv-night.png" width="220" alt="Rock Paper Scissors on the main screen"> |
 | 🟠 | **[Rolit](docs/games/rolit/README.md)** | 2–4 | <img src="docs/games/rolit/tv-night.png" width="220" alt="Rolit on the main screen"> |
