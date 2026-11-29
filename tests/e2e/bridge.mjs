@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 import { startSession } from './harness.mjs';
 
 const DOCS = process.argv.includes('--screenshots') ? 'docs/games/bridge' : null;
+const t0 = Date.now();
+const step = (m) => { if (process.env.VERBOSE) console.log(((Date.now() - t0) / 1000).toFixed(1), m); };
 const errorsIn = (s) => s.logs().split('\n').filter((l) => /\[(exception|error)\]/.test(l));
 
 /** The TV shows face-up cards only in the trick and in dummy. */
@@ -21,6 +23,7 @@ const auctionLen = (tv) => tv.eval(`document.querySelectorAll('.br-mid-auction .
 
 /** One call from a phone through the bidding box. */
 async function call(s, p, what) {
+  step(`call ${JSON.stringify(what)}`);
   const n = await auctionLen(s.tv);
   await p.until(`document.querySelector('.br-bidbox')`);
   if (typeof what === 'string') await p.click(`[data-call="${what}"]:not([disabled])`);
@@ -45,7 +48,7 @@ async function playOne(s) {
       await p.click('[data-a="play"]');
       await s.tv.until(`document.querySelector('.br-slot .br-card') || document.querySelector('.br-result')`);
       await p.until(`!document.querySelector('[data-card="${cardId}"].lit')`);
-      if (process.env.VERBOSE) console.log('played', i, where, cardId);
+      step(`played ${i} ${where} ${cardId}`);
       return { i, where };
     }
     if (Date.now() > end) throw new Error('nobody could play');
@@ -55,7 +58,9 @@ async function playOne(s) {
 
 // ---------------------------------------------- 1. four phones at the table
 {
+  step('part 1');
   const s = await startSession({ players: 4, game: 'bridge' });
+  step('session up');
   try {
     const [ann, ben, cas, dee] = s.phones; // North, East, South, West
     await s.tv.until(`document.querySelector('.br-mid-auction')`);
@@ -127,7 +132,7 @@ async function playOne(s) {
     const tricks = await s.tv.eval(`document.querySelector('.br-tricks').innerText`);
     assert.match(tricks, /\d/);
     assert.equal(await s.tv.eval(`document.querySelectorAll('.br-felt .br-dummy .br-card').length < 13`), true, 'dummy shrinks as it plays');
-    console.log('twelve cards played by tapping, dummy face up on the TV: ok');
+    console.log('twelve cards played by tapping, dummy face up on the main screen: ok');
     assert.deepEqual(errorsIn(s), [], 'no page errors');
   } finally {
     await s.close();
