@@ -23,46 +23,47 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 ## Games
 
 <!-- games -->
-| | Game | Players | On the main screen |
+| | Game | Players | On the TV |
 | --- | --- | --- | --- |
-| 💎 | **[Baccarat](docs/games/baccarat/README.md)** | 1–8 | <img src="docs/games/baccarat/tv-night.png" width="220" alt="Baccarat on the main screen"> |
-| ⚖️ | **[Backgammon](docs/games/backgammon/README.md)** | 2 | <img src="docs/games/backgammon/tv-night.png" width="220" alt="Backgammon on the main screen"> |
-| 🚢 | **[Battleship](docs/games/battleship/README.md)** | 2 | <img src="docs/games/battleship/tv-night.png" width="220" alt="Battleship on the main screen"> |
-| 🔢 | **[Bingo](docs/games/bingo/README.md)** | 1–8 | <img src="docs/games/bingo/tv-night.png" width="220" alt="Bingo on the main screen"> |
-| 🂡 | **[Blackjack](docs/games/blackjack/README.md)** | 1–7 | <img src="docs/games/blackjack/tv-night.png" width="220" alt="Blackjack on the main screen"> |
-| 🌾 | **[Catan](docs/games/catan/README.md)** | 3–4 | <img src="docs/games/catan/tv-night.png" width="220" alt="Catan on the main screen"> |
-| ⛀ | **[Checkers](docs/games/checkers/README.md)** | 2 | <img src="docs/games/checkers/tv-night.png" width="220" alt="Checkers on the main screen"> |
-| ♞ | **[Chess](docs/games/chess/README.md)** | 2 | <img src="docs/games/chess/tv-night.png" width="220" alt="Chess on the main screen"> |
-| 🕵️ | **[Codenames](docs/games/codenames/README.md)** | 4–8 | <img src="docs/games/codenames/tv-night.png" width="220" alt="Codenames on the main screen"> |
-| 🟡 | **[Connect 4](docs/games/connect-four/README.md)** | 2 | <img src="docs/games/connect-four/tv-night.png" width="220" alt="Connect 4 on the main screen"> |
-| 8️⃣ | **[Crazy Eights](docs/games/crazy-eights/README.md)** | 2–8 | <img src="docs/games/crazy-eights/tv-night.png" width="220" alt="Crazy Eights on the main screen"> |
-| 🁣 | **[Dominoes](docs/games/dominoes/README.md)** | 2–4 | <img src="docs/games/dominoes/tv-night.png" width="220" alt="Dominoes on the main screen"> |
-| 🎤 | **[Game Show](docs/games/game-show/README.md)** | 1–8 | <img src="docs/games/game-show/tv-night.png" width="220" alt="Game Show on the main screen"> |
-| ⚫ | **[Go](docs/games/go/README.md)** | 2 | <img src="docs/games/go/tv-night.png" width="220" alt="Go on the main screen"> |
-| 🧑 | **[Guess Who](docs/games/guess-who/README.md)** | 2–8 | <img src="docs/games/guess-who/tv-night.png" width="220" alt="Guess Who on the main screen"> |
-| 🪢 | **[Hangman](docs/games/hangman/README.md)** | 1–8 | <img src="docs/games/hangman/tv-night.png" width="220" alt="Hangman on the main screen"> |
-| 🤥 | **[Liar's Dice](docs/games/liars-dice/README.md)** | 2–8 | <img src="docs/games/liars-dice/tv-night.png" width="220" alt="Liar's Dice on the main screen"> |
-| 🟩 | **[Lingo](docs/games/lingo/README.md)** | 1–8 | <img src="docs/games/lingo/tv-night.png" width="220" alt="Lingo on the main screen"> |
-| 🏠 | **[Ludo](docs/games/ludo/README.md)** | 2–4 | <img src="docs/games/ludo/tv-night.png" width="220" alt="Ludo on the main screen"> |
-| 🧠 | **[Mastermind](docs/games/mastermind/README.md)** | 1–8 | <img src="docs/games/mastermind/tv-night.png" width="220" alt="Mastermind on the main screen"> |
-| 🎩 | **[Monopoly](docs/games/monopoly/README.md)** | 2–6 | <img src="docs/games/monopoly/tv-night.png" width="220" alt="Monopoly on the main screen"> |
-| 🃏 | **[Picture Poker](docs/games/picture-poker/README.md)** | 1–6 | <img src="docs/games/picture-poker/tv-night.png" width="220" alt="Picture Poker on the main screen"> |
-| 🌍 | **[Risk](docs/games/risk/README.md)** | 2–6 | <img src="docs/games/risk/tv-night.png" width="220" alt="Risk on the main screen"> |
-| ✂️ | **[Rock Paper Scissors](docs/games/rps/README.md)** | 2–8 | <img src="docs/games/rps/tv-night.png" width="220" alt="Rock Paper Scissors on the main screen"> |
-| 🟠 | **[Rolit](docs/games/rolit/README.md)** | 2–4 | <img src="docs/games/rolit/tv-night.png" width="220" alt="Rolit on the main screen"> |
-| 🔴 | **[Roulette](docs/games/roulette/README.md)** | 1–8 | <img src="docs/games/roulette/tv-night.png" width="220" alt="Roulette on the main screen"> |
-| 🔤 | **[Scrabble](docs/games/scrabble/README.md)** | 2–4 | <img src="docs/games/scrabble/tv-night.png" width="220" alt="Scrabble on the main screen"> |
-| 🐍 | **[Snakes & Ladders](docs/games/snakes-ladders/README.md)** | 2–6 | <img src="docs/games/snakes-ladders/tv-night.png" width="220" alt="Snakes & Ladders on the main screen"> |
-| 🎖️ | **[Stratego](docs/games/stratego/README.md)** | 2 | <img src="docs/games/stratego/tv-night.png" width="220" alt="Stratego on the main screen"> |
-| ♠️ | **[Texas Hold'em](docs/games/texas-holdem/README.md)** | 2–8 | <img src="docs/games/texas-holdem/tv-night.png" width="220" alt="Texas Hold'em on the main screen"> |
-| 🔺 | **[Triominos](docs/games/triominos/README.md)** | 2–4 | <img src="docs/games/triominos/tv-night.png" width="220" alt="Triominos on the main screen"> |
-| ❓ | **[Trivia](docs/games/trivia/README.md)** | 1–8 | <img src="docs/games/trivia/tv-night.png" width="220" alt="Trivia on the main screen"> |
-| 🟥 | **[UNO](docs/games/uno/README.md)** | 2–8 | <img src="docs/games/uno/tv-night.png" width="220" alt="UNO on the main screen"> |
-| 🐺 | **[Werewolf](docs/games/werewolf/README.md)** | 5–8 | <img src="docs/games/werewolf/tv-night.png" width="220" alt="Werewolf on the main screen"> |
-| 🔠 | **[Wordle](docs/games/wordle/README.md)** | 1–8 | <img src="docs/games/wordle/tv-night.png" width="220" alt="Wordle on the main screen"> |
-| 帥 | **[Xiangqi](docs/games/xiangqi/README.md)** | 2 | <img src="docs/games/xiangqi/tv-night.png" width="220" alt="Xiangqi on the main screen"> |
-| 🎲 | **[Yahtzee](docs/games/yahtzee/README.md)** | 1–8 | <img src="docs/games/yahtzee/tv-night.png" width="220" alt="Yahtzee on the main screen"> |
-| | Bridge, Card Draft, Clue, Family Feud, The Game of Life, Ganzenbord, Hitster, Horse Race, Labyrinth, Old Maid, Rummikub, Rummy, Spell Duel, Wheel of Fortune, Who Wants to Be a Millionaire | | Coming soon |
+| 💎 | **[Baccarat](docs/games/baccarat/README.md)** | 1–8 | <img src="docs/games/baccarat/tv-night.png" width="220" alt="Baccarat on the TV"> |
+| ⚖️ | **[Backgammon](docs/games/backgammon/README.md)** | 2 | <img src="docs/games/backgammon/tv-night.png" width="220" alt="Backgammon on the TV"> |
+| 🚢 | **[Battleship](docs/games/battleship/README.md)** | 2 | <img src="docs/games/battleship/tv-night.png" width="220" alt="Battleship on the TV"> |
+| 🔢 | **[Bingo](docs/games/bingo/README.md)** | 1–8 | <img src="docs/games/bingo/tv-night.png" width="220" alt="Bingo on the TV"> |
+| 🂡 | **[Blackjack](docs/games/blackjack/README.md)** | 1–7 | <img src="docs/games/blackjack/tv-night.png" width="220" alt="Blackjack on the TV"> |
+| 🌾 | **[Catan](docs/games/catan/README.md)** | 3–4 | <img src="docs/games/catan/tv-night.png" width="220" alt="Catan on the TV"> |
+| ⛀ | **[Checkers](docs/games/checkers/README.md)** | 2 | <img src="docs/games/checkers/tv-night.png" width="220" alt="Checkers on the TV"> |
+| ♞ | **[Chess](docs/games/chess/README.md)** | 2 | <img src="docs/games/chess/tv-night.png" width="220" alt="Chess on the TV"> |
+| 🕵️ | **[Codenames](docs/games/codenames/README.md)** | 4–8 | <img src="docs/games/codenames/tv-night.png" width="220" alt="Codenames on the TV"> |
+| 🟡 | **[Connect 4](docs/games/connect-four/README.md)** | 2 | <img src="docs/games/connect-four/tv-night.png" width="220" alt="Connect 4 on the TV"> |
+| 8️⃣ | **[Crazy Eights](docs/games/crazy-eights/README.md)** | 2–8 | <img src="docs/games/crazy-eights/tv-night.png" width="220" alt="Crazy Eights on the TV"> |
+| 🁣 | **[Dominoes](docs/games/dominoes/README.md)** | 2–4 | <img src="docs/games/dominoes/tv-night.png" width="220" alt="Dominoes on the TV"> |
+| 🎤 | **[Game Show](docs/games/game-show/README.md)** | 1–8 | <img src="docs/games/game-show/tv-night.png" width="220" alt="Game Show on the TV"> |
+| ⚫ | **[Go](docs/games/go/README.md)** | 2 | <img src="docs/games/go/tv-night.png" width="220" alt="Go on the TV"> |
+| 🧑 | **[Guess Who](docs/games/guess-who/README.md)** | 2–8 | <img src="docs/games/guess-who/tv-night.png" width="220" alt="Guess Who on the TV"> |
+| 🪢 | **[Hangman](docs/games/hangman/README.md)** | 1–8 | <img src="docs/games/hangman/tv-night.png" width="220" alt="Hangman on the TV"> |
+| 🤥 | **[Liar's Dice](docs/games/liars-dice/README.md)** | 2–8 | <img src="docs/games/liars-dice/tv-night.png" width="220" alt="Liar's Dice on the TV"> |
+| 🟩 | **[Lingo](docs/games/lingo/README.md)** | 1–8 | <img src="docs/games/lingo/tv-night.png" width="220" alt="Lingo on the TV"> |
+| 🏠 | **[Ludo](docs/games/ludo/README.md)** | 2–4 | <img src="docs/games/ludo/tv-night.png" width="220" alt="Ludo on the TV"> |
+| 🧠 | **[Mastermind](docs/games/mastermind/README.md)** | 1–8 | <img src="docs/games/mastermind/tv-night.png" width="220" alt="Mastermind on the TV"> |
+| 🎩 | **[Monopoly](docs/games/monopoly/README.md)** | 2–6 | <img src="docs/games/monopoly/tv-night.png" width="220" alt="Monopoly on the TV"> |
+| 🃏 | **[Picture Poker](docs/games/picture-poker/README.md)** | 1–6 | <img src="docs/games/picture-poker/tv-night.png" width="220" alt="Picture Poker on the TV"> |
+| 🌍 | **[Risk](docs/games/risk/README.md)** | 2–6 | <img src="docs/games/risk/tv-night.png" width="220" alt="Risk on the TV"> |
+| ✂️ | **[Rock Paper Scissors](docs/games/rps/README.md)** | 2–8 | <img src="docs/games/rps/tv-night.png" width="220" alt="Rock Paper Scissors on the TV"> |
+| 🟠 | **[Rolit](docs/games/rolit/README.md)** | 2–4 | <img src="docs/games/rolit/tv-night.png" width="220" alt="Rolit on the TV"> |
+| 🔴 | **[Roulette](docs/games/roulette/README.md)** | 1–8 | <img src="docs/games/roulette/tv-night.png" width="220" alt="Roulette on the TV"> |
+| 🔤 | **[Scrabble](docs/games/scrabble/README.md)** | 2–4 | <img src="docs/games/scrabble/tv-night.png" width="220" alt="Scrabble on the TV"> |
+| 🐍 | **[Snakes & Ladders](docs/games/snakes-ladders/README.md)** | 2–6 | <img src="docs/games/snakes-ladders/tv-night.png" width="220" alt="Snakes & Ladders on the TV"> |
+| 🎖️ | **[Stratego](docs/games/stratego/README.md)** | 2 | <img src="docs/games/stratego/tv-night.png" width="220" alt="Stratego on the TV"> |
+| ♠️ | **[Texas Hold'em](docs/games/texas-holdem/README.md)** | 2–8 | <img src="docs/games/texas-holdem/tv-night.png" width="220" alt="Texas Hold'em on the TV"> |
+| 🔺 | **[Triominos](docs/games/triominos/README.md)** | 2–4 | <img src="docs/games/triominos/tv-night.png" width="220" alt="Triominos on the TV"> |
+| ❓ | **[Trivia](docs/games/trivia/README.md)** | 1–8 | <img src="docs/games/trivia/tv-night.png" width="220" alt="Trivia on the TV"> |
+| 🟥 | **[UNO](docs/games/uno/README.md)** | 2–8 | <img src="docs/games/uno/tv-night.png" width="220" alt="UNO on the TV"> |
+| 🐺 | **[Werewolf](docs/games/werewolf/README.md)** | 5–8 | <img src="docs/games/werewolf/tv-night.png" width="220" alt="Werewolf on the TV"> |
+| 💰 | **Who Wants to Be a Millionaire** | 1–8 |  |
+| 🔠 | **[Wordle](docs/games/wordle/README.md)** | 1–8 | <img src="docs/games/wordle/tv-night.png" width="220" alt="Wordle on the TV"> |
+| 帥 | **[Xiangqi](docs/games/xiangqi/README.md)** | 2 | <img src="docs/games/xiangqi/tv-night.png" width="220" alt="Xiangqi on the TV"> |
+| 🎲 | **[Yahtzee](docs/games/yahtzee/README.md)** | 1–8 | <img src="docs/games/yahtzee/tv-night.png" width="220" alt="Yahtzee on the TV"> |
+| | Bridge, Card Draft, Clue, Family Feud, The Game of Life, Ganzenbord, Hitster, Horse Race, Labyrinth, Old Maid, Rummikub, Rummy, Spell Duel, Wheel of Fortune | | Coming soon |
 <!-- /games -->
 
 ## Hosting on GitHub Pages
