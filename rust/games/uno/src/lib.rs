@@ -29,6 +29,35 @@
 //!
 //! Simplifications: no stacking of Draw cards (as in the official rules); a
 //! Wild of either kind turned up as the first card goes back into the deck.
+//!
+//! House rules, each off by default, picked by the first seat at the start
+//! (see [`Rules`]):
+//! - Jump-in: a player holding a card identical to the top of the pile (same
+//!   colour and same number or symbol; never a Wild) may play it at any
+//!   moment, out of turn. It counts as if they had played it on their own
+//!   turn, so play continues from them (the player who was up is passed
+//!   over). Not while a Wild Draw Four waits to be challenged.
+//! - +2 stacking: a Draw Two doesn't land at once. Its target may answer
+//!   with any Draw Two, passing the total (+2 each) on to the next player,
+//!   or tap Draw to take the whole stack and lose their turn. A Draw Two
+//!   turned up as the first card starts a stack of two. Going out with a
+//!   Draw card makes the next player draw the whole stack.
+//! - +4 stacking (with +2 stacking only): a Wild Draw Four may also answer a
+//!   stack, on a +4 or on a +2 (a +2 never goes on a +4). The player still
+//!   chooses the colour. Only a fresh Wild Draw Four, not one played on a
+//!   stack, can be challenged; answering with a +4 gives up the challenge.
+//!   A challenge settles the four (or six) as in the standard rules.
+//! - Jump-in with a +2: with both rules on, an identical Draw Two may be
+//!   jumped in on a pending stack: the stack grows by two and passes to the
+//!   player after the one who jumped in.
+//! - Random seat order: the play order is shuffled (with the state's Rng)
+//!   when the game starts, and again on Play again.
+//! - Teams (4, 6 or 8 players): seats 1, 3, 5, 7 of the lobby against seats
+//!   2, 4, 6, 8, alternating in the play order (with random order on, each
+//!   team is shuffled and the starting team drawn). Teammates see each
+//!   other's hands on their phones, never on the TV; no one catches their
+//!   own teammate. When either teammate goes out the team wins the round and
+//!   scores the opponents' hands; the team score goes to 500.
 
 use std::collections::BTreeMap;
 
@@ -115,6 +144,49 @@ fn sort_hand(h: &mut [Card]) {
     h.sort_by_key(|c| (c.c, c.v, c.id));
 }
 
+// ------------------------------------------------------------------ rules
+
+/// Optional house rules, all off by default.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct Rules {
+    pub jump_in: bool,
+    /// +2 stacking.
+    pub stack: bool,
+    /// +4 stacking as well (needs `stack`).
+    pub stack4: bool,
+    /// Shuffle the play order at the start.
+    pub random: bool,
+    pub teams: bool,
+}
+
+impl Rules {
+    /// Drops what can't apply: +4 stacking needs +2 stacking, teams need an
+    /// even table of at least four.
+    pub fn fixed(mut self, n: usize) -> Rules {
+        if !self.stack {
+            self.stack4 = false;
+        }
+        if !teams_ok(n) {
+            self.teams = false;
+        }
+        self
+    }
+}
+
+pub fn teams_ok(n: usize) -> bool {
+    n >= 4 && n % 2 == 0
+}
+
+/// Draw cards stacked up for the current player (+2 / +4 stacking).
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Stack {
+    /// Cards to draw in all.
+    pub n: u32,
+    /// Who added the last card.
+    pub by: String,
+}
+
 // ------------------------------------------------------------------ state
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -154,8 +226,8 @@ pub struct Pending4 {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Moment {
     pub seq: u32,
-    /// deal, play, draw, keep, pass, skip, reverse, draw2, wild4,
-    /// challenge, uno, catch, reshuffle, win
+    /// deal, order, play, jump, stack, draw, keep, pass, skip, reverse,
+    /// draw2, wild4, challenge, uno, catch, reshuffle, win
     pub kind: String,
     pub by: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -180,6 +252,9 @@ pub struct RoundResult {
     pub card: Card,
     /// Every hand left at the end, revealed for the scoring.
     pub hands: BTreeMap<String, Vec<Card>>,
+    /// Teams: the team that won the round.
+    #[serde(default)]
+    pub team: Option<u8>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -209,6 +284,19 @@ pub struct State {
     pub result: Option<RoundResult>,
     pub winner: Option<String>,
     pub rng: Rng,
+    #[serde(default)]
+    pub rules: Rules,
+    /// Draw cards waiting for the current player (stacking rules).
+    #[serde(default)]
+    pub stack: Option<Stack>,
+    /// Teams: each seat's team, 0 or 1 (empty without teams).
+    #[serde(default)]
+    pub team: BTreeMap<String, u8>,
+    #[serde(default)]
+    pub team_score: [u32; 2],
+    /// Teams: the team that won the game.
+    #[serde(default)]
+    pub win_team: Option<u8>,
 }
 
 impl State {
@@ -224,6 +312,16 @@ impl State {
     }
     fn next_pid(&self) -> String {
         self.order[self.step(self.turn, 1)].clone()
+    }
+    fn index(&self, pid: &str) -> Option<usize> {
+        self.order.iter().position(|p| p == pid)
+    }
+    /// Whether `a` and `b` are teammates (never with teams off).
+    pub fn mates(&self, a: &str, b: &str) -> bool {
+        a != b && matches!((self.team.get(a), self.team.get(b)), (Some(x), Some(y)) if x == y)
+    }
+    pub fn partners(&self, pid: &str) -> Vec<String> {
+        self.order.iter().filter(|p| self.mates(pid, p)).cloned().collect()
     }
     pub fn top(&self) -> &Card {
         self.discard.last().expect("a discard pile during play")
@@ -282,15 +380,44 @@ impl State {
 
     /// Cards `pid` may play right now (empty when it isn't their move).
     pub fn playable(&self, pid: &str) -> Vec<u8> {
-        if self.phase != Phase::Play || self.current() != pid || self.challenge.is_some() {
+        if self.phase != Phase::Play || self.current() != pid {
             return vec![];
         }
-        let top = *self.top();
         let hand = self.hand(pid);
+        if self.stack.is_some() || self.challenge.is_some() {
+            // Answering a Draw card: only stacking, if the rules allow it.
+            return hand.iter().filter(|c| self.stacks_on(c)).map(|c| c.id).collect();
+        }
+        let top = *self.top();
         match self.drawn {
             Some(id) => hand.iter().filter(|c| c.id == id && c.fits(&top, self.color)).map(|c| c.id).collect(),
             None => hand.iter().filter(|c| c.fits(&top, self.color)).map(|c| c.id).collect(),
         }
+    }
+
+    /// Whether card `c` may answer the pending stack.
+    fn stacks_on(&self, c: &Card) -> bool {
+        if self.stack.is_none() {
+            return false;
+        }
+        match c.v {
+            DRAW2 => self.rules.stack && self.top().v == DRAW2,
+            WILD4 => self.rules.stack4,
+            _ => false,
+        }
+    }
+
+    /// Cards `pid` could jump in with right now: identical to the top card
+    /// (colour and number or symbol), out of turn. Never a wild.
+    pub fn jump_cards(&self, pid: &str) -> Vec<u8> {
+        if !self.rules.jump_in || self.phase != Phase::Play || self.challenge.is_some() || self.current() == pid {
+            return vec![];
+        }
+        let (Some(top), Some(seat)) = (self.discard.last(), self.seats.get(pid)) else { return vec![] };
+        if top.is_wild() {
+            return vec![];
+        }
+        seat.hand.iter().filter(|c| c.c == top.c && c.v == top.v).map(|c| c.id).collect()
     }
 
     pub fn can_uno(&self, pid: &str) -> bool {
@@ -298,15 +425,50 @@ impl State {
         if self.phase != Phase::Play || s.called {
             return false;
         }
-        s.hand.len() == 1 || (s.hand.len() == 2 && !self.playable(pid).is_empty())
+        s.hand.len() == 1 || (s.hand.len() == 2 && (!self.playable(pid).is_empty() || !self.jump_cards(pid).is_empty()))
     }
 
-    /// The player `pid` could catch right now.
+    /// The player `pid` could catch right now (never their own teammate).
     pub fn catchable(&self, pid: &str) -> Option<String> {
         let x = self.exposed.as_ref()?;
         let s = self.seats.get(x)?;
-        (self.phase == Phase::Play && self.seats.contains_key(pid) && x != pid && s.hand.len() == 1 && !s.called)
+        (self.phase == Phase::Play
+            && self.seats.contains_key(pid)
+            && x != pid
+            && !self.mates(pid, x)
+            && s.hand.len() == 1
+            && !s.called)
             .then(|| x.clone())
+    }
+
+    /// Sets the play order for a new game: teams alternate, and with random
+    /// order on the order is shuffled.
+    fn arrange(&mut self) {
+        if self.rules.teams {
+            if self.team.is_empty() {
+                // Lobby seats 1, 3, 5, 7 against 2, 4, 6, 8.
+                self.team = self.order.iter().enumerate().map(|(i, p)| (p.clone(), (i % 2) as u8)).collect();
+            }
+            if self.rules.random {
+                let mut sides: [Vec<String>; 2] = [vec![], vec![]];
+                for p in &self.order {
+                    sides[self.team[p] as usize].push(p.clone());
+                }
+                self.rng.shuffle(&mut sides[0]);
+                self.rng.shuffle(&mut sides[1]);
+                let first = self.rng.below(2);
+                self.order = (0..self.n()).map(|i| sides[(first + i) % 2][i / 2].clone()).collect();
+            }
+        } else if self.rules.random {
+            let mut o = std::mem::take(&mut self.order);
+            self.rng.shuffle(&mut o);
+            self.order = o;
+        }
+        if self.rules.random {
+            self.moment("order", "");
+            // The last seat deals, so the first in the new order plays first.
+            self.dealer = self.n() - 1;
+        }
     }
 
     fn deal(&mut self) {
@@ -341,6 +503,7 @@ impl State {
         self.dir = 1;
         self.drawn = None;
         self.challenge = None;
+        self.stack = None;
         self.exposed = None;
         self.result = None;
         self.round += 1;
@@ -365,6 +528,15 @@ impl State {
                 let t = self.next_pid();
                 self.moment("skip", &dealer).target = Some(t);
                 self.turn = self.step(self.turn, 2);
+            }
+            DRAW2 if self.rules.stack => {
+                // Stacking: the first player may answer it like any +2.
+                let t = self.next_pid();
+                self.stack = Some(Stack { n: 2, by: dealer.clone() });
+                let m = self.moment("stack", &dealer);
+                m.target = Some(t);
+                m.n = 2;
+                self.turn = self.step(self.turn, 1);
             }
             DRAW2 => {
                 let t = self.next_pid();
@@ -404,6 +576,23 @@ impl State {
         if left == 1 && !called {
             self.exposed = Some(pid.into());
         }
+        let stacking = (card.v == DRAW2 && self.rules.stack) || (card.v == WILD4 && self.rules.stack4);
+        if stacking {
+            let fresh = self.stack.is_none();
+            let n = self.stack.as_ref().map_or(0, |x| x.n) + if card.v == DRAW2 { 2 } else { 4 };
+            self.stack = Some(Stack { n, by: pid.into() });
+            if left == 0 {
+                return self.win(pid, card);
+            }
+            let target = self.next_pid();
+            // Only a fresh Wild Draw Four can be challenged.
+            self.challenge =
+                (card.v == WILD4 && fresh).then(|| Pending4 { by: pid.into(), target: target.clone(), prev, bluff });
+            let m = self.moment("stack", pid);
+            m.target = Some(target);
+            m.n = n;
+            return self.end_turn(1);
+        }
         if left == 0 {
             return self.win(pid, card);
         }
@@ -441,10 +630,12 @@ impl State {
     }
 
     fn win(&mut self, pid: &str, card: Card) {
-        // A final Draw Two / Draw Four still lands on the next player.
-        let k = match card.v {
-            DRAW2 => 2,
-            WILD4 => 4,
+        // A final Draw Two / Draw Four still lands on the next player, with
+        // the whole stack when stacking.
+        let k = match (self.stack.take(), card.v) {
+            (Some(st), _) => st.n as usize,
+            (None, DRAW2) => 2,
+            (None, WILD4) => 4,
             _ => 0,
         };
         if k > 0 {
@@ -464,14 +655,24 @@ impl State {
                 (p.clone(), h)
             })
             .collect();
-        let points: u32 = hands.values().map(|h| hand_points(h)).sum();
-        let seat = self.seats.get_mut(pid).unwrap();
-        seat.score += points;
-        let total = seat.score;
+        // With teams the partners' cards don't count.
+        let points: u32 = hands.iter().filter(|(p, _)| !self.mates(pid, p)).map(|(_, h)| hand_points(h)).sum();
+        let team = self.team.get(pid).copied();
+        let total = match team {
+            Some(t) => {
+                self.team_score[t as usize] += points;
+                self.team_score[t as usize]
+            }
+            None => {
+                let seat = self.seats.get_mut(pid).unwrap();
+                seat.score += points;
+                seat.score
+            }
+        };
         let m = self.moment("win", pid);
         m.card = Some(card);
         m.n = points;
-        self.result = Some(RoundResult { winner: pid.into(), points, card, hands });
+        self.result = Some(RoundResult { winner: pid.into(), points, card, hands, team });
         self.exposed = None;
         self.drawn = None;
         self.challenge = None;
@@ -481,6 +682,7 @@ impl State {
         if self.single == Some(true) || total >= GOAL {
             self.phase = Phase::Over;
             self.winner = Some(pid.into());
+            self.win_team = team;
         } else {
             self.phase = Phase::Round;
         }
@@ -492,19 +694,28 @@ impl State {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum Action {
-    /// Setup: to 500 points, or a single round.
-    Mode { single: bool },
+    /// Setup, first seat: the house rules (shown on the TV as they change).
+    Rules { rules: Rules },
+    /// Setup, first seat: to 500 points, or a single round. Starts the game,
+    /// with `rules` if given, else the ones set so far.
+    Mode {
+        single: bool,
+        #[serde(default)]
+        rules: Option<Rules>,
+    },
     /// Play a card; a wild needs the colour.
     Play {
         card: u8,
         #[serde(default)]
         color: Option<Col>,
     },
+    /// Jump-in: play a card identical to the top card, out of turn.
+    Jump { card: u8 },
     /// Draw one card instead of playing.
     Draw,
     /// Keep the card just drawn and end the turn.
     Keep,
-    /// Take the Wild Draw Four.
+    /// Take the Wild Draw Four, or the whole stack.
     Accept,
     /// Challenge the Wild Draw Four.
     Challenge,
@@ -543,6 +754,11 @@ fn new_state(players: &[Player], seed: u64) -> State {
         result: None,
         winner: None,
         rng: Rng::new(seed),
+        rules: Rules::default(),
+        stack: None,
+        team: BTreeMap::new(),
+        team_score: [0, 0],
+        win_team: None,
     }
 }
 
@@ -564,10 +780,19 @@ impl Game for Uno {
             return;
         }
         match (s.phase, a) {
-            (Phase::Setup, Action::Mode { single }) => {
+            (Phase::Setup, Action::Rules { rules }) => {
                 if s.order[0] == pid {
+                    s.rules = rules.fixed(s.n());
+                }
+            }
+            (Phase::Setup, Action::Mode { single, rules }) => {
+                if s.order[0] == pid {
+                    if let Some(r) = rules {
+                        s.rules = r.fixed(s.n());
+                    }
                     s.single = Some(single);
                     s.phase = Phase::Play;
+                    s.arrange();
                     s.deal();
                 }
             }
@@ -607,8 +832,25 @@ impl Game for Uno {
                 }
                 s.play(pid, card, colour);
             }
+            (Phase::Play, Action::Jump { card }) => {
+                if !s.jump_cards(pid).contains(&card) {
+                    return;
+                }
+                if s.exposed.as_deref() != Some(pid) {
+                    s.exposed = None;
+                }
+                let passed = s.current().to_string();
+                let c = *s.hand(pid).iter().find(|c| c.id == card).unwrap();
+                let m = s.moment("jump", pid);
+                m.target = Some(passed);
+                m.card = Some(c);
+                // As if it were their turn: play goes on from them.
+                s.turn = s.index(pid).unwrap();
+                s.drawn = None;
+                s.play(pid, card, c.c);
+            }
             (Phase::Play, Action::Draw) => {
-                if s.current() != pid || s.challenge.is_some() || s.drawn.is_some() {
+                if s.current() != pid || s.challenge.is_some() || s.stack.is_some() || s.drawn.is_some() {
                     return;
                 }
                 if s.exposed.as_deref() != Some(pid) {
@@ -642,24 +884,31 @@ impl Game for Uno {
                 }
             }
             (Phase::Play, Action::Accept) => {
-                let Some(ch) = s.challenge.clone() else { return };
-                if ch.target != pid {
+                if s.current() != pid || (s.challenge.is_none() && s.stack.is_none()) {
                     return;
                 }
-                s.challenge = None;
+                if s.challenge.as_ref().is_some_and(|c| c.target != pid) {
+                    return;
+                }
+                let ch = s.challenge.take();
+                let st = s.stack.take();
+                let by = st.as_ref().map(|x| x.by.clone()).or(ch.map(|c| c.by)).unwrap_or_default();
+                let n = st.map_or(4, |x| x.n) as usize;
                 s.exposed = None;
-                let got = s.penalty(pid, 4) as u32;
-                let m = s.moment("wild4", &ch.by);
+                let got = s.penalty(pid, n) as u32;
+                let kind = if s.top().v == DRAW2 { "draw2" } else { "wild4" };
+                let m = s.moment(kind, &by);
                 m.target = Some(pid.into());
                 m.n = got;
                 s.end_turn(1);
             }
             (Phase::Play, Action::Challenge) => {
                 let Some(ch) = s.challenge.clone() else { return };
-                if ch.target != pid {
+                if ch.target != pid || s.current() != pid {
                     return;
                 }
                 s.challenge = None;
+                s.stack = None;
                 s.exposed = None;
                 if ch.bluff {
                     // Caught: the bluffer draws four and the challenger plays on.
@@ -689,10 +938,13 @@ impl Game for Uno {
                 for x in s.seats.values_mut() {
                     x.score = 0;
                 }
+                s.team_score = [0, 0];
                 s.winner = None;
+                s.win_team = None;
                 s.round = 0;
                 s.dealer = (s.dealer + 1) % s.n();
                 s.phase = Phase::Play;
+                s.arrange();
                 s.deal();
             }
             _ => {}
@@ -706,7 +958,17 @@ impl Game for Uno {
             return None;
         }
         match s.phase {
-            Phase::Setup => (s.order[0] == pid).then_some(Action::Mode { single: false }),
+            Phase::Setup => (s.order[0] == pid).then(|| {
+                // An all-bot table tries the house rules now and then.
+                let rules = Rules {
+                    jump_in: s.rng.chance(0.5),
+                    stack: s.rng.chance(0.5),
+                    stack4: s.rng.chance(0.5),
+                    random: s.rng.chance(0.5),
+                    teams: s.rng.chance(0.5),
+                };
+                Action::Mode { single: false, rules: Some(rules.fixed(s.n())) }
+            }),
             Phase::Round => (!s.seats[pid].ready).then_some(Action::Next),
             Phase::Over => None,
             Phase::Play => bot_play(s, pid),
@@ -719,7 +981,16 @@ impl Game for Uno {
             .iter()
             .map(|p| {
                 let x = &s.seats[p];
-                (p.clone(), PubSeat { cards: x.hand.len(), uno: x.called && x.hand.len() == 1, score: x.score, ready: x.ready })
+                (
+                    p.clone(),
+                    PubSeat {
+                        cards: x.hand.len(),
+                        uno: x.called && x.hand.len() == 1,
+                        score: x.score,
+                        ready: x.ready,
+                        team: s.team.get(p).copied(),
+                    },
+                )
             })
             .collect();
         Public {
@@ -737,14 +1008,19 @@ impl Game for Uno {
                 .clone()
                 .filter(|x| s.phase == Phase::Play && s.seats[x].hand.len() == 1 && !s.seats[x].called),
             challenge: s.challenge.as_ref().map(|c| PubChallenge { by: c.by.clone(), target: c.target.clone(), prev: c.prev }),
+            stack: s.stack.clone(),
             drawing: s.drawn.is_some(),
             log: s.log.clone(),
             round: s.round,
             single: s.single,
             goal: GOAL,
             chooser: s.order.first().cloned().unwrap_or_default(),
+            rules: s.rules,
+            teams_ok: teams_ok(s.n()),
+            team_score: s.rules.teams.then_some(s.team_score),
             result: s.result.clone(),
             winner: s.winner.clone(),
+            win_team: s.win_team,
         }
     }
 
@@ -756,18 +1032,32 @@ impl Game for Uno {
         let mut hand = seat.hand.clone();
         sort_hand(&mut hand);
         let my_turn = s.phase == Phase::Play && s.current() == pid;
+        // Teammates see each other's hands, on their own phones only.
+        let partners = s
+            .partners(pid)
+            .into_iter()
+            .map(|p| {
+                let mut hand = s.seats[&p].hand.clone();
+                sort_hand(&mut hand);
+                Partner { pid: p, hand }
+            })
+            .collect();
         let mine = Mine {
             me: pid.into(),
             hand,
             playable: s.playable(pid),
             my_turn,
             drawn: if my_turn { s.drawn } else { None },
-            can_draw: my_turn && s.challenge.is_none() && s.drawn.is_none(),
+            can_draw: my_turn && s.challenge.is_none() && s.stack.is_none() && s.drawn.is_none(),
             can_keep: my_turn && s.drawn.is_some(),
             can_uno: s.can_uno(pid),
             called: seat.called,
             catch: s.catchable(pid),
             respond: s.challenge.as_ref().filter(|c| c.target == pid).map(|c| c.by.clone()),
+            facing: s.stack.as_ref().filter(|_| my_turn).map(|x| x.n),
+            jump: s.jump_cards(pid).first().copied(),
+            team: s.team.get(pid).copied(),
+            partners,
             choose: s.phase == Phase::Setup && s.order[0] == pid,
             can_next: s.phase == Phase::Round && !seat.ready,
             can_rematch: s.phase == Phase::Over,
@@ -793,13 +1083,22 @@ fn best_colour(hand: &[Card], rng: &mut Rng) -> Col {
     best
 }
 
-/// Plays sensibly with only its own hand and the public table:
+/// Plays sensibly with only its own hand, its teammates' hands and the
+/// public table:
 /// - attacks (Skip, Draw Two, Draw Four) when the next player is close to
 ///   going out, otherwise keeps its wilds for when nothing else fits;
 /// - prefers cards that keep play in the colour it holds most of, and
 ///   dumps high-scoring cards early;
 /// - never bluffs a Draw Four, and challenges one now and then;
-/// - usually calls UNO in time, sometimes late, and catches others who forget.
+/// - usually calls UNO in time, sometimes late, and catches others who forget;
+/// - jump-in: jumps in about half the times it can, so people get their
+///   chance first (the TV asks bots only about once a second);
+/// - stacking: answers a +2 / +4 with its own when it holds one, saving
+///   +4s for when it has no +2;
+/// - teams: never hits a teammate with a Skip or a Draw card, skips to a
+///   teammate close to going out, calls a wild in the colour a teammate
+///   about to go out holds, and doesn't jump in on a teammate's turn
+///   (except to take a stack off them).
 fn bot_play(s: &mut State, pid: &str) -> Option<Action> {
     if s.catchable(pid).is_some() && s.rng.chance(0.6) {
         return Some(Action::Catch);
@@ -809,27 +1108,42 @@ fn bot_play(s: &mut State, pid: &str) -> Option<Action> {
         return Some(Action::Uno);
     }
     if s.current() != pid {
-        return None;
-    }
-    if let Some(ch) = &s.challenge {
-        if ch.target != pid {
-            return None;
-        }
-        let their = s.seats[&ch.by].hand.len();
-        // Bluffs are more likely from big hands; challenge only sometimes.
-        let p = if their >= 5 { 0.35 } else { 0.15 };
-        return Some(if s.rng.chance(p) { Action::Challenge } else { Action::Accept });
+        return bot_jump(s, pid);
     }
     let playable = s.playable(pid);
-    if playable.is_empty() {
-        return Some(if s.drawn.is_some() { Action::Keep } else { Action::Draw });
-    }
     let hand = s.seats[pid].hand.clone();
-    if hand.len() == 2 && !s.seats[pid].called && s.rng.chance(0.85) {
+    if !playable.is_empty() && hand.len() == 2 && !s.seats[pid].called && s.rng.chance(0.85) {
         return Some(Action::Uno);
     }
     let next = s.next_pid();
-    let threat = s.seats[&next].hand.len() <= 2;
+    if s.stack.is_some() || s.challenge.is_some() {
+        // Pass the stack on, unless it would land on a teammate.
+        if !playable.is_empty() && !s.mates(pid, &next) && s.rng.chance(0.9) {
+            let pick = |v: u8| playable.iter().copied().find(|id| hand.iter().any(|c| c.id == *id && c.v == v));
+            let id = pick(DRAW2).or_else(|| pick(WILD4)).unwrap();
+            let c = *hand.iter().find(|x| x.id == id).unwrap();
+            let color = c.is_wild().then(|| {
+                let rest: Vec<Card> = hand.iter().copied().filter(|x| x.id != id).collect();
+                best_colour(&rest, &mut s.rng)
+            });
+            return Some(Action::Play { card: id, color });
+        }
+        if let Some(ch) = &s.challenge {
+            let their = s.seats[&ch.by].hand.len();
+            // Bluffs are more likely from big hands; challenge only sometimes.
+            let p = if their >= 5 { 0.35 } else { 0.15 };
+            return Some(if s.rng.chance(p) { Action::Challenge } else { Action::Accept });
+        }
+        return Some(Action::Accept);
+    }
+    if playable.is_empty() {
+        return Some(if s.drawn.is_some() { Action::Keep } else { Action::Draw });
+    }
+    let mate_next = s.mates(pid, &next);
+    let threat = !mate_next && s.seats[&next].hand.len() <= 2;
+    // Who plays after a Skip: a teammate close to going out is worth it.
+    let after = s.order[s.step(s.turn, 2)].clone();
+    let mate_after = s.mates(pid, &after) && s.seats[&after].hand.len() <= 3;
     let holds_colour = hand.iter().any(|c| c.c == s.color);
     let mut best: Option<(i64, Card)> = None;
     for id in &playable {
@@ -846,7 +1160,15 @@ fn bot_play(s: &mut State, pid: &str) -> Option<Action> {
             v += 8 * rest.iter().filter(|x| x.c == c.c).count() as i64;
         }
         if matches!(c.v, SKIP | REVERSE | DRAW2 | WILD4) {
-            v += if threat { 80 } else { -5 };
+            v += if mate_next && c.v != REVERSE {
+                -200 // never on your own teammate
+            } else if threat {
+                80
+            } else if mate_after && matches!(c.v, SKIP | DRAW2) {
+                60
+            } else {
+                -5
+            };
         }
         v += s.rng.below(6) as i64;
         if best.map_or(true, |(b, _)| v > b) {
@@ -858,10 +1180,37 @@ fn bot_play(s: &mut State, pid: &str) -> Option<Action> {
         return Some(if s.drawn.is_some() { Action::Keep } else { Action::Draw });
     };
     let color = card.is_wild().then(|| {
-        let rest: Vec<Card> = hand.iter().copied().filter(|x| x.id != card.id).collect();
-        best_colour(&rest, &mut s.rng)
+        // Help a teammate about to go out, else the colour it holds most of.
+        let close = s.partners(pid).into_iter().filter(|p| s.seats[p].hand.len() <= 2).min_by_key(|p| s.seats[p].hand.len());
+        match close {
+            Some(p) => {
+                let theirs = s.seats[&p].hand.clone();
+                best_colour(&theirs, &mut s.rng)
+            }
+            None => {
+                let rest: Vec<Card> = hand.iter().copied().filter(|x| x.id != card.id).collect();
+                best_colour(&rest, &mut s.rng)
+            }
+        }
     });
     Some(Action::Play { card: card.id, color })
+}
+
+/// Out of turn: jump in now and then.
+fn bot_jump(s: &mut State, pid: &str) -> Option<Action> {
+    let id = *s.jump_cards(pid).first()?;
+    let up = s.current().to_string();
+    let i = s.index(pid)?;
+    let after = s.order[s.step(i, 1)].clone();
+    let p = if s.mates(pid, &up) {
+        // Don't take a teammate's turn, but do take a stack off them.
+        if s.stack.is_some() { 0.9 } else { return None }
+    } else if s.stack.is_some() && s.mates(pid, &after) {
+        return None; // the stack would land on a teammate
+    } else {
+        0.45
+    };
+    s.rng.chance(p).then_some(Action::Jump { card: id })
 }
 
 // ------------------------------------------------------------------ views
@@ -873,6 +1222,8 @@ pub struct PubSeat {
     pub uno: bool,
     pub score: u32,
     pub ready: bool,
+    /// Teams: 0 or 1.
+    pub team: Option<u8>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -896,6 +1247,8 @@ pub struct Public {
     /// Forgot to call UNO and can be caught.
     pub exposed: Option<String>,
     pub challenge: Option<PubChallenge>,
+    /// The running Draw stack the current player faces.
+    pub stack: Option<Stack>,
     /// The current player drew a card that fits and is deciding.
     pub drawing: bool,
     pub log: Vec<Moment>,
@@ -903,8 +1256,21 @@ pub struct Public {
     pub single: Option<bool>,
     pub goal: u32,
     pub chooser: String,
+    pub rules: Rules,
+    /// Whether this table can play in teams (4, 6 or 8 players).
+    pub teams_ok: bool,
+    /// Teams: the two team scores.
+    pub team_score: Option<[u32; 2]>,
     pub result: Option<RoundResult>,
     pub winner: Option<String>,
+    pub win_team: Option<u8>,
+}
+
+/// A teammate's hand, for that teammate's phone only.
+#[derive(Clone, Debug, Serialize)]
+pub struct Partner {
+    pub pid: String,
+    pub hand: Vec<Card>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -922,6 +1288,12 @@ pub struct Mine {
     pub catch: Option<String>,
     /// Who played the Wild Draw Four this phone must answer.
     pub respond: Option<String>,
+    /// The Draw stack this phone must answer or take.
+    pub facing: Option<u32>,
+    /// A card this phone can jump in with right now.
+    pub jump: Option<u8>,
+    pub team: Option<u8>,
+    pub partners: Vec<Partner>,
     pub choose: bool,
     pub can_next: bool,
     pub can_rematch: bool,
