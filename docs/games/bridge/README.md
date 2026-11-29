@@ -1,10 +1,10 @@
 # Bridge
 
-**4 players** (bots fill any empty seats, so one to four people can play). Contract bridge, North–South against East–West: bid on your phone, play the tricks on the TV. Scored as Chicago, four deals a round.
+**4 players** (bots fill any empty seats, so one to four people can play). Contract bridge, North–South against East–West: bid on your phone, play the tricks on the main screen. Scored as Chicago, four deals a round.
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: dummy face up, a trick on the table, the contract and the score sheet" width="420"> | <img src="tv-day.png" alt="The TV by day: dummy face up, a trick on the table, the contract and the score sheet" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: dummy face up, a trick on the table, the contract and the score sheet" width="420"> | <img src="tv-day.png" alt="The main screen by day: dummy face up, a trick on the table, the contract and the score sheet" width="420"> |
 
 <p>
   <img src="phone-bid.png" alt="A phone with the bidding box open" width="200">
@@ -12,7 +12,7 @@
   <img src="phone-play-night.png" alt="A phone in night mode on its turn, with the legal cards lit" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
 The four seats around the table, each with its player, compass point, vulnerability and role (dealer, declarer, dummy); the seat whose turn it is is outlined. Hidden hands show only as card backs. During the auction the middle holds the bidding table, call by call. Once the opening lead is down, dummy's hand lies face up at its seat in suit columns and shrinks as it is played, and the trick builds up in the middle, the winning card outlined. The final contract, and making it or going down, play out large over the table. When a deal ends, every hand is turned face up with its high-card points beside a breakdown of the score. Alongside: the deal number, who is vulnerable, the contract with both sides' tricks against the target, the bidding, and the Chicago score sheet with the part scores carried.
 

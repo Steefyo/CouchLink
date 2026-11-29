@@ -327,7 +327,7 @@ function renderPhone(el, v, ctx) {
   useGameCss('bridge');
   const { send, players } = ctx;
   if (v.spectator) {
-    el.innerHTML = '<div class="br-phone"><p class="muted center">Watching this game on the TV.</p></div>';
+    el.innerHTML = '<div class="br-phone"><p class="muted center">Watching this game on the main screen.</p></div>';
     return;
   }
   // Buzz when it becomes your turn and on the big moments that concern you.
@@ -441,7 +441,7 @@ function playPhone(el, v, players, send, rerender) {
   let title, hint;
   if (v.role === 'dummy') {
     title = 'You are dummy';
-    hint = `${nameAt(v, players, k.declarer)} plays your cards. Watch the TV.`;
+    hint = `${nameAt(v, players, k.declarer)} plays your cards. Watch the main screen.`;
   } else if (v.my_turn) {
     title = fromDummy ? 'Play from dummy' : v.tricks_played === 0 && !v.trick.length ? 'Your opening lead' : 'Your turn';
     const led = v.trick.length && v.trick.length < 4 ? suitOf(v.trick[0].card) : null;
@@ -450,7 +450,7 @@ function playPhone(el, v, players, send, rerender) {
     const t = v.turn;
     const who = t === dummySeat ? `${nameAt(v, players, k.declarer)} (from dummy)` : nameAt(v, players, t);
     title = `${who} to play`;
-    hint = v.trick_winner != null ? `${nameAt(v, players, v.trick_winner)} won the trick.` : 'Watch the TV.';
+    hint = v.trick_winner != null ? `${nameAt(v, players, v.trick_winner)} won the trick.` : 'Watch the main screen.';
   }
   const need = 6 + k.level;
   const ours = v.won[side], theirs = v.won[1 - side];
@@ -528,7 +528,7 @@ function overPhone(el, v, players, send) {
 export default {
   id: 'bridge',
   name: 'Bridge',
-  blurb: 'Contract bridge for four: bid on your phone, play the tricks on the TV. Chicago scoring over four deals.',
+  blurb: 'Contract bridge for four: bid on your phone, play the tricks on the main screen. Chicago scoring over four deals.',
   players: [4, 4],
   botDelay: 1200,
   renderTV,
