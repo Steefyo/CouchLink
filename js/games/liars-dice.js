@@ -5,7 +5,21 @@
 // Phone: your dice under a hold-to-peek cup, tap or shake to roll, steppers
 // for quantity and face, Liar! and Spot on.
 
-import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
+
+// Sounds play once per event: each cue has a key, and a key only ever
+// sounds once (redraws, bots and other players' taps never repeat it).
+const cued = new Set();
+function cue(key, name, delay = 0) {
+  if (cued.has(key)) return;
+  if (cued.size > 400) cued.clear();
+  cued.add(key);
+  if (delay <= 0.02) sound(name);
+  else setTimeout(() => sound(name), delay * 1000);
+}
+// The first view a screen gets is old news: it marks what is already there
+// as heard, without playing it.
+let tvPrimed = false;
 
 // ------------------------------------------------------------ dice art
 
@@ -88,6 +102,19 @@ function renderTV(el, v, ctx) {
   const revealing = !!R && (v.phase !== 'bid' || t0 < tl.done);
   if (revealing && v.phase === 'bid') {
     tvTimer = setTimeout(() => { if (el.isConnected) renderTV(el, v, ctx); }, (tl.done - t0) * 1000 + 50);
+  }
+
+  // ---- sounds: each cup rolled, each bid, the cups lifting and the verdict
+  const quiet = !tvPrimed;
+  tvPrimed = true;
+  const tvCue = (k, nm, d) => (quiet ? cued.add(k) : cue(k, nm, d));
+  for (const p of v.order) if (v.phase === 'roll' && v.seats[p].rolled) tvCue(`tv:${v.game}:${v.round}:roll:${p}`, 'dice');
+  if (v.bid) tvCue(`tv:${v.game}:${v.round}:bid${v.bids.length}`, 'tick');
+  if (R) {
+    const k = `tv:${v.game}:rev${R.seq}`;
+    tvCue(`${k}:call`, 'alert', CALL_AT - t0);
+    R.hands.forEach((_, i) => tvCue(`${k}:lift${i}`, 'tick', tl.lift(i) - t0));
+    tvCue(`${k}:verdict`, v.phase === 'over' ? 'win' : 'lose', tl.verdict - t0);
   }
 
   const n = v.order.length;
@@ -277,8 +304,9 @@ function renderPhone(el, v, ctx) {
   if (pending) ui.timer = setTimeout(rerender, (tl.verdict - t) * 1000 + 30);
 
   if (ui.buzz == null) ui.buzz = v.buzz;
-  if (!pending && v.buzz > ui.buzz) vibrate([120, 60, 120, 60, 400]);
+  if (!pending && v.buzz > ui.buzz) { vibrate([120, 60, 120, 60, 400], { silent: true }); sound('lose'); }
   if (!pending) ui.buzz = v.buzz;
+  if (!pending && R && R.gainer === v.me && t < tl.done + 4) cue(`ph:${v.game}:${R.seq}:gain`, 'win');
   if (v.my_turn && ui.turnSeen !== `${v.round}:${v.bids.length}`) vibrate(40);
   ui.turnSeen = v.my_turn ? `${v.round}:${v.bids.length}` : null;
 
@@ -388,7 +416,8 @@ function renderPhone(el, v, ctx) {
     if (!v.can_roll || ui.rolling) return;
     ui.rolling = true;
     ui.roll = null;
-    vibrate([30, 40, 30, 40, 30]);
+    vibrate([30, 40, 30, 40, 30], { silent: true });
+    sound('dice');
     el.querySelector('.ldc-ph-cup')?.classList.add('rolling');
     setTimeout(() => { ui.rolling = false; send({ type: 'roll' }); }, 550);
   }
@@ -427,8 +456,9 @@ function renderPhone(el, v, ctx) {
     if (a === 'roll') doRoll();
     if (a === 'lift') { ui.lift = !ui.lift; rerender(); }
     if (a === 'bid') send({ type: 'bid', q: ui.q, face: ui.f });
-    if (a === 'liar') { vibrate(60); send({ type: 'liar' }); }
-    if (a === 'spot') { vibrate(60); send({ type: 'spot' }); }
+    if (a === 'liar') { vibrate(60, { silent: true }); sound('alert'); send({ type: 'liar' }); }
+    if (a === 'spot') { vibrate(60, { silent: true }); sound('alert'); send({ type: 'spot' }); }
+    if (a === 'bid') sound('tick');
     if (a === 'rematch') send({ type: 'rematch' });
   });
 }
