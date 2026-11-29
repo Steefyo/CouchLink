@@ -133,7 +133,7 @@ fn setup_deals_two_boards() {
         assert_eq!(s.order, vec!["a", "b", "c"]);
         assert_eq!(s.phase, Phase::Pick);
         assert_eq!(s.board.cats.len(), COLS);
-        let all: HashSet<usize> = s.board.cats.iter().chain(&s.next_cats).copied().collect();
+        let all: HashSet<Cat> = s.board.cats.iter().chain(&s.next_cats).copied().collect();
         assert_eq!(all.len(), 2 * COLS, "round two gets fresh categories");
         assert!(s.board.jackpot.1 >= 1, "the Jackpot is never a 100 clue");
         assert_eq!(s.board.left(), COLS * ROWS);
@@ -721,6 +721,372 @@ fn check_views(s: &State, pids: &[String]) {
         for p in pids {
             let v = serde_json::to_value(G::private_view(s, p)).unwrap();
             assert_eq!(v["my_wager"].as_i64(), f.wagers.get(p).copied());
+        }
+    }
+}
+
+// ------------------------------------------------------- your own clues
+
+/// A pasted board: `cats` full categories (three wrong answers in even
+/// ones, two in odd ones) and `finals` final clues.
+fn own_text(cats: usize, finals: usize) -> String {
+    let mut t = String::from("# our board\n\n");
+    for c in 0..cats {
+        for r in 0..ROWS {
+            let wrong = if c % 2 == 0 { format!("W{c}{r}x | W{c}{r}y | W{c}{r}z") } else { format!("W{c}{r}x | W{c}{r}y") };
+            t += &format!("Cat{c} | Own clue {c}-{r}? | R{c}{r} | {wrong}\n");
+        }
+    }
+    for f in 0..finals {
+        t += &format!("Final | FinCat{f} | Own final {f}? | FR{f} | FW{f}a | FW{f}b | FW{f}c\n");
+    }
+    t
+}
+
+fn custom(s: &mut State, pid: &str, mode: ListMode, text: &str) {
+    act(s, pid, Action::Custom { mode, text: text.to_string() });
+}
+
+#[test]
+fn parse_reads_categories_finals_and_comments() {
+    let p = custom::parse_board(&own_text(3, 2));
+    assert_eq!(p.cats.len(), 3);
+    assert_eq!(p.clues(), 15);
+    assert_eq!(p.finals.len(), 2);
+    assert!(p.skipped.is_empty(), "{:?}", p.skipped);
+    assert_eq!(p.cats[0].clues[0], OwnClue { q: "Own clue 0-0?".into(), a: "R00".into(), w: vec!["W00x".into(), "W00y".into(), "W00z".into()] });
+    assert_eq!(p.cats[1].clues[4].w.len(), 2);
+    assert_eq!(p.finals[1].cat, "FinCat1");
+    // Values by order; spaces collapsed; categories match ignoring case.
+    let t = "  Rivers |  Longest   river? | Nile | Amazon | Rhine\nrivers|b?|1|2|3\nRIVERS|c?|1|2|3\nRivers|d?|1|2|3\nRivers|e?|1|2|3\n";
+    let p = custom::parse_board(t);
+    assert_eq!(p.cats.len(), 1);
+    assert_eq!(p.cats[0].name, "Rivers");
+    assert_eq!(p.cats[0].clues[0].q, "Longest river?");
+    assert_eq!(p.cats[0].clues[4].q, "e?");
+}
+
+#[test]
+fn parse_reports_skipped_lines() {
+    let long = "x".repeat(custom::MAX_Q + 1);
+    let mut t = own_text(1, 0);
+    t += "Cat0 | sixth? | a | b | c\n"; // line 8: full already
+    t += "Short | only? | a | b\n"; // too few fields
+    t += "Short | q1? | a | b | b\n"; // answers differ
+    t += "Short | q2? |  | b | c\n"; // empty field
+    t += &format!("Short | {long} | a | b | c\n"); // too long
+    t += "Short | q3? | a | b | c | d | e\n"; // too many fields
+    t += "Half | q? | a | b | c\n"; // a short category
+    t += "Final | q? | a | b\n"; // a final without a category
+    let p = custom::parse_board(&t);
+    assert_eq!(p.cats.len(), 1);
+    assert!(p.finals.is_empty());
+    let s = p.skipped.join("\n");
+    assert!(s.contains("Line 8: Cat0 already has 5 clues"), "{s}");
+    assert!(s.contains("Line 9: needs Category"), "{s}");
+    assert!(s.contains("Line 10: the answers must all differ"), "{s}");
+    assert!(s.contains("Line 11: a field is empty"), "{s}");
+    assert!(s.contains("Line 12: the question is too long"), "{s}");
+    assert!(s.contains("Line 13: needs Category"), "{s}");
+    assert!(s.contains("Line 15: needs Final"), "{s}");
+    assert!(s.contains("Half: 1 of 5 clues"), "{s}");
+    assert_eq!(p.skipped.len(), 8);
+}
+
+#[test]
+fn parse_caps_size() {
+    let big = own_text(120, 0);
+    let p = custom::parse_board(&big);
+    assert!(p.clues() <= custom::MAX_CLUES);
+    assert!(p.skipped.iter().any(|x| x.contains("limit")));
+    let huge = "y".repeat(custom::MAX_TEXT * 3);
+    let p = custom::parse_board(&huge);
+    assert!(p.cats.is_empty() && p.skipped.len() == 1);
+}
+
+#[test]
+fn mine_needs_two_full_categories() {
+    let mut s = new(2, 700);
+    illegal(&mut s, "b", Action::Custom { mode: ListMode::Mine, text: own_text(1, 1) });
+    illegal(&mut s, "b", Action::Custom { mode: ListMode::Mix, text: "nonsense".into() });
+    custom(&mut s, "b", ListMode::Mine, &own_text(2, 0));
+    assert_eq!(s.mode, ListMode::Mine);
+    assert_eq!(s.board.cats.len(), 2, "a smaller board shows fewer columns");
+    assert!(s.board.cats.iter().all(|c| matches!(c, Cat::Own { .. })));
+    assert_eq!(s.board.left(), 2 * ROWS);
+    assert!(s.board.jackpot.0 < 2 && s.board.jackpot.1 >= 1);
+    let v = G::public_view(&s);
+    assert_eq!((v.list.cats, v.list.clues, v.list.by.as_deref()), (2, 10, Some("b")));
+    assert!(!v.can_rule, "no second board to play");
+    act(&mut s, "a", Action::Rule { second: true });
+    assert_eq!(s.rounds, 1);
+}
+
+#[test]
+fn mine_deals_round_two_from_spare_categories() {
+    let mut s = new(3, 701);
+    act(&mut s, "a", Action::Rule { second: true });
+    custom(&mut s, "c", ListMode::Mine, &own_text(9, 0));
+    assert_eq!(s.board.cats.len(), COLS);
+    assert_eq!(s.next_cats.len(), 3);
+    assert_eq!(s.rounds, 2);
+    let all: HashSet<Cat> = s.board.cats.iter().chain(&s.next_cats).copied().collect();
+    assert_eq!(all.len(), 9);
+    clear_board(&mut s);
+    assert_eq!(s.round, 2);
+    assert_eq!(s.board.cats.len(), 3);
+    clear_board(&mut s);
+    assert_eq!(s.phase, Phase::FinalWager);
+    // Seven categories: no lone one-column second board.
+    let mut s = new(2, 702);
+    custom(&mut s, "a", ListMode::Mine, &own_text(7, 0));
+    assert!(s.next_cats.is_empty());
+    // A Mine table that turned the rule on before pasting a small board.
+    let mut s = new(2, 703);
+    act(&mut s, "a", Action::Rule { second: true });
+    custom(&mut s, "a", ListMode::Mine, &own_text(3, 0));
+    assert_eq!(s.rounds, 1);
+}
+
+#[test]
+fn mix_fills_the_board_with_built_in_categories() {
+    for seed in 0..10 {
+        let mut s = new(2, 710 + seed);
+        custom(&mut s, "a", ListMode::Mix, &own_text(2, 0));
+        assert_eq!(s.board.cats.len(), COLS);
+        let own = s.board.cats.iter().filter(|c| matches!(c, Cat::Own { .. })).count();
+        assert_eq!(own, 2);
+        assert_eq!(s.next_cats.len(), COLS);
+        assert!(s.next_cats.iter().all(|c| matches!(c, Cat::Bank(_))));
+        let all: HashSet<Cat> = s.board.cats.iter().chain(&s.next_cats).copied().collect();
+        assert_eq!(all.len(), 2 * COLS);
+    }
+    // A built-in category of the same name stays off the board.
+    for seed in 0..10 {
+        let mut s = new(2, 722 + seed);
+        custom(&mut s, "a", ListMode::Mix, &own_text(2, 0).replace("Cat0", "numbers"));
+        for c in s.board.cats.iter().chain(&s.next_cats) {
+            if let Cat::Bank(k) = c {
+                assert_ne!(BANK[*k].name, "Numbers");
+            }
+        }
+    }
+    // A final clue alone is enough for Mix: built-in board, own final.
+    let mut s = new(2, 720);
+    custom(&mut s, "a", ListMode::Mix, &own_text(0, 1));
+    assert!(s.board.cats.iter().all(|c| matches!(c, Cat::Bank(_))));
+    clear_board(&mut s);
+    assert_eq!(G::public_view(&s).fin.unwrap().cat, "FinCat0");
+    // Back to built-in forgets the room's clues.
+    let mut s = new(2, 721);
+    custom(&mut s, "a", ListMode::Mine, &own_text(3, 1));
+    custom(&mut s, "b", ListMode::Builtin, "");
+    assert!(s.own.is_empty() && s.own_finals.is_empty() && s.list_by.is_none());
+    assert_eq!(s.board.cats.len(), COLS);
+}
+
+#[test]
+fn own_clues_play_with_three_options_and_the_jackpot() {
+    let mut s = new(2, 730);
+    custom(&mut s, "a", ListMode::Mine, &own_text(2, 1));
+    // Category 1 (two wrong answers each) is wherever Cat1 landed.
+    let col = (0..2).find(|&c| s.cat_name(c) == "Cat1").unwrap();
+    let c = ctrl(&s);
+    let row = if s.board.jackpot == (col, 0) { 1 } else { 0 };
+    act(&mut s, &c, Action::Pick { col, row });
+    assert!(!s.open.as_ref().unwrap().jackpot);
+    let o = s.open.as_ref().unwrap();
+    assert_eq!(o.opts.len(), 3);
+    assert_eq!(o.opts[o.correct], format!("R1{row}"));
+    illegal(&mut s, "a", Action::Custom { mode: ListMode::Builtin, text: String::new() });
+    // Wrong once: two left, others may buzz; wrong twice: revealed.
+    act(&mut s, "a", Action::Buzz);
+    let w = wrong_opt(&s);
+    act(&mut s, "a", Action::Answer { opt: w });
+    assert_eq!(s.phase, Phase::Buzz);
+    act(&mut s, "b", Action::Buzz);
+    let w = wrong_opt(&s);
+    act(&mut s, "b", Action::Answer { opt: w });
+    assert_eq!(s.phase, Phase::Pick);
+    assert_eq!(s.last.as_ref().unwrap().answer, format!("R1{row}"));
+    // The Jackpot sits on one of the room's clues.
+    let (jc, jr) = s.board.jackpot;
+    assert!(matches!(s.board.cats[jc], Cat::Own { .. }));
+    let c = ctrl(&s);
+    act(&mut s, &c, Action::Pick { col: jc, row: jr });
+    assert_eq!(s.phase, Phase::Wager);
+    // The final is the room's own.
+    let host = s.host.clone();
+    act(&mut s, &host, Action::Reveal);
+    clear_board(&mut s);
+    assert_eq!(s.phase, Phase::FinalWager);
+    act(&mut s, &host, Action::Reveal);
+    let v = G::public_view(&s);
+    assert_eq!(v.fin.as_ref().unwrap().text, "Own final 0?");
+    act(&mut s, &host, Action::Reveal);
+    assert_eq!(s.result.as_ref().unwrap().answer, "FR0");
+}
+
+#[test]
+fn rematch_keeps_the_rooms_clues() {
+    let mut s = new(2, 740);
+    custom(&mut s, "b", ListMode::Mine, &own_text(4, 2));
+    let pids = s.order.clone();
+    bot_playout::<G>(&mut s, &pids, 20000);
+    assert_eq!(s.phase, Phase::Over);
+    act(&mut s, "a", Action::Rematch);
+    assert_eq!(s.mode, ListMode::Mine);
+    assert_eq!(s.own.len(), 4);
+    assert_eq!(s.board.cats.len(), 4);
+    assert!(G::public_view(&s).can_custom);
+}
+
+#[test]
+fn bots_finish_games_with_own_clues() {
+    for n in 1..=8 {
+        for seed in 0..3u64 {
+            let mut s = new(n, 750 + seed + 10 * n as u64);
+            let (mode, cats) = match seed {
+                0 => (ListMode::Mine, 2),
+                1 => (ListMode::Mine, 14),
+                _ => (ListMode::Mix, 3),
+            };
+            act(&mut s, "a", Action::Rule { second: true });
+            custom(&mut s, "a", mode, &own_text(cats, 1));
+            let pids = s.order.clone();
+            bot_playout::<G>(&mut s, &pids, 30000);
+            assert_eq!(s.phase, Phase::Over, "{n} bots, {mode:?}");
+            assert!(!s.winners.is_empty());
+            let want = if seed == 0 { 10 } else { 60 };
+            assert_eq!(s.played, want);
+            assert!(s.result.as_ref().unwrap().cat.starts_with("FinCat"));
+        }
+    }
+}
+
+#[test]
+fn bots_rarely_know_the_rooms_answers() {
+    // Every clue is the room's own: bots answer right far less often.
+    let rate = |s: &State| {
+        let r: u32 = s.seats.values().map(|x| x.right).sum();
+        let w: u32 = s.seats.values().map(|x| x.wrong).sum();
+        (r, r + w)
+    };
+    let (mut own, mut bank) = ((0, 0), (0, 0));
+    for seed in 0..12 {
+        let mut s = new(4, 800 + seed);
+        custom(&mut s, "a", ListMode::Mine, &own_text(6, 0));
+        let pids = s.order.clone();
+        bot_playout::<G>(&mut s, &pids, 30000);
+        let (r, n) = rate(&s);
+        own = (own.0 + r, own.1 + n);
+        let mut s = new(4, 800 + seed);
+        bot_playout::<G>(&mut s, &pids, 30000);
+        let (r, n) = rate(&s);
+        bank = (bank.0 + r, bank.1 + n);
+    }
+    let (o, b) = (own.0 as f64 / own.1 as f64, bank.0 as f64 / bank.1 as f64);
+    assert!(o > 0.3 && o < 0.65 && b > 0.75, "own {o:.2} vs bank {b:.2}");
+}
+
+#[test]
+fn a_bot_controller_holds_the_first_pick_while_someone_edits() {
+    let mut ps = players(2);
+    ps[1].bot = true;
+    let mut s = G::setup(&ps, 900);
+    s.control = 1;
+    act(&mut s, "a", Action::Edit { on: true });
+    assert_eq!(G::public_view(&s).editing, vec!["a"]);
+    let bots = vec!["b".to_string()];
+    bot_playout::<G>(&mut s, &bots, 50);
+    assert_eq!(s.played, 0);
+    assert!(s.open.is_none(), "still waiting");
+    custom(&mut s, "a", ListMode::Mine, &own_text(3, 0));
+    assert!(s.editing.is_empty());
+    bot_playout::<G>(&mut s, &bots, 5);
+    assert!(s.open.is_some(), "picks once the editor is closed");
+    // Editing is only possible during setup and ends with the first pick.
+    illegal(&mut s, "a", Action::Edit { on: true });
+    // A player who leaves with the editor open: the bot closes it.
+    let mut s = G::setup(&ps, 901);
+    act(&mut s, "a", Action::Edit { on: true });
+    assert!(matches!(G::bot(&mut s, "a"), Some(Action::Edit { on: false })));
+    act(&mut s, "a", Action::Edit { on: false });
+    assert!(s.editing.is_empty());
+    // And a forgotten editor does not hold the game for ever.
+    let mut s = G::setup(&ps, 902);
+    s.control = 1;
+    act(&mut s, "a", Action::Edit { on: true });
+    bot_playout::<G>(&mut s, &bots, EDIT_HOLD as usize + 10);
+    assert!(s.played > 0 || s.open.is_some());
+}
+
+#[test]
+fn own_clues_never_show_before_they_are_played() {
+    for (mode, cats) in [(ListMode::Mine, 9), (ListMode::Mix, 2)] {
+        let mut s = new(3, 950);
+        act(&mut s, "a", Action::Rule { second: true });
+        custom(&mut s, "b", mode, &own_text(cats, 2));
+        let pids = s.order.clone();
+        let mut steps = 0;
+        while s.phase != Phase::Over && steps < 30000 {
+            let mut acted = false;
+            for p in &pids {
+                let j = json(&s);
+                if let Ok(Some(next)) = json_bot_step::<G>(&j, p) {
+                    s = serde_json::from_str(&next).unwrap();
+                    acted = true;
+                    steps += 1;
+                    check_views(&s, &pids);
+                    check_own_hidden(&s, &pids);
+                }
+            }
+            assert!(acted);
+        }
+        assert_eq!(s.phase, Phase::Over);
+    }
+}
+
+/// No view holds the text of a clue of the room's own that is not on the
+/// screen yet: unplayed questions and answers, round-two categories, the
+/// final before its turn.
+fn check_own_hidden(s: &State, pids: &[String]) {
+    let mut views = vec![serde_json::to_string(&G::public_view(s)).unwrap()];
+    for p in pids.iter().map(|p| p.as_str()).chain(["zz"]) {
+        views.push(serde_json::to_string(&G::private_view(s, p)).unwrap());
+    }
+    let open = s.open.as_ref().filter(|_| s.phase != Phase::Wager).map(|o| (o.col, o.row));
+    let mut hidden: Vec<String> = vec![];
+    for (c, cat) in s.board.cats.iter().enumerate() {
+        if let Cat::Own { own } = cat {
+            for (r, cl) in s.own[*own].clues.iter().enumerate() {
+                if open != Some((c, r)) && !s.board.used[c][r] {
+                    hidden.push(format!("\"{}\"", cl.q));
+                    hidden.push(format!("\"{}\"", cl.a));
+                }
+            }
+        }
+    }
+    for cat in &s.next_cats {
+        if let Cat::Own { own } = cat {
+            hidden.push(format!("\"{}\"", s.own[*own].name));
+            hidden.push(format!("\"{}\"", s.own[*own].clues[0].q));
+        }
+    }
+    let final_up = matches!(s.phase, Phase::FinalAnswer | Phase::Over);
+    let final_cat = matches!(s.phase, Phase::FinalWager | Phase::FinalAnswer | Phase::Over);
+    for f in &s.own_finals {
+        if !final_up {
+            hidden.push(format!("\"{}\"", f.clue.q));
+            hidden.push(format!("\"{}\"", f.clue.a));
+        }
+        if !final_cat {
+            hidden.push(format!("\"{}\"", f.cat));
+        }
+    }
+    for v in &views {
+        for h in &hidden {
+            assert!(!v.contains(h.as_str()), "{:?}: view shows {h}", s.phase);
         }
     }
 }

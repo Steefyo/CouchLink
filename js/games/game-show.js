@@ -4,6 +4,8 @@
 // contestant with score and buzz order.
 // Phone: the board to pick from when you are in control, a giant BUZZ
 // button, then your answer pad; private wagers and the secret final answer.
+// Before the first clue any phone can paste its own board ("Your own clues",
+// kept in localStorage); the main screen only shows whose and how many.
 
 import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
 
@@ -12,6 +14,94 @@ const fmt = (n) => (n < 0 ? '−' : '') + Math.abs(n).toLocaleString('en-US');
 const signed = (n) => (n < 0 ? '−' : '+') + Math.abs(n).toLocaleString('en-US');
 const list = (xs) => xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
 const ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+// ------------------------------------------------------- your own clues
+//
+// Mirrors rust/games/game-show/src/custom.rs for the live preview; the
+// rules check the pasted text again and have the last word.
+
+const ROWS = 5;
+const MAX_TEXT = 50000;
+const MAX_CLUES = 500;
+const MAX_CAT = 40;
+const MAX_Q = 200;
+const MAX_ANSWER = 40;
+export const MIN_MINE = 2;
+const STORE = 'couchlink.game-show.custom';
+
+const len = (x) => [...x].length;
+const clean = (x) => x.trim().split(/\s+/).filter(Boolean).join(' ');
+
+function clueOf(f) {
+  if (f.some((x) => !x)) return 'a field is empty';
+  if (len(f[0]) > MAX_Q) return 'the question is too long';
+  if (f.slice(1).some((x) => len(x) > MAX_ANSWER)) return 'an answer is too long';
+  if (new Set(f.slice(1).map((x) => x.toLowerCase())).size !== f.length - 1) return 'the answers must all differ';
+  return { q: f[0], a: f[1], w: f.slice(2) };
+}
+
+/** { cats: [{ name, clues }], finals: [{ cat, clue }], skipped: [reason] } */
+export function parseBoard(text) {
+  const t = [...String(text || '')].slice(0, MAX_TEXT).join('');
+  const out = { cats: [], finals: [], skipped: [] };
+  const cats = [];
+  let kept = 0;
+  t.split(/\r?\n/).forEach((raw, n) => {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) return;
+    const skip = (why) => out.skipped.push(`Line ${n + 1}: ${why}`);
+    const f = line.split('|').map(clean);
+    const fin = f[0].toLowerCase() === 'final';
+    const body = fin ? f.slice(1) : f;
+    if (body.length < 5 || body.length > 6) return skip(fin ? 'needs Final | Category | Question | right | 2 or 3 wrong' : 'needs Category | Question | right | 2 or 3 wrong');
+    if (kept >= MAX_CLUES) return skip('over the 500-clue limit');
+    const cat = body[0];
+    if (!cat) return skip('the category is empty');
+    if (len(cat) > MAX_CAT) return skip('the category name is too long');
+    const c = clueOf(body.slice(1));
+    if (typeof c === 'string') return skip(c);
+    if (fin) {
+      if (out.finals.some((x) => x.clue.q.toLowerCase() === c.q.toLowerCase())) return skip('the same final clue twice');
+      out.finals.push({ cat, clue: c });
+      kept++;
+      return;
+    }
+    let oc = cats.find((x) => x.key === cat.toLowerCase());
+    if (!oc) { oc = { key: cat.toLowerCase(), name: cat, clues: [] }; cats.push(oc); }
+    if (oc.clues.length >= ROWS) return skip(`${oc.name} already has ${ROWS} clues`);
+    if (oc.clues.some((x) => x.q.toLowerCase() === c.q.toLowerCase())) return skip('the same clue twice');
+    oc.clues.push(c);
+    kept++;
+  });
+  for (const c of cats) {
+    if (c.clues.length === ROWS) out.cats.push({ name: c.name, clues: c.clues });
+    else out.skipped.push(`${c.name}: ${c.clues.length} of ${ROWS} clues, so it is left out`);
+  }
+  return out;
+}
+
+const enough = (mode, p) => mode === 'builtin' || (mode === 'mine' ? p.cats.length >= MIN_MINE : p.cats.length > 0 || p.finals.length > 0);
+
+const loadOwn = () => {
+  try { return JSON.parse(localStorage.getItem(STORE) || 'null') || {}; } catch { return {}; }
+};
+const saveOwn = (text, mode) => {
+  try { localStorage.setItem(STORE, JSON.stringify({ text, mode })); } catch { /* private mode */ }
+};
+
+const catsN = (n) => `${n} ${n === 1 ? 'category' : 'categories'}`;
+
+/** "Built-in clues", "Ann's clues · 6 categories, 30 clues + final" or
+ *  "Mix · Ann's 2 categories + built-in". `whose(pid)` is "Ann's" or "Your". */
+function listLine(list, whose) {
+  const by = list.by ? whose(list.by) : 'Own';
+  const fin = list.finals ? `${list.finals === 1 ? 'final' : `${list.finals} finals`}` : '';
+  const what = [list.cats ? `${catsN(list.cats)}, ${list.clues} clues` : '', fin].filter(Boolean).join(' + ');
+  if (list.mode === 'mine') return `<b>${by} clues</b> · ${what}`;
+  if (list.mode === 'mix') return `<b>Mix</b> · ${by.toLowerCase() === 'own' ? '' : `${by} `}${what} + built-in`;
+  return '<b>Built-in clues</b>';
+}
 
 // ------------------------------------------------------------- timing
 //
@@ -81,10 +171,10 @@ function renderTV(el, v, ctx) {
         cells.push(cell.used ? '<div class="gs-tile used"></div>' : `<div class="gs-tile"><b>${cell.value}</b></div>`);
       }
     }
-    return `<div class="gs-board"><div class="gs-heads">${heads}</div><div class="gs-grid">${cells.join('')}</div></div>`;
+    return `<div class="gs-board" style="--gs-cols:${v.board.length}"><div class="gs-heads">${heads}</div><div class="gs-grid">${cells.join('')}</div></div>`;
   };
 
-  const opts = (o, { right = null, struck = [], picks = null } = {}) => `<div class="gs-opts">${o.map((text, i) => {
+  const opts = (o, { right = null, struck = [], picks = null } = {}) => `<div class="gs-opts n${o.length}">${o.map((text, i) => {
     const st = struck.find((s) => s.pick === i);
     const cls = right === i ? 'right' : st ? 'struck' : right !== null ? 'dim' : '';
     const who = st ? `<em class="gs-who" style="--pc:${color(st.pid)}">${name(st.pid)}</em>` : '';
@@ -145,7 +235,12 @@ function renderTV(el, v, ctx) {
     status = waiting.length ? `Waiting for ${list(waiting)}` : 'All in…';
   } else if (v.phase === 'pick') {
     stage = board();
-    status = `<span class="gs-ctl" style="--pc:${color(ctrl)}">${name(ctrl)}</span> picks a clue${v.round === 2 ? ' · Round two, double values' : ''}${v.can_rule ? ` · ${v.rounds === 2 ? 'Two rounds' : 'One round'} + final` : ''}`;
+    status = `<span class="gs-ctl" style="--pc:${color(ctrl)}">${name(ctrl)}</span> picks a clue${v.round === 2 ? ' · Round two, double values' : ''}${v.can_custom ? ` · ${v.rounds === 2 ? 'Two rounds' : 'One round'} + final` : ''}`;
+    if (v.can_custom) {
+      const ed = v.editing.map(name);
+      const note = ed.length ? `${list(ed)} ${ed.length > 1 ? 'are' : 'is'} adding their own clues…` : 'Bring your own: <b>Your own clues</b> on any phone';
+      stage = `<div class="gs-setup">${stage}<div class="gs-listbar"><span class="gs-listinfo">${listLine(v.list, (p) => `${name(p)}'s`)}</span><span class="gs-listnote">${note}</span></div></div>`;
+    }
   } else if (v.phase === 'wager') {
     stage = `<div class="gs-card jackpot" style="${dv(tCard)}">
       <div class="gs-kicker">${esc(C.cat)} · ${C.value}</div>
@@ -215,7 +310,7 @@ function freshRoot(el) {
   return root;
 }
 
-const ui = { won: null, wrong: null, right: null, wagerKey: null, amount: 0, hostOpen: false, ansKey: null };
+const ui = { won: null, wrong: null, right: null, wagerKey: null, amount: 0, hostOpen: false, ansKey: null, ownOpen: false, ownText: null, ownMode: null, ownSel: null };
 
 function renderPhone(el, v, ctx) {
   useGameCss('game-show');
@@ -229,6 +324,12 @@ function renderPhone(el, v, ctx) {
   const host = el; // el becomes a fresh root below; redraws must start from the original
   const rerender = () => renderPhone(host, v, ctx);
   const C = v.clue;
+
+  // ---- your own clues: a sheet of its own, only before the first clue
+  const ae = document.activeElement;
+  ui.ownSel = ae?.classList?.contains('gs-own-text') ? [ae.selectionStart, ae.selectionEnd, ae.scrollTop] : null;
+  if (!v.can_custom) ui.ownOpen = false;
+  if (ui.ownOpen) return phoneOwn(freshRoot(host), v, ctx, rerender);
 
   // ---- buzz and sound: winning the buzz (the buzzer), wrong, right
   if (ui.won != null && v.won > ui.won) { vibrate([60, 40, 220], { silent: true }); sound('alert'); }
@@ -274,17 +375,21 @@ function renderPhone(el, v, ctx) {
     </div>`).join('')}</div>${forPid ? `<p class="gs-ph-hint">Picking for ${name(forPid)}</p>` : ''}`;
   const reveal = (label) => (v.can_reveal ? `<button class="btn ghost gs-wide gs-reveal" data-a="reveal">${label}</button>` : '');
 
+  const ownRow = v.can_custom
+    ? `<div class="gs-ownrow"><span>${listLine(v.list, (p) => (p === v.me ? 'Your' : `${name(p)}'s`))}</span><button class="btn" data-a="own">Your own clues</button></div>`
+    : '';
+
   if (v.phase === 'pick') {
     if (v.can_pick) {
       title = 'Pick a clue';
-      body = lastCard() + pickBoard();
+      body = lastCard() + pickBoard() + ownRow;
       if (v.can_rule) {
         body += `<div class="gs-rule"><span><b>House rule:</b> second round, double values</span>
           <span class="gs-seg"><button class="${v.rounds === 2 ? '' : 'on'}" data-rule="0">Off</button><button class="${v.rounds === 2 ? 'on' : ''}" data-rule="1">On</button></span></div>`;
       }
     } else {
       title = `${name(v.control)} is picking`;
-      body = lastCard() + `<p class="muted center">Get your thumb ready for the buzzer.</p>`;
+      body = lastCard() + `<p class="muted center">Get your thumb ready for the buzzer.</p>` + ownRow;
       if (v.host_pick) {
         body += ui.hostOpen ? pickBoard(v.control) : '';
         foot = `<button class="btn ghost gs-wide" data-a="hostpick">${ui.hostOpen ? 'Hide the board' : `Host: pick for ${name(v.control)}`}</button>`;
@@ -393,6 +498,78 @@ function renderPhone(el, v, ctx) {
     if (a === 'wager') send({ type: 'wager', amount: ui.amount });
     if (a === 'hostpick') { ui.hostOpen = !ui.hostOpen; rerender(); }
     if (a === 'rematch') send({ type: 'rematch' });
+    if (a === 'own') { ui.ownOpen = true; send({ type: 'edit', on: true }); rerender(); }
+  });
+}
+
+/** "Your own clues": a textarea (remembered on this phone) and a mode. */
+function phoneOwn(root, v, { send }, rerender) {
+  if (ui.ownText == null) { const saved = loadOwn(); ui.ownText = saved.text || ''; ui.ownMode = saved.mode || null; }
+  const sel = ui.ownSel;
+  const p = parseBoard(ui.ownText);
+  let mode = ui.ownMode || (v.list.mode !== 'builtin' ? v.list.mode : p.cats.length >= MIN_MINE ? 'mine' : 'mix');
+  if (!enough(mode, p)) mode = enough('mix', p) ? 'mix' : 'builtin';
+  const opt = (m, label, sub) => `<label class="gs-mode ${enough(m, p) ? '' : 'off'}">
+      <input type="radio" name="gs-mode" value="${m}" ${mode === m ? 'checked' : ''} ${enough(m, p) ? '' : 'disabled'}>
+      <span><b>${label}</b><small>${sub}</small></span></label>`;
+  const cats = catsN;
+  const count = (q) => {
+    const ok = q.cats.length || q.finals.length
+      ? `${cats(q.cats.length)} ready${q.finals.length ? ` · ${plural(q.finals.length, 'final clue')}` : ''}`
+      : 'Nothing ready yet';
+    const bad = q.skipped.length ? `<ul class="gs-skips">${q.skipped.slice(0, 4).map((x) => `<li>${esc(x)}</li>`).join('')}${q.skipped.length > 4 ? `<li>…and ${q.skipped.length - 4} more</li>` : ''}</ul>` : '';
+    return `<b>${ok}</b>${bad}`;
+  };
+  const mineSub = (q) => (q.cats.length >= MIN_MINE
+    ? (q.cats.length < 6 ? `A smaller board: ${cats(q.cats.length)}` : `A board of these ${q.cats.length}`)
+    : `Needs ${MIN_MINE} full categories (${q.cats.length} so far)`);
+  root.innerHTML = `<div class="gs-phone gs-own">
+    <h2 class="gs-ph-title">Your own clues</h2>
+    <p class="muted gs-own-sub">One clue per line, five per category, easiest first (100 to 500). Two or three wrong answers. A line starting with <i>Final</i> is your final clue. The main screen only shows how many.</p>
+    <div class="gs-own-fmt"><b>Format</b><code>Category | Question | right | wrong | wrong | wrong</code><code>Final | Category | Question | right | wrong | wrong</code></div>
+    <textarea class="gs-own-text" rows="8" maxlength="${MAX_TEXT}" spellcheck="false" autocapitalize="sentences" aria-label="Your clues"
+      placeholder="Our street | Who lives at number 4? | Ann | Bob | Cas | Dee">${esc(ui.ownText)}</textarea>
+    <div class="gs-own-count ${p.skipped.length ? 'bad' : ''}">${count(p)}</div>
+    <div class="gs-modes">
+      ${opt('builtin', 'Built-in only', 'The game\'s own clues')}
+      ${opt('mine', 'Mine only', mineSub(p))}
+      ${opt('mix', 'Mix', 'Mine first, built-in categories fill the board')}
+    </div>
+    <div class="gs-foot">
+      <button class="btn primary gs-wide" data-a="use">Use these clues</button>
+      <button class="btn gs-wide" data-a="back">Back</button>
+    </div></div>`;
+  const ta = root.querySelector('.gs-own-text');
+  if (sel) { ta.focus(); ta.setSelectionRange(sel[0], sel[1]); ta.scrollTop = sel[2]; }
+  const allowed = (q) => ['mine', 'mix'].map((m) => enough(m, q)).join();
+  let was = allowed(p);
+  ta.addEventListener('input', () => {
+    ui.ownText = ta.value;
+    saveOwn(ui.ownText, ui.ownMode);
+    const q = parseBoard(ui.ownText);
+    const line = root.querySelector('.gs-own-count');
+    line.innerHTML = count(q);
+    line.classList.toggle('bad', q.skipped.length > 0);
+    root.querySelector('input[value="mine"]').closest('.gs-mode').querySelector('small').textContent = mineSub(q);
+    // Crossing a minimum changes which modes are allowed.
+    if (allowed(q) !== was) rerender();
+    was = allowed(q);
+  });
+  root.querySelectorAll('input[name="gs-mode"]').forEach((r) => r.addEventListener('change', () => {
+    ui.ownMode = r.value;
+    saveOwn(ui.ownText, ui.ownMode);
+    rerender();
+  }));
+  onTap(root, '[data-a]', (b) => {
+    if (b.dataset.a === 'back') { ui.ownOpen = false; send({ type: 'edit', on: false }); rerender(); }
+    if (b.dataset.a === 'use') {
+      const m = root.querySelector('input[name="gs-mode"]:checked')?.value || 'builtin';
+      ui.ownMode = m;
+      saveOwn(ui.ownText, m);
+      send({ type: 'custom', mode: m, text: m === 'builtin' ? '' : ui.ownText });
+      ui.ownOpen = false;
+      rerender();
+    }
   });
 }
 

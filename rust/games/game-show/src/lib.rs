@@ -22,6 +22,13 @@
 //!   pick for an idle controller, reveal a clue's answer, or close the final
 //!   wagers and answers.
 //! - Buzz order is action order: the rules never read a clock.
+//! - Your own clues: before the first clue any player may paste a board
+//!   (see `custom`). Built-in only, Mine only (at least two full categories;
+//!   a board with fewer than six shows fewer columns, and the second-round
+//!   house rule needs more than six) or Mix (the room's categories first,
+//!   built-in ones fill the board). A pasted final clue replaces the
+//!   built-in one. The Jackpot hides among them as usual; bots can't know
+//!   the room's answers and get them right only now and then.
 
 use std::collections::BTreeMap;
 
@@ -29,7 +36,9 @@ use couchlink_core::{export_game, Game, Player, Rng};
 use serde::{Deserialize, Serialize};
 
 pub mod clues;
+pub mod custom;
 use clues::{Clue, BANK, FINALS};
+pub use custom::{ListMode, OwnCat, OwnClue, OwnFinal};
 
 pub const COLS: usize = 6;
 pub const ROWS: usize = 5;
@@ -79,10 +88,40 @@ pub struct Seat {
     pub right: u32,
 }
 
+/// A board column: a built-in category or one of the room's own.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(untagged)]
+pub enum Cat {
+    /// Index into `BANK`.
+    Bank(usize),
+    /// Index into `State::own`.
+    Own { own: usize },
+}
+
+/// A clue's text and answers, wherever it comes from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Q {
+    pub q: String,
+    pub a: String,
+    pub w: Vec<String>,
+}
+
+impl From<&Clue> for Q {
+    fn from(c: &Clue) -> Self {
+        Q { q: c.q.into(), a: c.a.into(), w: c.w.iter().map(|x| x.to_string()).collect() }
+    }
+}
+
+impl From<&OwnClue> for Q {
+    fn from(c: &OwnClue) -> Self {
+        Q { q: c.q.clone(), a: c.a.clone(), w: c.w.clone() }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Board {
-    /// Indices into `BANK`, one per column.
-    pub cats: Vec<usize>,
+    /// One per column (six, or fewer with a small board of the room's own).
+    pub cats: Vec<Cat>,
     /// `used[col][row]`.
     pub used: Vec<Vec<bool>>,
     /// The hidden Jackpot cell (col, row).
@@ -90,8 +129,8 @@ pub struct Board {
 }
 
 impl Board {
-    fn new(cats: Vec<usize>, rng: &mut Rng) -> Self {
-        let jackpot = (rng.below(COLS), 1 + rng.below(ROWS - 1));
+    fn new(cats: Vec<Cat>, rng: &mut Rng) -> Self {
+        let jackpot = (rng.below(cats.len().max(1)), 1 + rng.below(ROWS - 1));
         Board { used: vec![vec![false; ROWS]; cats.len()], cats, jackpot }
     }
     fn left(&self) -> usize {
@@ -164,8 +203,10 @@ pub struct Resolved {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Final {
-    /// Index into `FINALS`.
+    /// Index into `FINALS`, or into `State::own_finals` when `own`.
     pub clue: usize,
+    #[serde(default)]
+    pub own: bool,
     pub opts: Vec<String>,
     /// Hidden until the end.
     pub correct: usize,
@@ -207,7 +248,7 @@ pub struct State {
     pub rounds: u32,
     pub board: Board,
     /// Categories for the second round.
-    pub next_cats: Vec<usize>,
+    pub next_cats: Vec<Cat>,
     pub open: Option<Open>,
     pub last: Option<Resolved>,
     pub fin: Option<Final>,
@@ -222,13 +263,34 @@ pub struct State {
     /// fair chance to buzz first.
     pub clock: u32,
     pub game: u32,
+    /// The room's own categories (full ones only) and final clues, kept
+    /// across rematches. Never in a view until a clue is played.
+    #[serde(default)]
+    pub own: Vec<OwnCat>,
+    #[serde(default)]
+    pub own_finals: Vec<OwnFinal>,
+    #[serde(default)]
+    pub mode: ListMode,
+    /// Who set the room's clues.
+    #[serde(default)]
+    pub list_by: Option<String>,
+    /// Lines left out of the last pasted board.
+    #[serde(default)]
+    pub skipped: u32,
+    /// Players with "Your own clues" open: a bot in control holds the
+    /// first pick for them (a while).
+    #[serde(default)]
+    pub editing: Vec<String>,
     pub rng: Rng,
 }
 
-fn shuffled(clue: &Clue, rng: &mut Rng) -> (Vec<String>, usize) {
-    let mut idx = [0usize, 1, 2, 3];
+/// Bot steps a bot controller holds the first pick while someone edits.
+pub const EDIT_HOLD: u32 = 150;
+
+fn shuffled(clue: &Q, rng: &mut Rng) -> (Vec<String>, usize) {
+    let mut idx: Vec<usize> = (0..=clue.w.len()).collect();
     rng.shuffle(&mut idx);
-    let opts = idx.iter().map(|&i| if i == 0 { clue.a } else { clue.w[i - 1] }.to_string()).collect();
+    let opts = idx.iter().map(|&i| if i == 0 { &clue.a } else { &clue.w[i - 1] }.clone()).collect();
     let correct = idx.iter().position(|&i| i == 0).unwrap();
     (opts, correct)
 }
@@ -246,11 +308,43 @@ impl State {
     fn top(&self) -> i64 {
         value_of(self.round, ROWS - 1)
     }
-    pub fn clue_of(&self, col: usize, row: usize) -> &'static Clue {
-        &BANK[self.board.cats[col]].clues[row]
+    pub fn clue_of(&self, col: usize, row: usize) -> Q {
+        match self.board.cats[col] {
+            Cat::Bank(k) => (&BANK[k].clues[row]).into(),
+            Cat::Own { own } => (&self.own[own].clues[row]).into(),
+        }
     }
-    fn cat_name(&self, col: usize) -> &'static str {
-        BANK[self.board.cats[col]].name
+    fn cat_name(&self, col: usize) -> String {
+        match self.board.cats[col] {
+            Cat::Bank(k) => BANK[k].name.to_string(),
+            Cat::Own { own } => self.own[own].name.clone(),
+        }
+    }
+    fn is_own(&self, col: usize) -> bool {
+        matches!(self.board.cats.get(col), Some(Cat::Own { .. }))
+    }
+    /// The final clue's category and clue.
+    fn final_clue(&self, f: &Final) -> (String, Q) {
+        if f.own {
+            let o = &self.own_finals[f.clue];
+            (o.cat.clone(), (&o.clue).into())
+        } else {
+            (FINALS[f.clue].cat.to_string(), (&FINALS[f.clue].clue).into())
+        }
+    }
+    /// Before the first clue: rules and the room's own clues may change.
+    pub fn setup_open(&self) -> bool {
+        self.phase == Phase::Pick && self.round == 1 && self.played == 0
+    }
+
+    /// The chance a bot knows a clue. It can't know the room's own answers,
+    /// so those it gets right only now and then.
+    fn p_know(acc: f64, row: usize, own: bool) -> f64 {
+        if own {
+            (0.05 + 0.2 * acc - 0.02 * row as f64).clamp(0.05, 0.25)
+        } else {
+            (acc - 0.07 * row as f64).clamp(0.1, 0.95)
+        }
     }
 
     /// Who may still buzz on the open clue.
@@ -270,12 +364,14 @@ impl State {
     /// Fresh bot decisions for everyone who may buzz on the open clue.
     fn arm(&mut self) {
         let row = self.open.as_ref().map_or(0, |o| o.row);
+        let own = self.open.as_ref().is_some_and(|o| self.is_own(o.col));
         let who = self.eligible();
         for p in who {
             let acc = self.seats[&p].acc;
-            let p_know = (acc - 0.07 * row as f64).clamp(0.1, 0.95);
+            let p_know = Self::p_know(acc, row, own);
             let knows = self.rng.chance(p_know);
-            let will_buzz = if knows { self.rng.chance(0.85) } else { self.rng.chance(0.15) };
+            // On the room's own clues a bot has a go more often: a guess is all it has.
+            let will_buzz = if knows { self.rng.chance(0.85) } else { self.rng.chance(if own { 0.3 } else { 0.15 }) };
             let react = 2 + self.rng.below(4) as u32;
             let s = self.seats.get_mut(&p).unwrap();
             s.knows = knows;
@@ -288,7 +384,7 @@ impl State {
     /// Opens a clue: Jackpot wager or buzzers.
     fn open_clue(&mut self, col: usize, row: usize) {
         let clue = self.clue_of(col, row);
-        let (opts, correct) = shuffled(clue, &mut self.rng);
+        let (opts, correct) = shuffled(&clue, &mut self.rng);
         let jackpot = self.board.jackpot == (col, row);
         self.seq += 1;
         self.open = Some(Open {
@@ -311,7 +407,7 @@ impl State {
             self.phase = Phase::Wager;
             let c = self.controller().to_string();
             let acc = self.seats[&c].acc;
-            let knows = self.rng.chance((acc - 0.07 * row as f64).clamp(0.1, 0.95));
+            let knows = self.rng.chance(Self::p_know(acc, row, self.is_own(col)));
             self.seats.get_mut(&c).unwrap().knows = knows;
         } else {
             self.phase = Phase::Buzz;
@@ -328,9 +424,9 @@ impl State {
         let round_over = self.board.left() == 0;
         self.last = Some(Resolved {
             seq: o.seq,
-            cat: self.cat_name(o.col).to_string(),
+            cat: self.cat_name(o.col),
             value: o.value,
-            text: clue.q.to_string(),
+            text: clue.q,
             opts: o.opts.clone(),
             correct: o.correct,
             answer: o.opts[o.correct].clone(),
@@ -346,7 +442,7 @@ impl State {
         if !round_over {
             return;
         }
-        if self.round < self.rounds {
+        if self.round < self.rounds && !self.next_cats.is_empty() {
             // Round two: a fresh board, the trailing player picks first.
             self.round += 1;
             let cats = std::mem::take(&mut self.next_cats);
@@ -359,21 +455,24 @@ impl State {
     }
 
     fn start_final(&mut self) {
-        let k = self.rng.below(FINALS.len());
-        let (opts, correct) = shuffled(&FINALS[k].clue, &mut self.rng);
-        self.fin = Some(Final { clue: k, opts, correct, wagers: BTreeMap::new(), picks: BTreeMap::new() });
+        let own = self.mode != ListMode::Builtin && !self.own_finals.is_empty();
+        let k = self.rng.below(if own { self.own_finals.len() } else { FINALS.len() });
+        let f = Final { clue: k, own, opts: vec![], correct: 0, wagers: BTreeMap::new(), picks: BTreeMap::new() };
+        let (_, q) = self.final_clue(&f);
+        let (opts, correct) = shuffled(&q, &mut self.rng);
+        self.fin = Some(Final { opts, correct, ..f });
         self.phase = Phase::FinalWager;
         self.clock = 0;
         for p in self.order.clone() {
             let acc = self.seats[&p].acc;
-            let knows = self.rng.chance((acc - 0.1).clamp(0.1, 0.95));
+            let knows = self.rng.chance(if own { Self::p_know(acc, 1, true) } else { (acc - 0.1).clamp(0.1, 0.95) });
             self.seats.get_mut(&p).unwrap().knows = knows;
         }
     }
 
     fn finish(&mut self) {
         let Some(f) = self.fin.take() else { return };
-        let fc = &FINALS[f.clue];
+        let (cat, fq) = self.final_clue(&f);
         let mut rows = vec![];
         for p in &self.order {
             let wager = f.wagers.get(p).copied().unwrap_or(0);
@@ -386,8 +485,8 @@ impl State {
             rows.push(FinalRow { pid: p.clone(), wager, pick, right, before, after: s.score });
         }
         self.result = Some(FinalResult {
-            cat: fc.cat.to_string(),
-            text: fc.clue.q.to_string(),
+            cat,
+            text: fq.q,
             opts: f.opts.clone(),
             correct: f.correct,
             answer: f.opts[f.correct].clone(),
@@ -399,11 +498,46 @@ impl State {
         self.seq += 1;
     }
 
+    /// Both boards from the room's list: built-in, the room's own (up to
+    /// six a board, fewer columns if short), or the room's first with
+    /// built-in ones filling up.
     fn deal(&mut self) {
-        let mut cats: Vec<usize> = (0..BANK.len()).collect();
-        self.rng.shuffle(&mut cats);
-        self.next_cats = cats[COLS..2 * COLS].to_vec();
-        self.board = Board::new(cats[..COLS].to_vec(), &mut self.rng);
+        let mut bank: Vec<Cat> = (0..BANK.len()).map(Cat::Bank).collect();
+        self.rng.shuffle(&mut bank);
+        let mut own: Vec<Cat> = (0..self.own.len()).map(|own| Cat::Own { own }).collect();
+        self.rng.shuffle(&mut own);
+        let mode = if self.mode == ListMode::Mine && own.len() < custom::MIN_MINE { ListMode::Builtin } else { self.mode };
+        let (mut one, mut two) = match mode {
+            ListMode::Builtin => (bank[..COLS].to_vec(), bank[COLS..2 * COLS].to_vec()),
+            ListMode::Mine => {
+                let n = own.len().min(COLS);
+                let m = (own.len() - n).min(COLS);
+                // A lone leftover category is no board.
+                let two = if m >= custom::MIN_MINE { own[n..n + m].to_vec() } else { vec![] };
+                (own[..n].to_vec(), two)
+            }
+            ListMode::Mix => {
+                let n = own.len().min(COLS);
+                let m = (own.len() - n).min(COLS);
+                let mut one = own[..n].to_vec();
+                let mut two = own[n..n + m].to_vec();
+                // No built-in category named like one of the room's.
+                let taken: Vec<String> = self.own.iter().map(|c| c.name.to_lowercase()).collect();
+                let mut fill = bank.into_iter().filter(|c| matches!(c, Cat::Bank(k) if !taken.contains(&BANK[*k].name.to_lowercase())));
+                one.extend(fill.by_ref().take(COLS - n));
+                two.extend(fill.take(COLS - m));
+                (one, two)
+            }
+        };
+        self.rng.shuffle(&mut one);
+        self.rng.shuffle(&mut two);
+        self.next_cats = two;
+        self.board = Board::new(one, &mut self.rng);
+    }
+
+    /// Whether a second board can be dealt (the house rule).
+    fn has_round_two(&self) -> bool {
+        !self.next_cats.is_empty()
     }
 }
 
@@ -426,6 +560,16 @@ pub enum Action {
     Reveal,
     /// House rule before the first clue: play a second, doubled round.
     Rule { second: bool },
+    /// Before the first clue: the room's own clues. `text` is the pasted
+    /// board (ignored for Builtin). Mine needs two full categories, Mix one
+    /// category or a final clue.
+    Custom {
+        mode: ListMode,
+        #[serde(default)]
+        text: String,
+    },
+    /// "Your own clues" opened or closed on a phone.
+    Edit { on: bool },
     /// A bot thinking: advances the clock. Phones never send it.
     Wait,
     Rematch,
@@ -471,6 +615,12 @@ impl Game for GameShow {
             buzz_seq: 0,
             clock: 0,
             game: 1,
+            own: vec![],
+            own_finals: vec![],
+            mode: ListMode::Builtin,
+            list_by: None,
+            skipped: 0,
+            editing: vec![],
             rng,
         };
         s.deal();
@@ -490,12 +640,40 @@ impl Game for GameShow {
             }
             (Phase::Pick, Action::Pick { col, row }) => {
                 if (state.controller() == pid || state.is_host(pid)) && state.board.free(col, row) {
+                    state.editing.clear();
                     state.open_clue(col, row);
                 }
             }
             (Phase::Pick, Action::Rule { second }) => {
-                if state.round == 1 && state.played == 0 {
-                    state.rounds = if second { 2 } else { 1 };
+                if state.setup_open() {
+                    state.rounds = if second && state.has_round_two() { 2 } else { 1 };
+                }
+            }
+            (Phase::Pick, Action::Custom { mode, text }) => {
+                if !state.setup_open() {
+                    return;
+                }
+                let p = if mode == ListMode::Builtin { custom::Parsed::default() } else { custom::parse_board(&text) };
+                if !custom::enough(mode, &p) {
+                    return;
+                }
+                state.list_by = (mode != ListMode::Builtin).then(|| pid.to_string());
+                state.skipped = p.skipped.len() as u32;
+                state.own = p.cats;
+                state.own_finals = p.finals;
+                state.mode = mode;
+                state.editing.retain(|p| p != pid);
+                state.deal();
+                if !state.has_round_two() {
+                    state.rounds = 1;
+                }
+            }
+            (Phase::Pick, Action::Edit { on }) => {
+                let has = state.editing.iter().any(|p| p == pid);
+                if on && !has && state.setup_open() {
+                    state.editing.push(pid.to_string());
+                } else if !on && has {
+                    state.editing.retain(|p| p != pid);
                 }
             }
             (Phase::Wager, Action::Wager { amount }) => {
@@ -663,16 +841,21 @@ impl Game for GameShow {
     fn bot(state: &mut State, pid: &str) -> Option<Action> {
         let seat = state.seats.get(pid)?.clone();
         let clock = state.clock;
+        if state.editing.iter().any(|p| p == pid) {
+            // A player who left with the editor open.
+            return Some(Action::Edit { on: false });
+        }
         match state.phase {
             Phase::Pick => {
                 if state.controller() != pid {
                     return None;
                 }
                 let wait = if state.last.is_some() { 2 } else { 1 };
-                if clock < wait {
+                let hold = !state.editing.is_empty() && state.setup_open() && clock < EDIT_HOLD;
+                if clock < wait || hold {
                     return Some(Action::Wait);
                 }
-                let cols: Vec<usize> = (0..COLS).filter(|&c| (0..ROWS).any(|r| state.board.free(c, r))).collect();
+                let cols: Vec<usize> = (0..state.board.cats.len()).filter(|&c| (0..ROWS).any(|r| state.board.free(c, r))).collect();
                 let col = *state.rng.pick(&cols)?;
                 let row = (0..ROWS).find(|&r| state.board.free(col, r))?;
                 Some(Action::Pick { col, row })
@@ -751,13 +934,9 @@ impl Game for GameShow {
     }
 
     fn public_view(state: &State) -> Public {
-        let board = state
-            .board
-            .cats
-            .iter()
-            .enumerate()
-            .map(|(c, &k)| PubCat {
-                name: BANK[k].name.to_string(),
+        let board = (0..state.board.cats.len())
+            .map(|c| PubCat {
+                name: state.cat_name(c),
                 cells: (0..ROWS).map(|r| PubCell { value: value_of(state.round, r), used: state.board.used[c][r] }).collect(),
             })
             .collect();
@@ -767,7 +946,7 @@ impl Game for GameShow {
                 seq: o.seq,
                 col: o.col,
                 row: o.row,
-                cat: state.cat_name(o.col).to_string(),
+                cat: state.cat_name(o.col),
                 value: o.value,
                 text: if shown { state.clue_of(o.col, o.row).q.to_string() } else { String::new() },
                 opts: if shown { o.opts.clone() } else { vec![] },
@@ -781,11 +960,11 @@ impl Game for GameShow {
             }
         });
         let fin = state.fin.as_ref().map(|f| {
-            let fc = &FINALS[f.clue];
+            let (cat, fq) = state.final_clue(f);
             let shown = state.phase == Phase::FinalAnswer;
             PubFinal {
-                cat: fc.cat.to_string(),
-                text: if shown { fc.clue.q.to_string() } else { String::new() },
+                cat,
+                text: if shown { fq.q } else { String::new() },
                 opts: if shown { f.opts.clone() } else { vec![] },
                 wagered: state.order.iter().filter(|p| f.wagers.contains_key(*p)).cloned().collect(),
                 answered: state.order.iter().filter(|p| f.picks.contains_key(*p)).cloned().collect(),
@@ -810,7 +989,17 @@ impl Game for GameShow {
             seq: state.seq,
             buzz_seq: state.buzz_seq,
             game: state.game,
-            can_rule: state.phase == Phase::Pick && state.round == 1 && state.played == 0,
+            can_rule: state.setup_open() && state.has_round_two(),
+            can_custom: state.setup_open(),
+            editing: if state.setup_open() { state.editing.clone() } else { vec![] },
+            list: ListInfo {
+                mode: state.mode,
+                cats: state.own.len(),
+                clues: state.own.len() * ROWS,
+                finals: state.own_finals.len(),
+                by: state.list_by.clone(),
+                skipped: state.skipped,
+            },
         }
     }
 
@@ -934,6 +1123,23 @@ pub struct Public {
     pub buzz_seq: u32,
     pub game: u32,
     pub can_rule: bool,
+    /// "Your own clues" may be set (before the first clue).
+    pub can_custom: bool,
+    /// Who has "Your own clues" open.
+    pub editing: Vec<String>,
+    pub list: ListInfo,
+}
+
+/// Which clues are in use, without the clues.
+#[derive(Clone, Debug, Serialize)]
+pub struct ListInfo {
+    pub mode: ListMode,
+    /// The room's full categories, their clues and final clues.
+    pub cats: usize,
+    pub clues: usize,
+    pub finals: usize,
+    pub by: Option<String>,
+    pub skipped: u32,
 }
 
 #[derive(Clone, Debug, Serialize)]
