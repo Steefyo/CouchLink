@@ -644,7 +644,7 @@ fn nobody_sees_the_list_before_the_deal() {
             assert!(!t.contains(&x), "{x} leaked: {t}");
         }
     }
-    // Once dealt, the TV shows the 25 on the board and still not the other 5.
+    // Once dealt, the main screen shows the 25 on the board and still not the other 5.
     act!(&mut s, "a", json!({"type": "start"}));
     let t = serde_json::to_value(Codenames::public_view(&s)).unwrap().to_string();
     let shown = thirty().into_iter().filter(|x| t.contains(&format!("\"{x}\""))).count();

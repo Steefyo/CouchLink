@@ -1,5 +1,5 @@
 // One phone against two Monopoly bots: real rolls from the phone, auctions
-// on the phone's turn that the bots bid in, and the bots' own turns on the TV.
+// on the phone's turn that the bots bid in, and the bots' own turns on the main screen.
 //   node tests/e2e/bots-monopoly.mjs
 import assert from 'node:assert/strict';
 import { startSession } from './harness.mjs';
@@ -13,7 +13,7 @@ const log = (m) => console.log(`[${((Date.now() - T0) / 1000).toFixed(1)}s] ${m}
 const decide = (skip = []) => `(() => {
   const order = ['pay', 'raise', 'askbust', 'bankrupt', 'accept', 'bid', 'pass', 'buy', 'decline', 'roll', 'end']
     .filter((a) => !${JSON.stringify(skip)}.includes(a));
-  if (document.querySelector('.mo-sent')) return null; // waiting for the TV to answer
+  if (document.querySelector('.mo-sent')) return null; // waiting for the main screen to answer
   for (const a of order) {
     const b = document.querySelector('[data-a="' + a + '"]:not([disabled])');
     if (b) { b.click(); return a; }
@@ -35,7 +35,7 @@ try {
   const seen = new Set();
   const deadline = Date.now() + 600000;
   while ((rolls < 8 || auctions < 1) && Date.now() < deadline) {
-    // What happened on the TV since the last look.
+    // What happened on the main screen since the last look.
     for (const line of (await tvLog()).split('\n')) {
       if (!line || seen.has(line)) continue;
       seen.add(line);

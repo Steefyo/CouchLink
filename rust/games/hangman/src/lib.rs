@@ -2,14 +2,14 @@
 //!
 //! Rounds rotate a setter. The setter types a secret word or short phrase
 //! on their phone (letters and spaces, 3 to 30 characters) or takes a
-//! random one from the built-in list, whose category the TV shows as a
+//! random one from the built-in list, whose category the main screen shows as a
 //! hint. The others take turns: guess one letter, or try to solve the whole
 //! thing. A right letter scores 10 points for each place it shows up; a
 //! solve scores a bonus of 50 plus 10 for every letter still hidden. A
 //! wrong letter or a wrong solve adds a stroke to the drawing; at the
 //! seventh the balloon floats away and the setter scores 100.
 //!
-//! With one player there is no setter: the TV picks every word. A bot
+//! With one player there is no setter: the main screen picks every word. A bot
 //! setter takes a random word too. The host seat (`order[0]`) picks how
 //! many laps to play (every player sets once per lap) and starts.
 
@@ -88,7 +88,7 @@ pub enum Kind {
     Wrong,
 }
 
-/// The latest guess, for the TV's animations and the phones' buzz.
+/// The latest guess, for the main screen's animations and the phones' buzz.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Event {
     pub seq: u32,
@@ -440,7 +440,7 @@ impl Game for Hangman {
     const BOTS: bool = true;
 
     /// The host bot starts and moves on after each reveal. A bot setter
-    /// takes a random word. A bot guesser works from what the TV shows: the
+    /// takes a random word. A bot guesser works from what the main screen shows: the
     /// pattern, the letters tried, the wrong solves and the category hint.
     /// It keeps the list words it knows that still fit, guesses the letter
     /// most of them contain, and solves once one is left (see [`bot_guess`]).
@@ -540,7 +540,7 @@ pub fn knows(pid: &str, word: &str) -> bool {
 /// Percentage of the list a bot knows.
 pub const BOT_VOCABULARY: u64 = 65;
 
-/// List words (upper case) that fit what the TV shows: the pattern, the
+/// List words (upper case) that fit what the main screen shows: the pattern, the
 /// letters tried and the wrong solves; within the hinted category when
 /// `use_hint` is set; only the words `pid` knows, when given.
 pub fn candidates(v: &Public, use_hint: bool, pid: Option<&str>) -> Vec<String> {

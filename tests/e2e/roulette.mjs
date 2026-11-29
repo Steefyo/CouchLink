@@ -16,7 +16,7 @@ const chipsOf = (p) => p.eval(`+document.querySelector('.rl-ph-chips').textConte
 const feltOf = (p) => p.eval(`+document.querySelector('.rl-ph-down b').textContent.replace(/,/g, '')`);
 const errorsIn = (s) => s.logs().split('\n').filter((l) => /\[(exception|error)\]/.test(l));
 
-/** Waits for the spin on the TV to start, the ball to land and the payouts to show. */
+/** Waits for the spin on the main screen to start, the ball to land and the payouts to show. */
 async function watchSpin(s, phones) {
   await s.tv.send('Page.bringToFront');
   await s.tv.until(`document.querySelector('.rl-wheel.spinning')`, 30000);
@@ -66,7 +66,7 @@ async function watchSpin(s, phones) {
       await ben.click('[data-mode="street"]');
       await ben.click('.rl-cell[data-n="8"]');
       await ben.until(`document.body.innerText.includes('Street 7–9')`);
-      // The TV shows everyone's chips in their colours.
+      // The main screen shows everyone's chips in their colours.
       await s.tv.until(`document.querySelectorAll('.rl-felt.tv .rl-chip').length === 5`);
       if (DOCS && round === 1) await shot(s, ann, 'phone-bets.png');
       await ann.click('[data-a="ready"]');
@@ -128,7 +128,7 @@ async function watchSpin(s, phones) {
       await ann.click('[data-a="ready"]');
       const banner = await watchSpin(s, [ann]);
       assert.match(banner, /landed on/);
-      assert.match(await s.tv.text(), /🤖/, 'bots are marked on the TV');
+      assert.match(await s.tv.text(), /🤖/, 'bots are marked on the main screen');
       console.log(`bots spin ${round}: ${banner}`);
       if (DOCS && round === 2) await shot(s, ann, 'phone-result.png');
     }

@@ -1,6 +1,6 @@
 // One phone plays Xiangqi against a bot: the lead phone adds a bot in the
 // lobby, starts the game, plays real moves, and the bot answers each one on
-// the TV. The bot also declines a draw offer.
+// the main screen. The bot also declines a draw offer.
 //   node tests/e2e/bots-xiangqi.mjs
 import assert from 'node:assert/strict';
 import { startSession } from './harness.mjs';
@@ -22,7 +22,7 @@ try {
   const bot = S.players.find((p) => p.bot).pid;
   const seat = S.game.order.indexOf(me);
   if (seat === 1) await s.tv.until(game('.moves.length === 1'), BOT_MS);
-  assert.match(await s.tv.text(), /🤖/, 'the TV marks the bot');
+  assert.match(await s.tv.text(), /🤖/, 'the main screen marks the bot');
 
   // On Ann's phone: tap a random own piece that lights up legal points, then
   // tap one of them (SVG elements have no .click(), so dispatch the event).
@@ -57,7 +57,7 @@ try {
     await s.tv.until(game(`.moves.length === ${n + 1}`));
     played++;
     if ((await host()).game.phase !== 'play') break;
-    // The bot answers by itself, and the TV's move list shows it.
+    // The bot answers by itself, and the main screen's move list shows it.
     await s.tv.until(game(`.moves.length === ${n + 2}`), BOT_MS);
     const after = (await host()).game;
     assert.equal(after.last.by, bot);

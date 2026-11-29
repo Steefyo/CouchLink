@@ -21,7 +21,7 @@ async function bet(p, chip, spot, times = 1) {
   }
 }
 
-/** Waits until a phone shows its verdict (the TV has turned the cards by then). */
+/** Waits until a phone shows its verdict (the main screen has turned the cards by then). */
 const verdict = (p, coup, ms = 20000) => p.until(`document.querySelector('.bc-phone[data-coup="${coup}"] .bc-ph-verdict')?.textContent.trim()`, ms);
 
 // ------------------------------------------------------ three phones
@@ -61,7 +61,7 @@ const verdict = (p, coup, ms = 20000) => p.until(`document.querySelector('.bc-ph
       await s.tv.send('Page.bringToFront');
       await ben.click('[data-a="confirm"]:not([disabled])');
 
-      // The coup is dealt: four to six cards on the TV, squeezed open one by one.
+      // The coup is dealt: four to six cards on the main screen, squeezed open one by one.
       await s.tv.until(`+document.querySelector('.bc-coup b')?.textContent === ${round}`, 10000);
       const cards = await s.tv.eval(`document.querySelectorAll('.bc-hand .bc-card:not(.bc-slot)').length`);
       assert.ok(cards >= 4 && cards <= 6, `${cards} cards on the table`);
@@ -71,7 +71,7 @@ const verdict = (p, coup, ms = 20000) => p.until(`document.querySelector('.bc-ph
       assert.match(tv, /(Player|Banker) wins · \d over \d|Tie · \d all/);
       console.log(`coup ${round}: ${tv.match(/(Player wins[^\n]*|Banker wins[^\n]*|Tie · \d all)/)[1]} | ${texts.map((t) => t.split('\n')[0]).join(' | ')}`);
 
-      // Chips add up: what each phone shows equals the TV's seat stacks.
+      // Chips add up: what each phone shows equals the main screen's seat stacks.
       const after = await Promise.all(s.phones.map(chipsOf));
       if (round === 1) assert.equal(after[2], start[2], 'Cas sat out');
       for (const [i, t] of texts.entries()) {
@@ -122,8 +122,15 @@ const verdict = (p, coup, ms = 20000) => p.until(`document.querySelector('.bc-ph
     await s.tv.until(`document.querySelector('.bc-felt')`, 15000);
     // The bots bet and lock in by themselves.
     await s.tv.until(`document.querySelectorAll('.bc-seat.locked').length === 2`, 15000);
-    assert.match(await s.tv.text(), /🤖/, 'bots are marked on the TV');
-    for (let coup = 1; coup <= 2; coup++) {
+    assert.match(await s.tv.text(), /🤖/, 'bots are marked on the main screen');
+    // Logs when each coup reaches the main screen, to check that bots never deal the
+    // next one while the last is still being squeezed open.
+    await s.tv.eval(`window.__coups = []; setInterval(() => {
+      const n = +(document.querySelector('.bc-coup b')?.textContent || 0);
+      const L = window.__coups;
+      if (n && (!L.length || L[L.length - 1].n !== n)) L.push({ n, at: performance.now() });
+    }, 50)`);
+    for (let coup = 1; coup <= 3; coup++) {
       await ann.until(`!document.querySelector('[data-spot="banker"]').disabled`, 20000);
       await bet(ann, 25, 'banker', 2);
       await s.tv.until(`document.querySelectorAll('.bc-seat.locked').length === 2`, 15000);
@@ -133,6 +140,17 @@ const verdict = (p, coup, ms = 20000) => p.until(`document.querySelector('.bc-ph
       console.log(`bots coup ${coup}: ${t.split('\n')[0]}`);
       const seats = await s.tv.eval(`document.querySelectorAll('.bc-seat .bc-bet').length`);
       assert.ok(seats >= 3, 'every seat played the coup');
+    }
+    // Ann sits a coup out: the bots deal it by themselves, still waiting
+    // for the last coup to turn over first.
+    await ann.until(`!document.querySelector('[data-a="pass"]').disabled`, 20000);
+    await ann.click('[data-a="pass"]:not([disabled])');
+    await s.tv.until(`+document.querySelector('.bc-coup b')?.textContent === 4`, 20000);
+    // The quickest coup (two naturals) takes 6.5 s to turn over on the main screen.
+    const coups = await s.tv.eval('window.__coups');
+    for (let i = 1; i < coups.length; i++) {
+      const gap = coups[i].at - coups[i - 1].at;
+      assert.ok(gap >= 6500, `coup ${coups[i].n} waited for coup ${coups[i - 1].n} to turn over (${Math.round(gap)} ms)`);
     }
     assert.deepEqual(errorsIn(s), [], 'no page errors');
     console.log('baccarat e2e (1 phone + 2 bots): ok');

@@ -205,7 +205,7 @@ function renderPhone(el, v, ctx) {
   ui.args = [el, v, ctx];
   if (ui.drag) return; // redraw once the tile is dropped
   const { send, players } = ctx;
-  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this game on the TV.</p>'; return; }
+  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this game on the main screen.</p>'; return; }
   const name = (pid) => esc(players[pid]?.name || '?');
 
   // Buzz: my turn starts, or my word was voted down.
@@ -523,7 +523,7 @@ function renderOver(el, v, { send }, name) {
 export default {
   id: 'scrabble',
   name: 'Scrabble',
-  blurb: 'Lay words on your phone, watch them land on the TV. Unknown words go to a table vote.',
+  blurb: 'Lay words on your phone, watch them land on the main screen. Unknown words go to a table vote.',
   players: [2, 4],
   botDelay: 1400,
   renderTV,

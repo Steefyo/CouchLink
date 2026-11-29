@@ -1,4 +1,4 @@
-//! Risk. The TV shows the world map with every territory's owner and army
+//! Risk. The main screen shows the world map with every territory's owner and army
 //! count, the battle dice and how many cards each player holds. Each phone
 //! holds that player's territory cards and is their dice: the attacker taps
 //! to roll, the defender's phone rolls the defence.
@@ -139,7 +139,7 @@ pub struct Pending {
     pub max_def: u32,
 }
 
-/// The last dice battle, for the TV to play out.
+/// The last dice battle, for the main screen to play out.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Battle {
     pub seq: u32,
@@ -173,7 +173,7 @@ pub struct Focus {
     pub to: Option<usize>,
 }
 
-/// The last set traded in, shown on the TV (cards become public when traded).
+/// The last set traded in, shown on the main screen (cards become public when traded).
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Traded {
     pub seq: u32,
@@ -554,7 +554,7 @@ pub enum Action {
     Trade { cards: Vec<u8> },
     /// End the current phase (reinforce → attack → fortify → next player).
     Next,
-    /// What the current player is looking at, highlighted on the TV.
+    /// What the current player is looking at, highlighted on the main screen.
     Focus { from: Option<usize>, to: Option<usize> },
     /// Attack with 1–3 dice; the defender then rolls.
     Attack { from: usize, to: usize, dice: u32 },

@@ -12,7 +12,7 @@
 //! Moves are never forced beyond "you must move if you can": on a 6 you may
 //! bring a pawn out or move another one, and capturing is optional.
 //!
-//! There is no hidden information except the RNG, so the TV sees everything,
+//! There is no hidden information except the RNG, so the main screen sees everything,
 //! including the legal moves of the player whose turn it is.
 
 use std::collections::BTreeMap;
@@ -554,7 +554,7 @@ pub struct Public {
     pub tries: u8,
     /// The current player is rolling for a 6 with three tries.
     pub three_tries: bool,
-    /// The current player's legal moves for the waiting roll (the TV lights them up).
+    /// The current player's legal moves for the waiting roll (the main screen lights them up).
     pub moves: Vec<Move>,
     pub finished: Vec<String>,
     pub winner: Option<String>,

@@ -4,7 +4,7 @@
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: the tray mid-game, scores and the last move" width="420"> | <img src="tv-day.png" alt="The TV by day: the tray mid-game, scores and the last move" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: the tray mid-game, scores and the last move" width="420"> | <img src="tv-day.png" alt="The main screen by day: the tray mid-game, scores and the last move" width="420"> |
 
 <p>
   <img src="phone-pick.png" alt="A phone on its turn with a square picked and the balls it would roll pulsing" width="200">
@@ -12,7 +12,7 @@
   <img src="phone-pick-night.png" alt="The same pick in night mode" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
 The big tray with coordinates, every player's score and a bar of the colours on the board. Faint dots show where the current player may go, and the side panel says whether a capture is forced. When a ball lands, the captured balls roll over in a cascade outward from it, a "+N" callout pops up for big captures, and each player's gain or loss flashes next to their score. At the end the ranking appears over the tray.
 

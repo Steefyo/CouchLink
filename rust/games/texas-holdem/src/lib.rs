@@ -1,4 +1,4 @@
-//! Texas Hold'em, no limit, as a sit-and-go. The TV is the table: community
+//! Texas Hold'em, no limit, as a sit-and-go. The main screen is the table: community
 //! cards, pots, every stack and bet, the button and whose turn it is. Each
 //! phone holds its two hole cards and the betting controls.
 //!
@@ -91,7 +91,7 @@ pub struct Seat {
     pub acted: bool,
     /// Tapped Next hand.
     pub ready: bool,
-    /// What they did last this street, for the TV ("Call 40").
+    /// What they did last this street, for the main screen ("Call 40").
     pub last: Option<String>,
     /// Finishing place once out of chips.
     pub place: Option<u32>,

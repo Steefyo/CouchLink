@@ -26,7 +26,7 @@ const keyOf = (p) => p.eval(`[...document.querySelectorAll('.ws-pgrid.key .ws-ca
   done: c.classList.contains('done'),
 }))`);
 
-/** The TV shows colours only for flipped cards, and no key, until the end. */
+/** The main screen shows colours only for flipped cards, and no key, until the end. */
 async function tvKeepsTheKey(tv) {
   const r = await tv.eval(`(() => {
     const cards = [...document.querySelectorAll('.ws-tv .ws-card')];
@@ -38,7 +38,7 @@ async function tvKeepsTheKey(tv) {
     };
   })()`);
   assert.equal(r.n, 25);
-  assert.equal(r.coloured, r.up, 'only flipped cards have a colour on the TV');
+  assert.equal(r.coloured, r.up, 'only flipped cards have a colour on the main screen');
   assert.equal(r.key, 0);
 }
 
@@ -154,7 +154,7 @@ const mockVibrate = (p) => p.eval(`(() => { window.__vib = []; Object.defineProp
       await tv.until(`document.querySelector('.ws-team.active .ws-team-name')?.textContent !== ${JSON.stringify(team)}`, T);
     }
 
-    // The assassin ends it; the TV then shows the whole key.
+    // The assassin ends it; the main screen then shows the whole key.
     const team = await turnTeam();
     const sp = spyOf[team], g = guesserOf[team];
     await sp.until(`document.querySelector('.ws-input')`, T);
@@ -213,7 +213,7 @@ const MY_WORDS = ['pikachu', 'gandalf', 'zeppelin', 'origami', 'kimono', 'tsunam
     await ann.until(`document.body.innerText.includes('Pick teams')`, T);
     await s.tv.until(`document.querySelector('.ws-list')?.textContent.includes("Ann's list · 30 words")`, T);
     const tvText = (await s.tv.text()).toLowerCase();
-    for (const w of MY_WORDS) assert.ok(!tvText.includes(w), `the TV does not show ${w} before the deal`);
+    for (const w of MY_WORDS) assert.ok(!tvText.includes(w), `the main screen does not show ${w} before the deal`);
     assert.ok((await ann.eval(`localStorage.getItem('couchlink.codenames.words')`)).includes('kombucha'), 'the phone remembers the list');
     if (DOCS) await settledShot(s.tv, `${DOCS}/tv-words.png`);
     await ann.click('[data-a="start"]:not([disabled])');

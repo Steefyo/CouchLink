@@ -11,7 +11,7 @@
 //! move can pop; the game is drawn when they cannot, when a position comes
 //! up for the third time, or after [`POP_MOVE_LIMIT`] moves.
 //!
-//! Nothing is hidden: the TV and the phones see the same board. Phones also
+//! Nothing is hidden: the main screen and the phones see the same board. Phones also
 //! get the moves they may make (where each drop lands, which pops are open).
 
 use std::collections::BTreeMap;

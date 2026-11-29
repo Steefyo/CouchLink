@@ -1,8 +1,8 @@
 // Snakes & Ladders renderers. The rules live in rust/games/snakes-ladders (wasm).
-// The TV is the board: a random layout of snakes and ladders, every token,
+// The main screen is the board: a random layout of snakes and ladders, every token,
 // the die and the story of each roll. The phone is the die: the current
 // player taps (or shakes) to roll, the die tumbles on both screens, then the
-// token hops square by square on the TV. Snakes and ladders are the big
+// token hops square by square on the main screen. Snakes and ladders are the big
 // moments; a bitten player's phone gives a long buzz.
 
 import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
@@ -14,7 +14,7 @@ const center = (s) => ({ x: colOf(s) * 100 + 50, y: (9 - rowOf(s)) * 100 + 50 })
 const LANE_Y = 1052; // the start lane under the board
 const laneXY = (i) => ({ x: 70 + i * 92, y: LANE_Y });
 
-// Timeline of one roll on the TV (ms from when the TV receives it). The
+// Timeline of one roll on the main screen (ms from when the main screen receives it). The
 // phone uses the same numbers so it knows when the table is free again.
 const T = { tumble: 800, hop0: 950, hop: 230, pause: 250, slide: 1100, tail: 900, settle: 450, stay: 900, win: 700, scramble: 1500, swap: 500 };
 
@@ -511,7 +511,7 @@ function renderPhone(el, v, ctx) {
   useGameCss('snakes-ladders');
   ph.args = [el, v, ctx];
   const { send, players } = ctx;
-  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this game on the TV.</p>'; return; }
+  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this game on the main screen.</p>'; return; }
   listenForShake();
   trackPhone(v);
   const now = performance.now();
@@ -521,7 +521,7 @@ function renderPhone(el, v, ctx) {
   if (v.phase === 'setup') return renderSetup(el, v, ctx);
 
   const busy = now < ph.busyUntil;
-  // From the tap until the TV's die settles, the phone's die tumbles too.
+  // From the tap until the main screen's die settles, the phone's die tumbles too.
   const waitingReply = ph.tapAt > ph.replyAt && now - ph.tapAt < 2000;
   const tumbling = now < ph.landAt || waitingReply;
   const lastMine = [...v.log].reverse().find((e) => e.type === 'roll' && e.by === v.me);
@@ -544,10 +544,10 @@ function renderPhone(el, v, ctx) {
       ${v.is_host ? '<button class="btn" data-a="settings">Change options</button>' : ''}`;
   } else if (tumbling) {
     head = '<h2>Rolling…</h2>';
-    caption = 'Watch the TV';
+    caption = 'Watch the main screen';
   } else if (busy) {
     const e = lastAny;
-    head = e && e.by === v.me ? `<h2>You rolled a ${e.roll}</h2>` : `<h2>${e ? `${name(e.by)} rolled a ${e.roll}` : 'Look at the TV'}</h2>`;
+    head = e && e.by === v.me ? `<h2>You rolled a ${e.roll}</h2>` : `<h2>${e ? `${name(e.by)} rolled a ${e.roll}` : 'Look at the main screen'}</h2>`;
     caption = e ? esc(effectWord(e)) : '';
   } else if (canRoll) {
     head = `<h2>${again ? 'Six! Roll again' : 'Your turn'}</h2>`;
@@ -563,7 +563,7 @@ function renderPhone(el, v, ctx) {
     </div>` : '';
 
   if (v.phase === 'play') {
-    foot = `<button class="btn primary" data-a="roll" ${canRoll ? '' : 'disabled'}>${canRoll ? 'Roll' : busy || tumbling ? 'Watch the TV…' : `${name(v.turn)}'s turn`}</button>
+    foot = `<button class="btn primary" data-a="roll" ${canRoll ? '' : 'disabled'}>${canRoll ? 'Roll' : busy || tumbling ? 'Watch the main screen…' : `${name(v.turn)}'s turn`}</button>
       ${v.settings.tokens ? `<button class="btn" data-a="scramble" ${canRoll && v.scr > 0 ? '' : 'disabled'}>🌀 Scramble the board, then roll <small>(${v.scr} left)</small></button>` : ''}`;
   }
 
@@ -610,7 +610,7 @@ function renderSetup(el, v, { send, players }) {
   const hostName = esc(players[v.host]?.name || 'The host');
   el = freshRoot(el);
   el.innerHTML = `<div class="sl-phone setup">
-    <h2>${host ? 'Set up the board' : 'New board on the TV'}</h2>
+    <h2>${host ? 'Set up the board' : 'New board on the main screen'}</h2>
     <p class="sl-cap">${host ? 'Every game gets a random layout.' : `${hostName} is choosing the options.`}</p>
     <div class="sl-opts">
       <label>Snakes &amp; ladders</label>${seg('density', [[4, 'Few'], [6, 'Normal'], [8, 'Lots']], S.density, host)}
@@ -636,7 +636,7 @@ export default {
   name: 'Snakes & Ladders',
   blurb: 'A new random board every game. Your phone is the die.',
   players: [2, 6],
-  // A roll animates for a couple of seconds on the TV; bots wait for it.
+  // A roll animates for a couple of seconds on the main screen; bots wait for it.
   botDelay: 2600,
   renderTV,
   renderPhone,

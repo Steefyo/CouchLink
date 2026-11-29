@@ -13,7 +13,7 @@ const errorsOf = (s) => s.logs().split('\n').filter((l) => /\[(exception|error)\
 const mockVibrate = (p) => p.eval(`(() => { window.__vib = []; Object.defineProperty(navigator, 'vibrate', { configurable: true, value: (x) => { window.__vib.push(x); return true; } }); })()`);
 const ROLE_WORDS = ['Werewolf', 'Seer', 'Doctor', 'Villager'];
 
-/** The TV never shows a living player's role. */
+/** The main screen never shows a living player's role. */
 async function tvKeepsSecrets(tv) {
   const r = await tv.eval(`[...document.querySelectorAll('.ww-seat[data-alive="1"]')].map((s) => s.innerText + (s.querySelector('[data-role]') ? ' HAS-ROLE' : ''))`);
   assert.ok(r.length > 0);

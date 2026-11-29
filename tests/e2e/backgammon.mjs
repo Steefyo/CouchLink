@@ -115,14 +115,14 @@ async function mover(phones) {
       hits = await s.tv.eval(`document.querySelectorAll('.bg-log li').length`);
       await p.click('[data-a="confirm"]:not([disabled])');
       turns++;
-      // The TV never shows a phone's controls.
+      // The main screen never shows a phone's controls.
       assert.equal(await has(s.tv, '.bg-psvg, [data-a], .bg-offer-card'), false, 'TV shows phone-only controls');
     }
     log(`${turns} turns played`);
     assert.ok(turns >= 8, 'several real turns were played');
     assert.ok(doubled, 'the cube was offered and taken');
     const pips = await s.tv.eval(`[...document.querySelectorAll('.bg-pcard .stats div:first-child b')].map((x) => +x.textContent)`);
-    log('pips on the TV:', pips.join(', '), `· ${hits} log rows`);
+    log('pips on the main screen:', pips.join(', '), `· ${hits} log rows`);
     assert.ok(pips.some((x) => x !== 167), 'checkers moved');
     if (DOCS) {
       const p = await mover(s.phones);

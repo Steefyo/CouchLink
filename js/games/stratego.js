@@ -177,7 +177,7 @@ const ui = { sel: null, seq: null, turnSeen: null, round: null, drawn: null, ove
 function renderPhone(el, v, ctx) {
   useGameCss('stratego');
   const { send, players } = ctx;
-  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this battle on the TV.</p>'; return; }
+  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this battle on the main screen.</p>'; return; }
   const hex = (pid) => colorById(players[pid]?.color).hex;
   const oppName = esc(players[v.opp]?.name || 'Opponent');
   const L = v.last, B = L?.battle;
@@ -239,7 +239,7 @@ function renderPhone(el, v, ctx) {
     foot = '<div class="pill">Your turn</div>';
   } else {
     head = `<h2>${oppName} is moving…</h2><p class="muted">Your ranks only. ${oppName}'s pieces stay blank.</p>`;
-    foot = '<div class="pill">Look at the TV</div>';
+    foot = '<div class="pill">Look at the main screen</div>';
   }
 
   // The outcome of the last move that involved me stays until the next move.
@@ -331,7 +331,7 @@ function renderSetup(el, v, ctx) {
 export default {
   id: 'stratego',
   name: 'Stratego',
-  blurb: 'Only your phone knows your ranks. Battles flip on the TV.',
+  blurb: 'Only your phone knows your ranks. Battles flip on the main screen.',
   players: [2, 2],
   renderTV,
   renderPhone,

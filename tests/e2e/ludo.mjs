@@ -30,7 +30,7 @@ async function waitActor(s, phones, ms = 25000) {
 }
 
 const tvClean = async (s) => {
-  // The TV never shows a phone's private controls.
+  // The main screen never shows a phone's private controls.
   const leak = await s.tv.eval(`!!document.querySelector('.ld-choice, .ld-bigdie, [data-a="roll"], .ld-stats')`);
   assert.equal(leak, false, 'TV shows phone-only controls');
 };
@@ -40,7 +40,7 @@ const tvClean = async (s) => {
   const s = await startSession({ players: 3, game: 'ludo' });
   try {
     await s.tv.until(`document.querySelector('.ld-svg')`);
-    assert.equal(await s.tv.eval(`document.querySelectorAll('.ld-tv .ld-pawn').length`), 12, '12 pawns on the TV');
+    assert.equal(await s.tv.eval(`document.querySelectorAll('.ld-tv .ld-pawn').length`), 12, '12 pawns on the main screen');
     assert.equal(await s.tv.eval(`document.querySelectorAll('.ld-row').length`), 3);
     await tvClean(s);
     const [ann, ben] = s.phones;
@@ -59,7 +59,7 @@ const tvClean = async (s) => {
         await a.p.until(`!document.querySelector('.ld-bigdie.live')`, 4000);
         continue;
       }
-      // A choice is on the phone: the TV lights up the same targets.
+      // A choice is on the phone: the main screen lights up the same targets.
       const n = await a.p.eval(`document.querySelectorAll('.ld-choice').length`);
       await s.tv.until(`document.querySelectorAll('.ld-target').length === ${n}`, 4000);
       if (DOCS && !shots.tv && ((n > 1 && moves >= 5) || moves >= 14)) {
@@ -84,7 +84,7 @@ const tvClean = async (s) => {
       if (cap) {
         captures++;
         await s.tv.until(`!!document.querySelector('.ld-moment.knock:not([hidden])')`, 8000);
-        log('knock-out shown on the TV');
+        log('knock-out shown on the main screen');
       }
       await s.tv.until(`document.querySelector('.ld-story .sub').textContent !== ${JSON.stringify(before)}`, 8000);
       await a.p.until(`!document.querySelector('.ld-choice')`, 4000);
@@ -93,7 +93,7 @@ const tvClean = async (s) => {
     log(`${rolls} rolls, ${moves} moves, ${captures} knock-outs`);
     assert.ok(rolls >= 8, 'several real rolls');
     assert.ok(moves >= 4, 'several real moves');
-    // Pawns left their yards on the TV.
+    // Pawns left their yards on the main screen.
     const out = await s.tv.eval(`[...document.querySelectorAll('.ld-pips i.run, .ld-pips i.home')].length`);
     assert.ok(out >= 1, 'pawns on the board');
 
@@ -129,7 +129,7 @@ const tvClean = async (s) => {
       await a.p.click(a.what === 'move' ? '.ld-choice' : '.ld-bigdie.live');
       mine++;
       await a.p.until(`!document.querySelector('.ld-bigdie.live, .ld-choice')`, 4000);
-      // Watch the bots' turns go by on the TV until Ann can act again.
+      // Watch the bots' turns go by on the main screen until Ann can act again.
       const end = Date.now() + 40000;
       while (Date.now() < end && !(await ann.eval(`!!document.querySelector('.ld-bigdie.live, .ld-choice')`))) {
         const t = await s.tv.eval(`document.querySelector('.ld-story .title')?.textContent || ''`);

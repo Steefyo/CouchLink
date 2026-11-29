@@ -1,10 +1,10 @@
 # Backgammon
 
-**2 players.** Your phone is the dice cup and move picker. Race your fifteen checkers home and off the board on the TV, with the doubling cube raising the stakes.
+**2 players.** Your phone is the dice cup and move picker. Race your fifteen checkers home and off the board on the main screen, with the doubling cube raising the stakes.
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: the board, the dice, the cube and both players' pip counts" width="420"> | <img src="tv-day.png" alt="The TV by day: the board, the dice, the cube and both players' pip counts" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: the board, the dice, the cube and both players' pip counts" width="420"> | <img src="tv-day.png" alt="The main screen by day: the board, the dice, the cube and both players' pip counts" width="420"> |
 
 <p>
   <img src="phone-move.png" alt="A phone moving: one checker picked, its destinations lit" width="200">
@@ -12,14 +12,14 @@
   <img src="phone-move-night.png" alt="The same move in night mode" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
 The whole board: the points, the bar in the middle, the borne-off trays on the right and the doubling cube beside the board on its owner's side. The dice tumble in the mover's half and land with the roll; used dice fade. Checkers slide from point to point as they are played, a hit checker flies to the bar, and point numbers follow the player to move. Each player's card shows their pips, checkers borne off, checkers on the bar and match score. The story card says what was rolled and played, with a short log of recent turns. Big moments pop up: **Hit!**, doubles, a blocked roll, a double offered (it stays up until it is answered) and the result, with **Gammon!** and **Backgammon!** spelled out.
 
 ## On your phone
 
 - **Setup:** the first player picks a match to 3, 5, 7 or 9 points, or a single game where the cube sets the stakes.
-- **Rolling:** tap the dice (or **Roll**). They tumble on your phone and the TV at the same time. Before rolling you may **Double** when the cube is yours to turn.
+- **Rolling:** tap the dice (or **Roll**). They tumble on your phone and the main screen at the same time. Before rolling you may **Double** when the cube is yours to turn.
 - **Moving:** your board is turned so you always move up the left and down into your home board at the bottom right. Checkers you can move glow; tap one to light up where it can go (a red ring means a hit), then tap the destination. **Undo** takes back a step; **Confirm** ends the turn once all playable dice are used.
 - **A double offered to you** pops up only on your phone: **Take** or **Drop**. Your phone also buzzes when you are hit, when you are doubled, when you roll doubles and when your turn starts.
 

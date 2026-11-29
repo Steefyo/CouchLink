@@ -4,7 +4,7 @@
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: the board with the winning four lit up and a line through them" width="420"> | <img src="tv-day.png" alt="The TV by day: the board with the winning four lit up and a line through them" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: the board with the winning four lit up and a line through them" width="420"> | <img src="tv-day.png" alt="The main screen by day: the board with the winning four lit up and a line through them" width="420"> |
 
 <p>
   <img src="phone-pick.png" alt="A phone with a column picked and a ghost disc where it will land" width="200">
@@ -13,7 +13,7 @@
   <img src="phone-setup.png" alt="The host's options: who starts and Pop Out" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
 The big board with both players' discs in their CouchLink colours. Each disc drops in from the top and bounces as it lands; in Pop Out a popped disc slides out of the bottom and the column drops after it. The side panel shows whose turn it is, games won at this table, the options and the last move. When someone wins, the other discs fade, the winning four light up and a line is drawn through them.
 

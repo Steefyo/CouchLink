@@ -211,7 +211,7 @@ const ui = { sel: null, seen: null, wasTurn: false, round: null };
 function renderPhone(el, v, ctx) {
   useGameCss('triominos');
   const { send, players } = ctx;
-  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this game on the TV.</p>'; return; }
+  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this game on the main screen.</p>'; return; }
   const name = (pid) => esc(players[pid]?.name || '?');
 
   // Buzz for the big moments: my turn, my bonus, the end of a round.
@@ -342,7 +342,7 @@ function renderRoundPhone(el, v, { send }, name) {
 export default {
   id: 'triominos',
   name: 'Triominos',
-  blurb: 'Match the corners. The TV numbers the spots, your phone knows where your tiles fit.',
+  blurb: 'Match the corners. The main screen numbers the spots, your phone knows where your tiles fit.',
   players: [2, 4],
   renderTV,
   renderPhone,

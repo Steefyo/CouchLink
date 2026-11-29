@@ -1,7 +1,7 @@
 // Ludo (Mensch ärgere dich nicht) renderers. The rules live in rust/games/ludo (wasm).
-// The TV is the board: four yards, the 40-square track, the home columns,
+// The main screen is the board: four yards, the 40-square track, the home columns,
 // every pawn, the die and what the roll allows. The phone is the die: tap
-// to roll, it tumbles in step with the TV, then the legal moves appear as
+// to roll, it tumbles in step with the main screen, then the legal moves appear as
 // big buttons (and on a small board). Knocking a pawn home is the big
 // moment, and the knocked-out player's phone groans.
 
@@ -43,7 +43,7 @@ const spot = (slot, p, i) => xy(cellOf(slot, p, i));
 
 // ------------------------------------------------------------- timeline
 
-// Ms from when the TV receives an event. The phone uses the same numbers to
+// Ms from when the main screen receives an event. The phone uses the same numbers to
 // know when the table is free again.
 const T = { tumble: 800, settle: 380, nomove: 1100, hop0: 120, hop: 210, out: 480, fly: 700, knock: 1500, home: 1000, finish: 1700, rest: 260 };
 
@@ -391,7 +391,7 @@ function tick(now) {
   const [, v, { players }] = tv.args;
   const { name, isBot } = helpers(players);
   placePawns(v, now);
-  // The dice sound plays as a roll starts tumbling on the TV, once per roll.
+  // The dice sound plays as a roll starts tumbling on the main screen, once per roll.
   const q = activeEvent(now);
   if (q?.e.type === 'roll' && tv.rolled !== q.e.seq) { tv.rolled = q.e.seq; sound('dice'); }
   const die = tv.el.querySelector('.ld-die.tumble');
@@ -532,7 +532,7 @@ function renderPhone(el, v, ctx) {
   ph.args = [el, v, ctx];
   const { send, players } = ctx;
   const { name, colorOf, isBot } = helpers(players);
-  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this game on the TV.</p>'; return; }
+  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this game on the main screen.</p>'; return; }
   listenForShake();
   trackPhone(v);
   const now = performance.now();
@@ -563,7 +563,7 @@ function renderPhone(el, v, ctx) {
     foot = '<button class="btn primary" data-a="rematch">Rematch</button>';
   } else if (tumbling) {
     head = '<h2>Rolling…</h2>';
-    caption = 'Watch the TV';
+    caption = 'Watch the main screen';
   } else if (choosing) {
     head = `<h2>You rolled a ${v.rolled}</h2>`;
     caption = v.rolled === 6 && !v.my_moves.every((m) => m.finish) ? 'A six: you roll again after moving' : v.my_moves.length === 1 ? 'One move possible' : 'Pick a pawn to move';
@@ -574,7 +574,7 @@ function renderPhone(el, v, ctx) {
   } else if (busy && last) {
     head = last.by === v.me ? `<h2>You rolled a ${last.roll}</h2>` : `<h2>${name(last.by)} rolled a ${last.roll}</h2>`;
     const knocked = last.type === 'move' && last.capture?.pid === v.me;
-    caption = knocked ? `💥 ${name(last.by)} knocked out your pawn!` : last.by === v.me ? myTurnStory(ph.mine, name) || 'Watch the TV' : 'Watch the TV';
+    caption = knocked ? `💥 ${name(last.by)} knocked out your pawn!` : last.by === v.me ? myTurnStory(ph.mine, name) || 'Watch the main screen' : 'Watch the main screen';
   } else if (me.place) {
     head = `<h2>You're home · ${ORD(me.place)}</h2>`;
     caption = 'The others play on for the places';

@@ -189,7 +189,7 @@ const ui = { draft: '', num: 1, buzz: null, round: 0, turnKey: null, confirmPass
 function renderPhone(el, v, ctx) {
   useGameCss('codenames');
   const { send, players } = ctx;
-  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this round on the TV.</p>'; return; }
+  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this round on the main screen.</p>'; return; }
   const t = v.team;
   const spy = v.role === 'spymaster';
 
@@ -250,7 +250,7 @@ function renderPhone(el, v, ctx) {
     } else if (v.phase === 'guess') {
       head = `<h2 class="ws-ph-title">${TEAM[v.turn]} is guessing</h2><p class="ws-ph-sub">${clueLine}</p>`;
     } else {
-      head = `<h2 class="ws-ph-title">${v.turn === t ? 'Your spymaster' : `${TEAM[v.turn]}'s spymaster`} is thinking…</h2><p class="muted ws-ph-sub">Look at the TV.</p>`;
+      head = `<h2 class="ws-ph-title">${v.turn === t ? 'Your spymaster' : `${TEAM[v.turn]}'s spymaster`} is thinking…</h2><p class="muted ws-ph-sub">Look at the main screen.</p>`;
     }
     body = wordGrid(v, players, myGuess);
     if (myGuess) {
@@ -336,7 +336,7 @@ function phoneList(root, v, { send }, me, rerender) {
   };
   root.innerHTML = `<div class="ws-phone t-${TEAM_ID[t]}">${me}
     <h2 class="ws-ph-title">Word list</h2>
-    <p class="muted ws-ph-sub">Paste your own words, separated by commas, spaces or new lines. With commas or new lines, short phrases like <i>ice cream</i> work too. 2 to 20 letters each; hyphens are fine. The TV only shows how many there are.</p>
+    <p class="muted ws-ph-sub">Paste your own words, separated by commas, spaces or new lines. With commas or new lines, short phrases like <i>ice cream</i> work too. 2 to 20 letters each; hyphens are fine. The main screen only shows how many there are.</p>
     <textarea class="ws-words" rows="7" maxlength="${MAX_TEXT}" spellcheck="false" autocapitalize="none" placeholder="pizza, robot, castle, …" aria-label="Your words">${esc(ui.listText)}</textarea>
     <p class="ws-why ws-count-line ${bad.length ? 'bad' : ''}">${count()}</p>
     <div class="ws-modes">

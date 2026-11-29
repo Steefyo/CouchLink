@@ -1,12 +1,12 @@
 // Game registry.
 //
 // A game is a Rust crate in rust/games/<id> (the rules, compiled to wasm and
-// run only on the TV) plus a JS module here with the renderers:
+// run only on the main screen) plus a JS module here with the renderers:
 //
 //   id, name, blurb       identity shown in the lobby; id = crate folder name
 //   players: [min, max]   how many phones can play
 //   renderTV(el, publicView, ctx)
-//   renderPhone(el, privateView, ctx)   ctx.send(action) talks to the TV
+//   renderPhone(el, privateView, ctx)   ctx.send(action) talks to the main screen
 //
 // ctx.players is a map pid -> { name, color } in both renderers.
 // The wasm side exports setup / action / public_view / private_view
@@ -22,13 +22,17 @@ import checkers from './checkers.js';
 import chess from './chess.js';
 import codenames from './codenames.js';
 import connectFour from './connect-four.js';
+import crazyEights from './crazy-eights.js';
 import dominoes from './dominoes.js';
 import gameShow from './game-show.js';
 import ganzenbord from './ganzenbord.js';
 import go from './go.js';
+import guessWho from './guess-who.js';
 import hangman from './hangman.js';
 import liarsDice from './liars-dice.js';
+import lingo from './lingo.js';
 import ludo from './ludo.js';
+import mastermind from './mastermind.js';
 import monopoly from './monopoly.js';
 import picturePoker from './picture-poker.js';
 import risk from './risk.js';
@@ -43,13 +47,14 @@ import triominos from './triominos.js';
 import trivia from './trivia.js';
 import uno from './uno.js';
 import werewolf from './werewolf.js';
+import wordle from './wordle.js';
 import xiangqi from './xiangqi.js';
 import yahtzee from './yahtzee.js';
 
-export const GAMES = [baccarat, backgammon, battleship, bingo, blackjack, catan, checkers, chess, codenames, connectFour, dominoes, gameShow, ganzenbord, go, hangman, liarsDice, ludo, monopoly, picturePoker, risk, rps, rolit, roulette, scrabble, snakesLadders, stratego, texasHoldem, triominos, trivia, uno, werewolf, xiangqi, yahtzee];
+export const GAMES = [baccarat, backgammon, battleship, bingo, blackjack, catan, checkers, chess, codenames, connectFour, crazyEights, dominoes, gameShow, ganzenbord, go, guessWho, hangman, liarsDice, lingo, ludo, mastermind, monopoly, picturePoker, risk, rps, rolit, roulette, scrabble, snakesLadders, stratego, texasHoldem, triominos, trivia, uno, werewolf, wordle, xiangqi, yahtzee];
 
 // Shown greyed out in the lobby until they are ported.
-export const COMING_SOON = ["Bridge", "Card Draft", "Clue", "Crazy Eights", "Family Feud", "The Game of Life", "Guess Who", "Hitster", "Horse Race", "Labyrinth", "Lingo", "Mastermind", "Old Maid", "Rummikub", "Rummy", "Spell Duel", "Wheel of Fortune", "Who Wants to Be a Millionaire", "Wordle"];
+export const COMING_SOON = ["Bridge", "Card Draft", "Clue", "Family Feud", "The Game of Life", "Hitster", "Horse Race", "Labyrinth", "Old Maid", "Rummikub", "Rummy", "Spell Duel", "Wheel of Fortune", "Who Wants to Be a Millionaire"];
 
 export const gameById = (id) => GAMES.find((g) => g.id === id);
 

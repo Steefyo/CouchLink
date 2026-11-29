@@ -29,12 +29,12 @@ try {
   const [ann, ben, cas] = s.phones;
   let won = false;
   for (let hand = 1; hand <= 8 && !(won && hand > 2); hand++) {
-    // Everyone antes; the TV deals face down.
+    // Everyone antes; the main screen deals face down.
     for (const p of s.phones) await p.click('[data-a="deal"]:not([disabled]), [data-a="newgame"]');
     await s.tv.until(`document.body.innerText.includes('Pick your swaps')`);
     for (const p of s.phones) await p.until(`document.querySelectorAll('.pp-row.live .pp-card').length === 5`);
     assert.equal(await s.tv.eval(`document.querySelectorAll('.pp-felt .pp-card.down').length`), 20, 'dealer + 3 hands face down');
-    assert.equal(await facesOnTable(), 0, 'no card faces on the TV before the showdown');
+    assert.equal(await facesOnTable(), 0, 'no card faces on the main screen before the showdown');
     const hands = await Promise.all(s.phones.map(handOf));
     hands.forEach((h) => assert.equal(h.filter(Boolean).length, 5, 'each phone sees its own five cards'));
 
@@ -51,7 +51,7 @@ try {
     assert.equal(await facesOnTable(), 0, 'still nothing revealed while Cas decides');
     await swapLoners(cas);
 
-    // Showdown: every hand flips on the TV with rank and payout.
+    // Showdown: every hand flips on the main screen with rank and payout.
     await s.tv.send('Page.bringToFront');
     await cas.click('[data-a="draw"]');
     await s.tv.until(`document.querySelectorAll('.pp-felt .pp-face').length === 20`);

@@ -19,7 +19,7 @@ try {
 
   const tvMoves = () => s.tv.eval(`[...document.querySelectorAll('.ch-row span')].filter((e) => e.textContent).length`);
   const tvClean = async () => {
-    // Nothing phone-only ever shows on the TV: no selection, no targets.
+    // Nothing phone-only ever shows on the main screen: no selection, no targets.
     assert.equal(await s.tv.eval(`document.querySelectorAll('.ch-board.tv .tgt, .ch-board.tv .sel').length`), 0);
     assert.ok(!(await s.tv.text()).includes('Your move'));
   };

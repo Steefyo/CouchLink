@@ -1,10 +1,10 @@
 # Ludo
 
-**2–4 players.** Mensch ärgere dich nicht: your phone is the die, the TV is the board. Roll a 6 to get out, race your four pawns round and home, and knock everyone else back to their yard on the way.
+**2–4 players.** Mensch ärgere dich nicht: your phone is the die, the main screen is the board. Roll a 6 to get out, race your four pawns round and home, and knock everyone else back to their yard on the way.
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: the cross-shaped board with every pawn, the die and the moves the roll allows" width="420"> | <img src="tv-day.png" alt="The TV by day: the cross-shaped board with every pawn, the die and the moves the roll allows" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: the cross-shaped board with every pawn, the die and the moves the roll allows" width="420"> | <img src="tv-day.png" alt="The main screen by day: the cross-shaped board with every pawn, the die and the moves the roll allows" width="420"> |
 
 <p>
   <img src="phone-move.png" alt="A phone after a roll, showing the legal moves as big buttons" width="200">
@@ -12,13 +12,13 @@
   <img src="phone-move-night.png" alt="The same moves in night mode" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
 The whole board: four yards in the players' colours, the 40-square track with each start square marked by an arrow, the four home columns and every pawn. The side panel shows the die, who is rolling and what the roll allows ("can bring a pawn out or move pawn 2, knocking out Ben"), and how many pawns each player has home. After a roll the possible landing squares light up on the board, with a red cross where a move would knock someone out, so the whole couch can shout advice. Pawns hop square by square; a knocked-out pawn flies back to its yard. Knock-outs, entering the home column and getting all four pawns home play out as big moments. Bot seats are marked 🤖.
 
 ## On your phone
 
-- **Your turn:** tap the big die (or shake the phone). It tumbles in step with the die on the TV.
+- **Your turn:** tap the big die (or shake the phone). It tumbles in step with the die on the main screen.
 - **After the roll:** only the legal moves appear, as big buttons: "Bring out a new pawn", "Move pawn 3 · knock out Ben", "into the home column". You can also tap a glowing pawn on the small board.
 - **Waiting:** a small copy of the board and your stats. When someone knocks your pawn out, your phone groans and buzzes.
 

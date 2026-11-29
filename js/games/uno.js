@@ -4,7 +4,7 @@
 // UNO calls and catches, the winning card) play out in the middle.
 // Phone: your hand with the playable cards lit, Draw, UNO! and Catch.
 // House rules (picked on the first phone): jump-in, +2 / +4 stacking, random
-// seat order and teams; the TV shows them as chips, the running stack and
+// seat order and teams; the main screen shows them as chips, the running stack and
 // the jump-ins, and teammates' phones show each other's hands.
 
 import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
@@ -92,7 +92,7 @@ function face(players, pid) {
   return `<span class="av un-av" style="--pc:${c}">${initial}</span>`;
 }
 
-/** One line about a moment, for the TV feed and the phones. */
+/** One line about a moment, for the main screen feed and the phones. */
 function say(m, players, v) {
   const by = nameOf(players, m.by);
   const t = m.target ? nameOf(players, m.target) : '';
@@ -120,7 +120,7 @@ function say(m, players, v) {
 
 // ------------------------------------------------------------- timing
 //
-// The TV redraws on every update. Each batch of new moments is stamped with
+// The main screen redraws on every update. Each batch of new moments is stamped with
 // the time it was first seen, and every animation is delayed by minus its
 // age, so a redraw halfway through picks up where it was.
 
@@ -335,7 +335,7 @@ function renderPhone(el, v, ctx) {
   useGameCss('uno');
   const { send, players } = ctx;
   if (v.spectator) {
-    el.innerHTML = '<div class="un-phone"><p class="muted center">Watching this game on the TV.</p></div>';
+    el.innerHTML = '<div class="un-phone"><p class="muted center">Watching this game on the main screen.</p></div>';
     return;
   }
 
@@ -409,7 +409,7 @@ function renderPhone(el, v, ctx) {
     let foot;
     if (v.can_rematch) foot = '<button class="btn primary big" data-a="rematch">Play again</button>';
     else if (v.can_next) foot = '<button class="btn primary big" data-a="next">Next round</button>';
-    else foot = `<div class="pill">${mine.ready ? 'Ready · waiting for the others' : 'Watch the TV'}</div>`;
+    else foot = `<div class="pill">${mine.ready ? 'Ready · waiting for the others' : 'Watch the main screen'}</div>`;
     el.innerHTML = `<div class="un-phone">${head}${left}${scores}<div class="un-foot">${foot}</div></div>`;
     onTap(el, '[data-a]', (b) => send({ type: b.dataset.a }));
     return;
@@ -441,7 +441,7 @@ function renderPhone(el, v, ctx) {
     else hint = top.c === 'wild' ? `Play a ${v.color} card or a wild` : `Play a ${v.color} or ${sym}`;
   } else {
     title = v.challenge ? `${nameOf(players, v.challenge.target)} is deciding…` : `${up} is up`;
-    hint = 'Watch the TV';
+    hint = 'Watch the main screen';
   }
 
   const catchBar = v.catch

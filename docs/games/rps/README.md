@@ -1,10 +1,10 @@
 # Rock Paper Scissors
 
-**2–8 players.** A knockout tournament. Pick your throw in secret on your phone; both hands are revealed on the TV at the same moment.
+**2–8 players.** A knockout tournament. Pick your throw in secret on your phone; both hands are revealed on the main screen at the same moment.
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: the bracket and a semi-final throw revealed" width="420"> | <img src="tv-day.png" alt="The TV by day: the bracket and a semi-final throw revealed" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: the bracket and a semi-final throw revealed" width="420"> | <img src="tv-day.png" alt="The main screen by day: the bracket and a semi-final throw revealed" width="420"> |
 
 <p>
   <img src="phone-pick.png" alt="A phone with three huge buttons: rock, paper, scissors" width="200">
@@ -12,9 +12,9 @@
   <img src="phone-locked-night.png" alt="A phone with its pick locked in, in night mode" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
-The bracket on the left, with scores, byes, knocked-out players struck through and the live match outlined in gold. On the right, the live match: both players, their wins so far and their earlier throws. While players choose, the TV only shows who has locked in. Once both have thrown it counts down "Rock… Paper… Scissors… Shoot!" and reveals both hands at once, with the winner of the throw highlighted. A finished match stays on screen for a moment before the next one comes up, and the champion gets a trophy and confetti. Prediction points show along the bottom.
+The bracket on the left, with scores, byes, knocked-out players struck through and the live match outlined in gold. On the right, the live match: both players, their wins so far and their earlier throws. While players choose, the main screen only shows who has locked in. Once both have thrown it counts down "Rock… Paper… Scissors… Shoot!" and reveals both hands at once, with the winner of the throw highlighted. A finished match stays on screen for a moment before the next one comes up, and the champion gets a trophy and confetti. Prediction points show along the bottom.
 
 ## On your phone
 
@@ -26,7 +26,7 @@ The bracket on the left, with scores, byes, knocked-out players struck through a
 ## Rules
 
 - A single-elimination bracket, seeded at random. When the number of players is not 2, 4 or 8, some players get a bye into the second round; byes are spread over the bracket.
-- Matches are played one at a time, in bracket order, so everyone watches every throw on the TV.
+- Matches are played one at a time, in bracket order, so everyone watches every throw on the main screen.
 - Both players pick in secret. A pick cannot be changed once locked in, and the throw resolves when both have picked. Rock beats scissors, scissors beats paper, paper beats rock. A tie is thrown again and does not count.
 - With Lizard and Spock: scissors cuts paper, paper covers rock, rock crushes lizard, lizard poisons Spock, Spock smashes scissors, scissors decapitates lizard, lizard eats paper, paper disproves Spock, Spock vaporizes rock, and rock crushes scissors.
 - The first to win 1, 2 or 3 throws (one throw, best of 3, best of 5) wins the match and moves on. The winner of the final is the champion.

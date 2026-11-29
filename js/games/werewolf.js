@@ -4,7 +4,7 @@
 // Phone: your secret role behind a hold-to-peek card, the night tap (every
 // role taps a name, so all phones look alike) and the day vote.
 
-import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
 
 const ROLES = {
   wolf: {
@@ -69,10 +69,13 @@ function ballotsHtml(x, players) {
 const shown = new Map();
 let tvBaseSeq = null;
 
-function momentAge(seq) {
-  if (!shown.has(seq)) shown.set(seq, Date.now());
+function momentAge(seq, chime) {
+  if (!shown.has(seq)) { shown.set(seq, Date.now()); sound(chime); }
   return Date.now() - shown.get(seq);
 }
+// The vote count on each seat, so a badge pops only when its count changes.
+const tvVotes = new Map();
+let tvOver = null;
 
 function seatHtml(v, pid, i, players) {
   const n = v.order.length;
@@ -82,6 +85,9 @@ function seatHtml(v, pid, i, players) {
   const s = v.seats[pid];
   const p = players[pid] || {};
   const votes = v.phase === 'day' ? v.tally[pid] || 0 : 0;
+  const popKey = `${v.round}:${votes}`;
+  const pop = votes && tvVotes.get(pid) !== popKey;
+  tvVotes.set(pid, popKey);
   let badge = '';
   if (v.phase === 'roles' && s.ready) badge = '<span class="ww-tick" title="Ready">✓</span>';
   if (v.phase === 'day' && s.voted) badge = '<span class="ww-tick" title="Voted">✓</span>';
@@ -89,7 +95,7 @@ function seatHtml(v, pid, i, players) {
   const winner = v.phase === 'over' && s.role && ((v.winner === 'wolves') === (s.role === 'wolf'));
   return `<div class="ww-seat ${s.alive ? 'alive' : 'dead'} ${winner ? 'won' : ''}" data-pid="${pid}" data-alive="${s.alive ? 1 : 0}" style="left:${x}%;top:${y}%;--pc:${hexOf(players, pid)}">
     <div class="ww-av">${s.alive ? initial(players, pid) : '✕'}${p.bot ? '<span class="ww-bot" title="Bot">🤖</span>' : ''}${badge}
-      ${votes ? `<span class="ww-votes">${votes}</span>` : ''}</div>
+      ${votes ? `<span class="ww-votes ${pop ? 'pop' : ''}">${votes}</span>` : ''}</div>
     <div class="ww-seat-name">${nameOf(players, pid)}</div>${role}
   </div>`;
 }
@@ -157,7 +163,7 @@ function sideHtml(v, players) {
     blocks.push(`<section class="ww-block"><div class="ww-kicker">Tonight</div>
       <p class="ww-story">${mixText(v)}. Roles are secret: only your phone knows yours.</p></section>`);
   }
-  blocks.push('<div class="ww-tagline">The TV narrates, so nobody has to be the moderator.</div>');
+  blocks.push('<div class="ww-tagline">The main screen narrates, so nobody has to be the moderator.</div>');
   return blocks.join('');
 }
 
@@ -167,7 +173,9 @@ function momentHtml(v, players) {
   const latest = [dawn, verdict].filter(Boolean).sort((a, b) => b.seq - a.seq)[0];
   if (!latest || latest.seq <= tvBaseSeq) return '';
   const isDawn = latest === dawn;
-  const age = momentAge(latest.seq);
+  // Dawn: a death tolls, a save rings. Verdict: a wolf caught is a win.
+  const chime = isDawn ? (latest.victim ? 'lose' : 'win') : latest.out ? (latest.role === 'wolf' ? 'win' : 'lose') : 'tick';
+  const age = momentAge(latest.seq, chime);
   const dur = isDawn ? DAWN_MS : VERDICT_MS;
   if (age >= dur) return '';
   const style = `style="--age:-${age}ms;--dur:${dur}ms"`;
@@ -203,7 +211,8 @@ function renderTV(el, v, { players }) {
   // some TVs pause CSS animations).
   clearTimeout(tvTimer);
   tvTimer = setTimeout(() => { if (el.isConnected && el.querySelector('.ww-moment')) renderTV(el, v, { players }); }, 1000);
-  if (tvBaseSeq === null) tvBaseSeq = v.seq; // a reloaded TV doesn't replay old moments
+  if (tvBaseSeq === null) { tvBaseSeq = v.seq; tvOver = v.phase === 'over' ? v.game : null; } // a reloaded TV doesn't replay old moments
+  if (v.phase === 'over' && tvOver !== v.game) { tvOver = v.game; sound(v.winner === 'wolves' ? 'lose' : 'win'); }
   const sky = v.phase === 'day' || (v.phase === 'over' && v.winner === 'village') ? 'day' : 'night';
   el.innerHTML = `<div class="ww-tv sky-${sky} ph-${v.phase}">
     <div class="ww-stars"></div>
@@ -227,7 +236,7 @@ function freshRoot(el) {
   return root;
 }
 
-const ui = { peek: false, buzz: null, game: null, phaseKey: null, confirmClose: false };
+const ui = { peek: false, buzz: null, game: null, phaseKey: null, confirmClose: false, over: null };
 let peekBound = false;
 
 function bindPeek() {
@@ -298,14 +307,18 @@ function renderPhone(el, v, ctx) {
   const { send, players } = ctx;
   const root = freshRoot(el);
   if (v.spectator) {
-    root.innerHTML = `<div class="ww-phone"><div class="ww-ghost-head"><span>🏡</span><h2>Watching the village</h2><p>This game started without you. Follow it on the TV.</p></div></div>`;
+    root.innerHTML = `<div class="ww-phone"><div class="ww-ghost-head"><span>🏡</span><h2>Watching the village</h2><p>This game started without you. Follow it on the main screen.</p></div></div>`;
     return;
   }
 
   // Vibrate: you died; and a soft nudge when night or day begins.
-  if (ui.game !== v.game) { ui.game = v.game; ui.buzz = v.buzz; }
-  if (ui.buzz != null && v.buzz > ui.buzz) vibrate([220, 90, 420]);
+  if (ui.game !== v.game) { ui.game = v.game; ui.buzz = v.buzz; ui.over = v.phase === 'over' ? v.game : null; }
+  if (ui.buzz != null && v.buzz > ui.buzz) { vibrate([220, 90, 420], { silent: true }); sound('lose'); }
   ui.buzz = v.buzz;
+  if (v.phase === 'over' && ui.over !== v.game) {
+    ui.over = v.game;
+    sound((v.role === 'wolf') === (v.winner === 'wolves') ? 'win' : 'lose');
+  }
   const phaseKey = `${v.game}:${v.round}:${v.phase}`;
   if (phaseKey !== ui.phaseKey) {
     if (ui.phaseKey && v.alive && (v.phase === 'night' || v.phase === 'day')) vibrate(40);
@@ -363,10 +376,20 @@ function phoneNight(v, players) {
     enabled: v.targets.includes(p) && (!v.acted || canChange),
   })).join('');
   return `${head(`Night ${v.round}`, 'The village sleeps')}
+    ${verdictNews(v, players)}
     ${cardHtml(v, players, secretsHtml(v, players))}
     <p class="ww-prompt">${v.pick ? 'Your choice is in. Phone down, eyes up.' : 'Tap a name'}</p>
     <div class="ww-names ${v.pick ? 'done' : ''}">${grid}</div>
     <p class="ww-hint">Everyone taps a name at night, whatever their role.</p>`;
+}
+
+/** How yesterday's vote ended, and how you voted (ballots are public). */
+function verdictNews(v, players) {
+  const x = v.verdicts[v.verdicts.length - 1];
+  if (!x || x.day !== v.round - 1) return '';
+  const mine = v.me in x.ballots ? x.ballots[v.me] : undefined;
+  const you = mine === undefined ? '' : mine ? ` You voted for ${mine === v.me ? 'yourself' : nameOf(players, mine)}.` : ' You skipped.';
+  return `<p class="ww-news">${verdictText(x, players)}${you}</p>`;
 }
 
 function phoneDay(v, players) {
@@ -410,7 +433,7 @@ function phoneGhost(v, players) {
   const how = deathBy ? `The village voted you out on day ${deathBy.day}.` : `The wolves got you on night ${(v.dawns.find((d) => d.victim === v.me) || {}).night || v.round}.`;
   const now = v.phase === 'night' ? `Night ${v.round}: the living are picking.` : v.phase === 'day' ? `Day ${v.round}: ${v.votes_in} of ${v.living} voted.` : '';
   return `<div class="ww-ghost-head"><span>👻</span><h2>You are a ghost</h2><p>${how} You were ${ROLES[v.role].the}.</p></div>
-    <p class="ww-hint">Ghosts don't vote or talk about the game. Watch the TV.</p>
+    <p class="ww-hint">Ghosts don't vote or talk about the game. Watch the main screen.</p>
     <div class="ww-kicker">Ghost view · every role</div>
     ${rolesList(v, players)}
     ${now ? `<div class="ww-status">${now}</div>` : ''}
@@ -429,7 +452,7 @@ function phoneOver(v, players) {
 export default {
   id: 'werewolf',
   name: 'Werewolf',
-  blurb: 'Secret roles on your phones. The TV narrates the night.',
+  blurb: 'Secret roles on your phones. The main screen narrates the night.',
   players: [5, 8],
   botDelay: 1500,
   renderTV,

@@ -1,5 +1,5 @@
 // Xiangqi renderers. The rules live in rust/games/xiangqi (wasm).
-// The TV shows the whole board (Red at the bottom), the last move, the move
+// The main screen shows the whole board (Red at the bottom), the last move, the move
 // list and the captures. Each phone shows the board from its own side: tap a
 // piece, its legal points light up, tap one to move.
 //
@@ -251,7 +251,7 @@ function renderPhone(el, v, ctx) {
   const name = (pid) => esc(players[pid]?.name || '?');
   if (v.spectator) {
     el = freshRoot(el);
-    el.innerHTML = `<div class="xq-phone"><p class="muted center">Watching on the TV.</p>
+    el.innerHTML = `<div class="xq-phone"><p class="muted center">Watching on the main screen.</p>
       ${boardSvg(v.board, { M: 34, last: v.last })}</div>`;
     return;
   }
@@ -297,7 +297,7 @@ function renderPhone(el, v, ctx) {
       : 'Tap one of your pieces';
   } else {
     head = `${name(v.opp)} is thinking…`;
-    sub = v.last && v.last.by === v.opp && v.last.check ? 'You are in check' : 'Watch the TV';
+    sub = v.last && v.last.by === v.opp && v.last.check ? 'You are in check' : 'Watch the main screen';
   }
 
   const strip = (pid, side, taken) => `<div class="xq-strip ${side}">

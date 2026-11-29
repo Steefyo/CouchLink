@@ -1,10 +1,10 @@
 # Picture Poker
 
-**1–6 players.** Everyone plays their own five secret cards against the dealer on the TV. Swap, raise, draw, then watch every hand flip at the showdown.
+**1–6 players.** Everyone plays their own five secret cards against the dealer on the main screen. Swap, raise, draw, then watch every hand flip at the showdown.
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: the dealer's hand and three players' hands at the showdown, with ranks and payouts" width="420"> | <img src="tv-day.png" alt="The TV by day: the same showdown, every hand turned over with its payout" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: the dealer's hand and three players' hands at the showdown, with ranks and payouts" width="420"> | <img src="tv-day.png" alt="The main screen by day: the same showdown, every hand turned over with its payout" width="420"> |
 
 <p>
   <img src="phone-choose.png" alt="A phone picking cards to swap, with the bet raised to 3" width="200">
@@ -12,7 +12,7 @@
   <img src="phone-result-night.png" alt="A phone in night mode after the showdown" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
 The dealer's five cards across the top of the felt and a seat for every player below, with their coins, their bet and whether they are still choosing or how many cards they drew. Every hand stays face down until the showdown. Then the dealer's cards turn one by one with its rank, and each player's hand flips in turn with its rank and payout, while winning seats light up and their coins count up. The pay table and the picture order sit beside the table.
 
@@ -20,7 +20,7 @@ The dealer's five cards across the top of the felt and a seat for every player b
 
 - **Between hands:** your coins, bet and win streak. Tap **Deal** to put in 1 coin for the next hand. Out of coins? **New game** starts you again with 10.
 - **Choosing:** your five cards, with matching pictures outlined in gold and your current hand named. Tap cards to mark them for swapping, tap **Bet +1** to raise (up to 5), then **Draw**.
-- **Showdown:** your result appears when your hand turns over on the TV, next to the dealer's hand. The phone vibrates on a win, or on a big loss (a bet of 3 or more, or your last coin).
+- **Showdown:** your result appears when your hand turns over on the main screen, next to the dealer's hand. The phone vibrates on a win, or on a big loss (a bet of 3 or more, or your last coin).
 
 ## Rules
 

@@ -1,5 +1,5 @@
 //! Codenames, a team word game. Two teams, each with a spymaster who sees
-//! the secret key on their phone. The TV shows the 25 words, the clue and
+//! the secret key on their phone. The main screen shows the 25 words, the clue and
 //! the guessers' votes; a card flips once every guesser on the team agrees.
 //! Before a round, players may paste their own word list.
 

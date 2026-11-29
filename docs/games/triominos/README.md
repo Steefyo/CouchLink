@@ -1,10 +1,10 @@
 # Triominos
 
-**2 to 4 players.** Match the numbers on the corners of triangular tiles. The TV numbers every open spot; your phone tells you which of them your tile fits.
+**2 to 4 players.** Match the numbers on the corners of triangular tiles. The main screen numbers every open spot; your phone tells you which of them your tile fits.
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: the board with every open spot numbered, scores and tile counts" width="420"> | <img src="tv-day.png" alt="The TV by day: the board with every open spot numbered, scores and tile counts" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: the board with every open spot numbered, scores and tile counts" width="420"> | <img src="tv-day.png" alt="The main screen by day: the board with every open spot numbered, scores and tile counts" width="420"> |
 
 <p>
   <img src="phone-turn.png" alt="A phone on its turn: a tile picked and the spots it fits" width="200">
@@ -12,7 +12,7 @@
   <img src="phone-turn-night.png" alt="The same turn in night mode" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
 The board, with every open spot marked and numbered in reading order, never hinting at who can fill it. The side panel shows each player's score and how many tiles they hold (never which), whose turn it is and how many tiles they have drawn, the last moves and the pool. A new tile lands with a spin and the scorer's total pops; bridges, hexagons, triple openings and going out get a big callout, and the end of each round brings up a score table.
 

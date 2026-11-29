@@ -6,7 +6,18 @@
 // Phone: your two cards (hold to peek), pot and price, the bet slider with
 // quick sizes, and fold / check / call / raise.
 
-import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
+
+// Sounds play once per event: each cue has a key, and a key only ever
+// sounds once (redraws, bots and other players' taps never repeat it).
+const cued = new Set();
+function cue(key, name, delay = 0) {
+  if (cued.has(key)) return;
+  if (cued.size > 400) cued.clear();
+  cued.add(key);
+  if (delay <= 0.02) sound(name);
+  else setTimeout(() => sound(name), delay * 1000);
+}
 
 // --------------------------------------------------------------- cards
 
@@ -99,6 +110,13 @@ function potLines(v, players) {
 // -------------------------------------------------------------------- TV
 
 const tvClock = { key: null, at: 0 };
+// When each bet chip first appeared, so a redraw doesn't pop it again.
+const betBorn = new Map();
+function betDelay(k) {
+  const now = performance.now() / 1000;
+  if (!betBorn.has(k)) { if (betBorn.size > 200) betBorn.clear(); betBorn.set(k, now); }
+  return betBorn.get(k) - now;
+}
 
 function renderTV(el, v, { players }) {
   useGameCss('texas-holdem');
@@ -114,6 +132,16 @@ function renderTV(el, v, { players }) {
   const winners = R ? Object.keys(R.won) : [];
   const topHand = R?.showdown ? R.pots[0]?.winners : [];
   const allWinCards = new Set(winners.flatMap((p) => (shown[p] && topHand.includes(p) ? shown[p].best : [])));
+
+  // ---- sounds, once per deal / flip / pot
+  const hk = `tv:${v.game_no}:${v.hand_no}`;
+  if (!done && v.street === 0) cue(`${hk}:hole`, 'card', 0.1 - t0);
+  if (!done && v.street > 0) cue(`${hk}:board${v.board.length}`, 'card', 0.25 - t0);
+  if (done && R) {
+    for (const p of Object.keys(T.flip)) cue(`${hk}:flip:${p}`, 'card', T.flip[p] - t0);
+    for (const i of Object.keys(T.board)) cue(`${hk}:run${i}`, 'card', T.board[i] - t0);
+    cue(`${hk}:pot`, v.phase === 'over' ? 'win' : 'tick', T.end - t0);
+  }
 
   // ---- board
   const newFrom = v.street === 1 ? 0 : v.board.length - 1;
@@ -219,7 +247,8 @@ function renderTV(el, v, { players }) {
     const b = v.seats[pid].bet;
     if (!b || done) return '';
     const { x, y } = pos[k];
-    return `<div class="th-bet" style="left:${50 + (x - 50) * 0.6}%; top:${50 + (y - 50) * 0.62}%">${chips(b)}</div>`;
+    const d = betDelay(`${v.game_no}:${v.hand_no}:${v.street}:${pid}:${b}`);
+    return `<div class="th-bet" style="animation-delay:${d.toFixed(2)}s; left:${50 + (x - 50) * 0.6}%; top:${50 + (y - 50) * 0.62}%">${chips(b)}</div>`;
   }).join('');
 
   // The pot flies to each winner once the hands are read.
@@ -269,26 +298,33 @@ function freshRoot(el) {
   return root;
 }
 
-const ui = { buzz: null, turnSeen: null, raise: null, raiseKey: null, clock: { key: null, at: 0 }, timer: 0, peek: false };
+const ui = { verdictFor: null, buzz: null, turnSeen: null, raise: null, raiseKey: null, clock: { key: null, at: 0 }, timer: 0, peek: false };
 
 function renderPhone(el, v, ctx) {
   useGameCss('texas-holdem');
   const { send, players } = ctx;
   clearTimeout(ui.timer);
   if (v.spectator) {
-    el.innerHTML = '<div class="th-phone"><p class="muted center">Watching this hand on the TV.</p></div>';
+    el.innerHTML = '<div class="th-phone"><p class="muted center">Watching this hand on the main screen.</p></div>';
     return;
   }
   const done = v.phase !== 'betting';
   const T = timeline(v);
   const t = clock(ui.clock, done ? `done:${v.game_no}:${v.hand_no}` : `bet:${v.game_no}:${v.hand_no}`);
-  // Hold the result back until the TV has played the showdown.
+  // Hold the result back until the main screen has played the showdown.
   const pending = done && v.result && t < T.end + 0.7;
   if (pending) ui.timer = setTimeout(() => renderPhone(el, v, ctx), (T.end + 0.7 - t) * 1000 + 30);
 
   if (ui.buzz == null) ui.buzz = v.buzz;
-  if (!pending && v.buzz > ui.buzz) vibrate([60, 40, 60, 40, 240]);
+  if (!pending && v.buzz > ui.buzz) vibrate([60, 40, 60, 40, 240], { silent: true });
   if (!pending) ui.buzz = v.buzz;
+  const hk = `ph:${v.game_no}:${v.hand_no}`;
+  if (!done && v.hole.length) cue(`${hk}:hole`, 'card');
+  if (done && v.result && !pending) {
+    const won = v.result.won?.[v.me] || 0;
+    const lost = !won && v.hole.length && !v.folded && v.result.showdown;
+    if (won || lost || (v.phase === 'over' && v.winner !== v.me)) cue(`${hk}:result`, won ? 'win' : 'lose');
+  }
   if (v.my_turn && ui.turnSeen !== v.seq) vibrate(50);
   ui.turnSeen = v.my_turn ? v.seq : null;
 
@@ -317,25 +353,28 @@ function renderPhone(el, v, ctx) {
     <div><span>Stack</span><b>${money(pending ? v.stack - (v.result?.won?.[v.me] || 0) : v.stack)}</b></div>
   </div>`;
 
+  // The verdict pops once per hand: later redraws keep it still.
+  const calm = done && !pending && ui.verdictFor === `${v.game_no}:${v.hand_no}` ? 'calm' : '';
+  if (done && !pending) ui.verdictFor = `${v.game_no}:${v.hand_no}`;
   let head, foot = '';
   if (v.phase === 'over' && !pending) {
     const me = v.seats[v.me];
     head = v.winner === v.me
-      ? `<div class="th-verdict win">You win the game!</div><p class="muted">Every chip at the table is yours.</p>`
-      : `<div class="th-verdict">${ordinal(me.place || 2)} place</div><p class="muted">${name(players, v.winner)} took every chip.</p>`;
+      ? `<div class="th-verdict win ${calm}">You win the game!</div><p class="muted">Every chip at the table is yours.</p>`
+      : `<div class="th-verdict ${calm}">${ordinal(me.place || 2)} place</div><p class="muted">${name(players, v.winner)} took every chip.</p>`;
     foot = v.can_rematch ? '<button class="btn primary" data-a="rematch">Rematch · 1,000 each</button>' : '';
   } else if (done) {
     if (pending) {
-      head = `<h2>${v.result?.showdown ? 'Showdown!' : 'Hand over'}</h2><p class="muted">Eyes on the TV…</p>`;
-      foot = '<div class="pill">Watch the TV</div>';
+      head = `<h2>${v.result?.showdown ? 'Showdown!' : 'Hand over'}</h2><p class="muted">Eyes on the main screen…</p>`;
+      foot = '<div class="pill">Watch the main screen</div>';
     } else {
       const won = v.result?.won?.[v.me] || 0;
       const lines = potLines(v, players);
       head = won
-        ? `<div class="th-verdict win">You win <em>+${money(won)}</em></div><p class="muted">${esc(shown[v.me]?.name || (v.result.showdown ? '' : 'Everyone else folded'))}</p>`
-        : `<h2>${v.out ? 'Busted' : 'Hand over'}</h2><p class="muted th-lines">${lines.join('<br>')}</p>`;
+        ? `<div class="th-verdict win ${calm}">You win <em>+${money(won)}</em></div><p class="muted">${esc(shown[v.me]?.name || (v.result.showdown ? '' : 'Everyone else folded'))}</p>`
+        : `<h2>${v.out ? 'Busted' : v.folded ? 'You folded' : shown[v.me] ? `Your ${esc(shown[v.me].name)} lost` : 'Hand over'}</h2><p class="muted th-lines">${lines.join('<br>')}</p>`;
       if (v.can_ready) foot = '<button class="btn primary" data-a="ready">Next hand</button>';
-      else if (v.out) foot = `<div class="pill">You're out${v.seats[v.me].place ? ` · ${ordinal(v.seats[v.me].place)}` : ''}. Watch the TV.</div>`;
+      else if (v.out) foot = `<div class="pill">You're out${v.seats[v.me].place ? ` · ${ordinal(v.seats[v.me].place)}` : ''}. Watch the main screen.</div>`;
       else foot = `<div class="pill">Waiting for ${list(v.waiting.map((p) => name(players, p))) || 'the others'}…</div>`;
     }
   } else if (v.my_turn) {
@@ -343,10 +382,14 @@ function renderPhone(el, v, ctx) {
     foot = actions(v);
   } else {
     const who = v.to_act ? name(players, v.to_act) : '';
+    // Your own move this street stays in view while the others act.
+    const myLast = v.seats[v.me]?.last;
+    const other = v.last && v.last.pid !== v.me ? verb(v.last, players) : '';
+    const sub = myLast ? `You: <b>${esc(myLast)}</b>${other ? ` · ${other}` : ''}` : other || esc(v.street_name);
     head = v.folded
       ? '<h2>Folded</h2><p class="muted">Sit back and watch the hand play out.</p>'
-      : v.out ? '<h2>Out of chips</h2><p class="muted">Watch the rest on the TV.</p>'
-      : `<h2>${who} to act</h2><p class="muted">${v.seats[v.me].all_in ? "You're all-in" : verb(v.last, players) || esc(v.street_name)}</p>`;
+      : v.out ? '<h2>Out of chips</h2><p class="muted">Watch the rest on the main screen.</p>'
+      : `<h2>${who} to act</h2><p class="muted">${v.seats[v.me].all_in ? "You're all-in" : sub}</p>`;
     foot = `<div class="pill">${v.seats[v.me]?.all_in ? 'All-in · fingers crossed' : 'Waiting…'}</div>`;
   }
 
@@ -389,10 +432,11 @@ function renderPhone(el, v, ctx) {
     let x = ui.raise + (+b.dataset.step) * step;
     x = Math.min(v.max_to, Math.max(v.min_to, x));
     ui.raise = x;
-    vibrate(8);
+    vibrate(8, { silent: true });
+    sound('tick');
     sync();
   });
-  onTap(el, '[data-to]', (b) => { ui.raise = +b.dataset.to; vibrate(8); sync(); });
+  onTap(el, '[data-to]', (b) => { ui.raise = +b.dataset.to; vibrate(8, { silent: true }); sound('tick'); sync(); });
   onTap(el, '[data-a]', (b) => {
     if (b.disabled) return;
     const a = b.dataset.a;
@@ -434,7 +478,7 @@ function actions(v) {
 export default {
   id: 'texas-holdem',
   name: "Texas Hold'em",
-  blurb: 'No-limit poker. Two secret cards on your phone, chips and the flop on the TV.',
+  blurb: 'No-limit poker. Two secret cards on your phone, chips and the flop on the main screen.',
   players: [2, 8],
   renderTV,
   renderPhone,

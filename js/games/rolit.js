@@ -14,7 +14,7 @@ const ballVar = (c) => `var(--rl-${c})`;
 const dist = (a, b) => Math.max(Math.abs(Math.floor(a / SIZE) - Math.floor(b / SIZE)), Math.abs((a % SIZE) - (b % SIZE)));
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 
-// Cascade timing on the TV: the new ball drops, then each ring of captured
+// Cascade timing on the main screen: the new ball drops, then each ring of captured
 // balls rolls over a beat after the one nearer to it.
 const DROP_MS = 380;
 const STEP_MS = 130;
@@ -208,7 +208,7 @@ function renderPhone(el, v, ctx) {
   const { send, players } = ctx;
   if (v.spectator) {
     el = freshRoot(el);
-    el.innerHTML = `<div class="rl-phone"><h2>Watching</h2><p class="muted">This table is full. Follow the game on the TV.</p>
+    el.innerHTML = `<div class="rl-phone"><h2>Watching</h2><p class="muted">This table is full. Follow the game on the main screen.</p>
       ${tray(v, { last: v.last?.at, cls: 'phone' })}</div>`;
     return;
   }
@@ -268,8 +268,8 @@ function renderPhone(el, v, ctx) {
     if (M) {
       sub += `<span class="rl-mine">${ball(v.color)}You placed <b>${sqName(M.at)}</b>${M.flipped.length ? ` · rolled <b>${plural(M.flipped.length, 'ball')}</b>` : ' · no capture'}</span>`;
     }
-    if (!sub) sub = 'Watch the TV.';
-    foot = `<div class="pill">Look at the TV</div>`;
+    if (!sub) sub = 'Watch the main screen.';
+    foot = `<div class="pill">Look at the main screen</div>`;
   }
 
   el = freshRoot(el);

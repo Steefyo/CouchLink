@@ -28,7 +28,7 @@ const pickMove = (p) => p.eval(`(() => {
   return best;
 })()`);
 
-/** The TV must show a rank only on pieces that have fought. */
+/** The main screen must show a rank only on pieces that have fought. */
 async function assertTvBlind() {
   const g = await state();
   const tv = await s.tv.eval(`[...document.querySelectorAll('.st-board.tv .st-sq')].map((q) => {
@@ -42,7 +42,7 @@ async function assertTvBlind() {
     if (!p) continue;
     // Once the game is over every rank is shown.
     if (p.revealed || g.phase === 'over') assert.ok(!c.back && c.text, `revealed piece at ${c.i} shows its rank`);
-    else assert.ok(c.back && c.text === '', `hidden piece at ${c.i} stays blank on the TV`);
+    else assert.ok(c.back && c.text === '', `hidden piece at ${c.i} stays blank on the main screen`);
   }
   // Each phone sees ranks only on its own pieces and on revealed enemies.
   for (const [seat, p] of s.phones.entries()) {
@@ -54,7 +54,7 @@ async function assertTvBlind() {
 
 try {
   const [ann, ben] = s.phones;
-  // Keep the TV the foreground tab so its CSS animations run in real time.
+  // Keep the main screen the foreground tab so its CSS animations run in real time.
   await s.tv.send('Page.bringToFront');
 
   // Setup: both phones arrange their army; swap two pieces, shuffle once.

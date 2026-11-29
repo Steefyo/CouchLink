@@ -1,5 +1,5 @@
 //! Picture Poker. Everyone plays their own five-card hand against the dealer
-//! on the TV. Hands live only on their owner's phone until the showdown, when
+//! on the main screen. Hands live only on their owner's phone until the showdown, when
 //! the dealer's hand and every player's hand flip with rank and payout.
 //!
 //! Rules (from the original single-player game):
@@ -23,7 +23,7 @@
 //! The dealer draws once every player has drawn, then the showdown resolves
 //! each player against the dealer.
 //!
-//! Nobody can hold the table up for good: the TV hands the seat of a player
+//! Nobody can hold the table up for good: the main screen hands the seat of a player
 //! who leaves, or whose phone is gone for a while, to a bot, and a bot acts in
 //! every phase (deals in, starts over when broke, and swaps, raises and draws
 //! in a single step), so the next deal and the showdown always come.

@@ -1,6 +1,6 @@
-// Network settings: TURN relays, so phones on mobile data can reach the TV.
+// Network settings: TURN relays, so phones on mobile data can reach the main screen.
 //
-// Phones on the same Wi-Fi as the TV connect directly. A phone on mobile
+// Phones on the same Wi-Fi as the main screen connect directly. A phone on mobile
 // data usually can't, and needs a TURN server to relay the traffic.
 //
 // The Pages workflow rewrites this file at deploy time from repository

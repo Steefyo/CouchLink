@@ -19,7 +19,7 @@ async function shot(tab, file) {
 const TILES = `[...document.querySelectorAll('.hm-main .hm-tile')].map((t) => t.textContent).join('')`;
 const STROKES = `document.querySelectorAll('.hm-art .hm-st').length`;
 
-/** The TV shows blanks and found letters only, never the secret. */
+/** The main screen shows blanks and found letters only, never the secret. */
 async function noLeak(s, secret, guessed) {
   // Wrong solves are public guesses, so they don't count.
   const strip = (root) => `(() => { const c = ${root}.cloneNode(true); c.querySelectorAll('.hm-tries, .hm-banner, .hm-ptries').forEach((x) => x.remove()); return c.textContent; })()`;
@@ -118,7 +118,7 @@ const myTurn = (p) => p.until(`document.querySelector('.hm-h.turn')`, 15000);
     for (const l of 'HTIBN') await ben.click(`.hm-k[data-k="${l}"]`);
     await ben.click('[data-a="solve"]:not([disabled])');
     await s.tv.until(`document.querySelector('.hm-result.good')`);
-    assert.equal(await s.tv.eval(TILES), 'HOTAIRBALLOON', 'the TV shows the word after the round');
+    assert.equal(await s.tv.eval(TILES), 'HOTAIRBALLOON', 'the main screen shows the word after the round');
     await ben.until(`document.querySelector('.hm-result-ph.good')`);
     const benPts = await s.tv.eval(`[...document.querySelectorAll('.hm-lb li')].find((li) => li.textContent.includes('Ben')).querySelector('.hm-pts').textContent`);
     // O ×3, L ×2, A ×2 = 70, plus the solve 50 + 50.
@@ -144,7 +144,7 @@ const myTurn = (p) => p.until(`document.querySelector('.hm-h.turn')`, 15000);
     await ben.until(`document.querySelector('.hm-result-ph.good')`);
     await s.sleep(2500);
     if (DOCS) await shot(s.tv, 'tests/e2e/out/hangman-away.png');
-    assert.equal(await s.tv.eval(TILES), word, 'the TV shows the random word after the round');
+    assert.equal(await s.tv.eval(TILES), word, 'the main screen shows the random word after the round');
 
     // Round 3 and the end.
     await ann.click('[data-a="next"]');

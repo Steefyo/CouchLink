@@ -1,4 +1,4 @@
-// The TV: opens a room, keeps every player and all game state, renders the
+// The main screen: opens a room, keeps every player and all game state, renders the
 // public table and sends each phone its private view. It also plays the
 // bots: seats filled from the lobby, and seats of players who left.
 
@@ -15,7 +15,7 @@ const GAME_GRACE_MS = 45000; // …or hands its seat to a bot mid-game
 const BOT_DELAY_MS = 1100;
 const SILENT_MS = 15000; // phones ping every few seconds; silence this long means gone // pause between bot moves so people can follow
 const BOT_NAMES = ['Robo', 'Beep', 'Bolt', 'Pixel', 'Chip', 'Gizmo', 'Sparky', 'Widget'];
-const DEMO_IDLE_MS = 7000; // a demo game with no bot move this long is over (or stuck)
+const DEMO_IDLE_MS = 12000; // a demo game with no bot move this long is over (or stuck)
 const DEMO_MAX_MS = 180000; // and no demo game runs longer than this
 
 const app = document.getElementById('app');
@@ -23,7 +23,7 @@ const app = document.getElementById('app');
 // ------------------------------------------------------------------ state
 //
 // S.players: { pid, name, color, token?, bot?, took?, offSince? }
-//   bot   the TV plays this seat
+//   bot   the main screen plays this seat
 //   took  a bot took over a human's seat; that phone can reclaim it
 //   offSince  when the phone dropped (for the grace periods above)
 
@@ -38,7 +38,7 @@ function save() {
 }
 
 const humans = () => S.players.filter((p) => !p.bot);
-// Demo mode: only bots play, the TV hops from game to game. demo = { id, at, last }
+// Demo mode: only bots play, the main screen hops from game to game. demo = { id, at, last }
 const demoBots = () => S.players.filter((p) => p.demo);
 const connected = () => humans().filter((p) => links.has(p.pid));
 const seated = () => S.players.filter((p) => p.bot || links.has(p.pid));
@@ -381,7 +381,7 @@ function scheduleBots() {
 // ----------------------------------------------------------------- update
 
 // Runs a view function; if the saved state no longer fits the rules (e.g.
-// after an update), the game ends instead of breaking the TV.
+// after an update), the game ends instead of breaking the main screen.
 function view(fn) {
   try {
     return fn(logicFor(S.gameId));
@@ -545,7 +545,7 @@ function renderGameTV() {
   }
 }
 
-// The TV can also be driven with a mouse or a TV remote's OK button.
+// The main screen can also be driven with a mouse or a TV remote's OK button.
 onTap(app, '[data-start]', (b) => { startGame(b.dataset.start); update(); });
 onTap(app, '[data-lobby]', () => { toLobby(); update(); });
 onTap(app, '[data-addbot]', () => { addBot(); update(); });

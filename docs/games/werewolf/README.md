@@ -1,10 +1,10 @@
 # Werewolf
 
-**5–8 players.** Secret roles on your phones, wolves hunting by night, a vote by day. The TV is the narrator, so nobody has to sit out as moderator.
+**5–8 players.** Secret roles on your phones, wolves hunting by night, a vote by day. The main screen is the narrator, so nobody has to sit out as moderator.
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: the village circle around the fire, one player dead with their role shown" width="420"> | <img src="tv-day.png" alt="The TV by day: the village circle with the live vote tally" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: the village circle around the fire, one player dead with their role shown" width="420"> | <img src="tv-day.png" alt="The main screen by day: the village circle with the live vote tally" width="420"> |
 
 <p>
   <img src="phone-vote.png" alt="A phone voting by day, its role hidden behind the hold-to-peek card" width="200">
@@ -12,7 +12,7 @@
   <img src="phone-peek-night.png" alt="The same phone in night mode" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
 The village sits in a circle around the fire, under a starry sky at night and a warm one by day. The middle says what happens now: "Night 2, everyone tap your phone" with how many are done, or "Day 2" with how many have voted. Dead players turn grey and show their role; living players' roles never appear. By day each name collects a live vote count (who voted for whom stays hidden until the vote closes). The side panel narrates: who is left, how many werewolves are still among you, what happened this morning and how yesterday's vote went, ballot by ballot. Big moments take over the screen: dawn with the victim's role flipping over (or "Nobody died tonight"), the village's verdict, and the winner. Bot seats wear a 🤖.
 

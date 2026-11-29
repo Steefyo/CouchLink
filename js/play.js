@@ -20,11 +20,11 @@ if (!token) {
 
 let link = null;       // { send, close }
 let connecting = false; // one link attempt at a time
-let lastHeard = 0;      // when the TV last said anything (it answers our pings)
+let lastHeard = 0;      // when the main screen last said anything (it answers our pings)
 const QUIET_MS = 12000;
 
 // Heartbeat: a link can look open while nothing gets through (a locked phone,
-// a Wi-Fi switch). If the TV stops answering, drop the link and link again.
+// a Wi-Fi switch). If the main screen stops answering, drop the link and link again.
 setInterval(() => {
   if (!link) return;
   if (Date.now() - lastHeard > QUIET_MS) { dropLink(); return; }
@@ -37,7 +37,7 @@ function dropLink() {
   try { l?.close(); } catch { /* already gone */ }
   if (wantOnline) { showBanner('Reconnecting…'); connect(); }
 }
-let last = null;       // latest state from the TV
+let last = null;       // latest state from the main screen
 let retry = 0;
 let wantOnline = false;
 
@@ -48,7 +48,7 @@ function showJoin(error) {
   app.innerHTML = `<form class="ph-join" autocomplete="off">
     <div class="pj-top">
       <div class="brand big">Couch<b>Link</b></div>
-      <p class="muted">The TV is the table. Your phone is your hand.</p>
+      <p class="muted">The main screen is the table. Your phone is your hand.</p>
     </div>
     <div class="pj-card">
       <label>Room code
@@ -62,7 +62,7 @@ function showJoin(error) {
       ${error ? `<p class="err">${esc(error)}</p>` : ''}
       <button class="btn primary big">Join the table</button>
     </div>
-    <p class="muted small center">The code is on the TV. Scanning its QR code fills it in for you.</p>
+    <p class="muted small center">The code is on the main screen. Scanning its QR code fills it in for you.</p>
   </form>`;
   const form = app.querySelector('form');
   const av = form.querySelector('.pj-av');
@@ -86,7 +86,7 @@ function showJoin(error) {
 
 async function connect() {
   wantOnline = true;
-  // A second attempt would give the TV two links for one phone; the TV then
+  // A second attempt would give the main screen two links for one phone; the main screen then
   // drops the older one, which used to start an endless reconnect loop.
   if (connecting || link) return;
   connecting = true;
@@ -110,7 +110,7 @@ async function connect() {
     if (!wantOnline) return;
     if (last && retry < 20) { retry++; setTimeout(connect, 1500); return; }
     showJoin(e?.type === 'peer-unavailable' || e?.message === 'timeout'
-      ? `No TV found with code ${room}. Check the code on the TV.`
+      ? `No main screen found with code ${room}. Check the code on the main screen.`
       : `Couldn't link: ${e?.message || e}`);
   }
 }
@@ -121,7 +121,7 @@ function onClose(which) {
   if (wantOnline) { showBanner('Connection lost — reconnecting…'); setTimeout(connect, 800); }
 }
 
-/** Leave the room for good: the TV frees the seat (or gives it to a bot). */
+/** Leave the room for good: the main screen frees the seat (or gives it to a bot). */
 function leaveRoom(message) {
   wantOnline = false;
   const l = link;
@@ -132,7 +132,7 @@ function leaveRoom(message) {
   showJoin(message);
 }
 
-// Closing the tab: tell the TV right away instead of letting it wait.
+// Closing the tab: tell the main screen right away instead of letting it wait.
 addEventListener('pagehide', (e) => { if (!e.persisted) link?.send({ t: 'away' }); });
 
 function onMessage(m) {
@@ -207,7 +207,7 @@ function renderLobby() {
         <input name="n" value="${esc(typed ?? L.me.name)}" maxlength="16" required>
         <button class="btn primary">Save</button></form>`
     : `<div class="pl-me">${avatar(L.me.name, L.me.color, 'big')}
-        <div class="pl-me-text"><b>${esc(L.me.name)}</b><span class="muted small">Linked to the TV · room ${esc(room)}</span></div>
+        <div class="pl-me-text"><b>${esc(L.me.name)}</b><span class="muted small">Linked to the main screen · room ${esc(room)}</span></div>
         <button class="link" data-rename>Edit</button></div>`;
 
   const swatches = PLAYER_COLORS.map((c) => {
@@ -221,7 +221,7 @@ function renderLobby() {
   const chip = (p) => p.bot
     ? `<span class="pl-chip bot"><span class="av" style="--pc:${colorById(p.color).hex}">🤖</span>${esc(p.name)}${L.me.lead ? `<button class="pl-x" data-rmbot="${p.pid}" aria-label="Remove ${esc(p.name)}">×</button>` : ''}</span>`
     : `<span class="pl-chip ${p.online ? '' : 'off'}">${avatar(p.name, p.color)}${esc(p.name)}</span>`;
-  const people = (others.length ? others.map(chip).join('') : '<span class="muted small">Nobody else yet. Scan the TV, or play against bots.</span>')
+  const people = (others.length ? others.map(chip).join('') : '<span class="muted small">Nobody else yet. Scan the main screen, or play against bots.</span>')
     + (L.me.lead && L.canAddBot ? '<button class="pl-chip pl-add" data-addbot>+ Add a bot</button>' : '');
 
   // Games by category, playable ones first, with a search box on top.
@@ -251,7 +251,7 @@ function renderLobby() {
           <div class="ph-games">${games}</div></section>`
       : `<div class="pl-wait"><span class="pl-dots"><i></i><i></i><i></i></span>
           <b>${esc(leader?.name || 'The first player')} is picking a game</b>
-          <span class="muted small">Keep an eye on the TV</span></div>`}
+          <span class="muted small">Keep an eye on the main screen</span></div>`}
   </div>`);
   bindShell();
   const scr = document.getElementById('screen');
@@ -308,12 +308,12 @@ function openMenu() {
     <button class="btn ghost" data-m="close">Close</button>
     <p class="muted small center" data-route></p></div>`;
   document.body.append(sheet);
-  // How this phone reaches the TV: handy when checking mobile data.
+  // How this phone reaches the main screen: handy when checking mobile data.
   link?.route?.().then((r) => {
     const el = sheet.querySelector('[data-route]');
     if (!el || !r) return;
-    el.textContent = r === 'relay' ? 'Linked to the TV through a relay (TURN).'
-      : `Linked to the TV directly.${relayConfigured() ? '' : ' No relay is set up, so mobile data may not work.'}`;
+    el.textContent = r === 'relay' ? 'Linked to the main screen through a relay (TURN).'
+      : `Linked to the main screen directly.${relayConfigured() ? '' : ' No relay is set up, so mobile data may not work.'}`;
   });
   onTap(sheet, '[data-m]', (b) => {
     const m = b.dataset.m;

@@ -1,4 +1,4 @@
-// Demo mode: the TV runs bots-only games by itself; a phone joining stops it.
+// Demo mode: the main screen runs bots-only games by itself; a phone joining stops it.
 //   node tests/e2e/demo.mjs
 import assert from 'node:assert/strict';
 import { startSession } from './harness.mjs';

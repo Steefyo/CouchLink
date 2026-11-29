@@ -114,6 +114,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "couchlink-crazy-eights"
+version = "0.1.0"
+dependencies = [
+ "couchlink-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "couchlink-dominoes"
 version = "0.1.0"
 dependencies = [
@@ -150,6 +159,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "couchlink-guess-who"
+version = "0.1.0"
+dependencies = [
+ "couchlink-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "couchlink-hangman"
 version = "0.1.0"
 dependencies = [
@@ -168,7 +186,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "couchlink-lingo"
+version = "0.1.0"
+dependencies = [
+ "couchlink-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "couchlink-ludo"
+version = "0.1.0"
+dependencies = [
+ "couchlink-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "couchlink-mastermind"
 version = "0.1.0"
 dependencies = [
  "couchlink-core",
@@ -295,6 +331,15 @@ dependencies = [
 
 [[package]]
 name = "couchlink-werewolf"
+version = "0.1.0"
+dependencies = [
+ "couchlink-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "couchlink-wordle"
 version = "0.1.0"
 dependencies = [
  "couchlink-core",

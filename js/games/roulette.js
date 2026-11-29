@@ -6,7 +6,29 @@
 // Phone: your betting mat. Pick a chip, tap the felt to stack it, undo,
 // clear or repeat, then Ready (or pass).
 
-import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
+
+// Sounds play once per event: each cue has a key, and a key only ever
+// sounds once (redraws, bots and other players' taps never repeat it).
+const cued = new Set();
+function cue(key, name, delay = 0) {
+  if (cued.has(key)) return;
+  if (cued.size > 400) cued.clear();
+  cued.add(key);
+  if (delay <= 0.02) sound(name);
+  else setTimeout(() => sound(name), delay * 1000);
+}
+
+// When each chip first landed on the felt, so a redraw doesn't drop it again.
+const chipBorn = new Map();
+function chipDelay(k) {
+  const now = performance.now() / 1000;
+  if (!chipBorn.has(k)) { if (chipBorn.size > 600) chipBorn.clear(); chipBorn.set(k, now); }
+  return (chipBorn.get(k) - now).toFixed(2);
+}
+
+/** CSS clock for the spin: --ss is ms since it started, --rs since the ball landed. */
+const spinVars = (ago) => `--ss:${Math.round(ago)}ms;--rs:${Math.round(ago - SPIN_MS)}ms`;
 
 // ------------------------------------------------------------------ rules
 // Mirrors rust/games/roulette so the phone can draw and target spots. The
@@ -76,7 +98,7 @@ const list = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', 
 
 // --------------------------------------------------------------- timing
 //
-// The TV and the phones redraw on every update, so the spin is keyed to the
+// The main screen and the phones redraw on every update, so the spin is keyed to the
 // moment a new spin was first seen. Every render passes how long ago that was
 // as a negative animation delay, so a redraw mid-spin picks up where it was.
 
@@ -98,7 +120,7 @@ function later(store, ms, fn) {
 
 // --------------------------------------------------------------- the felt
 //
-// One description per layout, in table units. The TV lies the table on its
+// One description per layout, in table units. The main screen lies the table on its
 // side (zero on the left, three rows of twelve); the phone stands it up
 // (zero on top, twelve rows of three) so every number is a finger wide.
 
@@ -183,7 +205,7 @@ function chipLayer(G, stacks, players, { size = '' } = {}) {
     h += `<div class="rl-stack ${size}" style="left:${(x / G.W) * 100}%;top:${(y / G.H) * 100}%;--n:${here.length}">`;
     here.forEach((s, i) => {
       const c = colorById(players[s.pid]?.color).hex;
-      h += `<i class="rl-chip ${s.cls || ''}" style="--pc:${c};--i:${i}">${chipLabel(s.amount)}${s.tag ? `<em>${s.tag}</em>` : ''}</i>`;
+      h += `<i class="rl-chip ${s.cls || ''}" style="--pc:${c};--i:${i}${s.born ? `;--cd:${chipDelay(s.born)}s` : ''}">${chipLabel(s.amount)}${s.tag ? `<em>${s.tag}</em>` : ''}</i>`;
     });
     h += '</div>';
   }
@@ -265,6 +287,15 @@ function renderTV(el, v, ctx) {
   });
   const L = v.last;
 
+  // ---- sounds: the ball goes round, rattles into a pocket, and lands
+  if (showing) {
+    const k = `tv:${L.seq}`;
+    cue(`${k}:go`, 'tick', -ago / 1000);
+    cue(`${k}:rattle`, 'dice', (SPIN_MS * BALL_AT * 0.62 - ago) / 1000);
+    const anyWin = Object.values(L.results).some((r) => r.won && r.net > 0);
+    cue(`${k}:land`, anyWin ? 'win' : 'tick', (SPIN_MS - ago) / 1000);
+  }
+
   // ---- banner
   let banner;
   if (spinning) {
@@ -290,11 +321,12 @@ function renderTV(el, v, ctx) {
   if (showing) {
     stacks = L.bets.map((b) => ({
       spot: b.spot, pid: b.pid, amount: spinning || !b.returned ? b.amount : b.returned,
-      cls: spinning ? '' : b.returned > b.amount ? 'won' : b.returned ? 'half' : 'lost',
+      cls: spinning ? 'still' : b.returned > b.amount ? 'won' : b.returned ? 'half' : 'lost',
       tag: !spinning && b.returned > b.amount ? `+${chipLabel(b.returned - b.amount)}` : '',
     }));
   } else {
-    stacks = v.order.flatMap((pid) => v.seats[pid].bets.map((b) => ({ spot: b.spot, pid, amount: b.amount })));
+    const round = v.last?.seq ?? 0;
+    stacks = v.order.flatMap((pid) => v.seats[pid].bets.map((b) => ({ spot: b.spot, pid, amount: b.amount, born: `tv:${round}:${pid}:${b.spot}:${b.amount}` })));
   }
   const hit = L && !spinning ? L.number : null;
   const winSpot = (key) => hit != null && showing && SPOTS.get(key)?.nums.includes(hit);
@@ -329,7 +361,7 @@ function renderTV(el, v, ctx) {
     </div>`;
   }).join('');
 
-  el.innerHTML = `<div class="rl-tv">
+  el.innerHTML = `<div class="rl-tv" style="${spinVars(ago)}">
     <section class="rl-side">
       ${wheel(v, ago, spinning)}
       <div class="rl-recent"><span class="rl-cap">Recent numbers</span><div class="rl-hist">${recent}</div></div>
@@ -372,7 +404,7 @@ function renderPhone(el, v, ctx) {
   useGameCss('roulette');
   const { send, players } = ctx;
   if (v.spectator) {
-    el.innerHTML = '<div class="rl-phone"><p class="muted center">Watching this table on the TV.</p></div>';
+    el.innerHTML = '<div class="rl-phone"><p class="muted center">Watching this table on the main screen.</p></div>';
     return;
   }
   const ago = clock(ui.clock, v.last?.seq ?? 0);
@@ -382,12 +414,15 @@ function renderPhone(el, v, ctx) {
   const redraw = () => { if (host.isConnected) renderPhone(host, v, ctx); };
   later(ui.clock, spinning ? SPIN_MS - ago : fresh ? SPIN_MS + RESULT_MS - ago : 0, redraw);
 
-  // Winners' phones buzz when the ball lands on the TV.
+  // Winners' phones buzz when the ball lands on the main screen; everyone with chips
+  // down hears how their spin went.
   if (ui.buzz !== null && v.buzz > ui.buzz) {
     clearTimeout(ui.buzzTimer);
-    ui.buzzTimer = setTimeout(() => vibrate([80, 60, 80, 60, 260]), Math.max(0, SPIN_MS - ago));
+    ui.buzzTimer = setTimeout(() => vibrate([80, 60, 80, 60, 260], { silent: true }), Math.max(0, SPIN_MS - ago));
   }
   ui.buzz = v.buzz;
+  const myRes = v.last?.results?.[v.me];
+  if (fresh && myRes) cue(`ph:${v.last.seq}:land`, myRes.net > 0 ? 'win' : myRes.net < 0 ? 'lose' : 'tick', (SPIN_MS - ago) / 1000);
   if (spinning) { ui.anchor = null; }
 
   const me = colorById(players[v.me]?.color);
@@ -405,7 +440,7 @@ function renderPhone(el, v, ctx) {
   </div>`;
   let card = '';
   if (spinning) {
-    card = `<div class="rl-ph-card spin"><i class="rl-ph-ball"></i><b>No more bets</b><span>Watch the wheel on the TV</span></div>`;
+    card = `<div class="rl-ph-card spin"><i class="rl-ph-ball"></i><b>No more bets</b><span>Watch the wheel on the main screen</span></div>`;
   } else if (v.last && r && fresh && v.last.results[v.me]) {
     card = `<div class="rl-ph-card ${r.won ? 'won' : 'lost'}">
       <i class="rl-num big ${colorOf(v.last.number)}">${v.last.number}</i>
@@ -420,7 +455,7 @@ function renderPhone(el, v, ctx) {
   // ---- broke
   if (v.can_rebuy && !spinning) {
     el = freshRoot(el);
-    el.innerHTML = `<div class="rl-phone">${top}${card}
+    el.innerHTML = `<div class="rl-phone" style="${spinVars(ago)}">${top}${card}
       <div class="rl-ph-broke"><b>You're out of chips</b><span>Take another ${fmt(v.start_chips)} and keep playing.</span>
       <button class="btn primary big" data-a="rebuy">Rebuy ${fmt(v.start_chips)}</button></div></div>`;
     onTap(el, '[data-a="rebuy"]', () => send({ type: 'rebuy' }));
@@ -430,7 +465,7 @@ function renderPhone(el, v, ctx) {
   // ---- the mat
   const anchorCands = ui.anchor != null ? candidates(ui.mode, ui.anchor) : [];
   const glow = new Set(anchorCands.flatMap((s) => s.nums));
-  const mine = v.bets.map((b) => ({ spot: b.spot, pid: v.me, amount: b.amount }));
+  const mine = v.bets.map((b) => ({ spot: b.spot, pid: v.me, amount: b.amount, born: `ph:${v.last?.seq ?? 0}:${b.spot}:${b.amount}` }));
   const hit = v.last && !spinning && fresh ? v.last.number : null;
   const mat = felt(PH, `phone ${canBet ? 'live' : 'locked'}`, {
     cell: (n) => [n === ui.anchor ? 'anchor' : glow.has(n) ? 'glow' : '', n === hit ? 'win' : ''].join(' '),
@@ -468,7 +503,7 @@ function renderPhone(el, v, ctx) {
     : '';
 
   el = freshRoot(el);
-  el.innerHTML = `<div class="rl-phone" style="--pc:${me.hex}">
+  el.innerHTML = `<div class="rl-phone" style="--pc:${me.hex};${spinVars(ago)}">
     ${top}${card}
     <div class="rl-ph-chipsrow">${chips}</div>
     <div class="rl-modes">${modes}</div>
@@ -480,7 +515,8 @@ function renderPhone(el, v, ctx) {
 
   const place = (spot) => {
     if (!canBet || stake <= 0) return;
-    vibrate(12);
+    vibrate(12, { silent: true });
+    sound('tick');
     ui.anchor = null;
     ui.msg = '';
     send({ type: 'bet', spot, amount: stake });
@@ -515,9 +551,9 @@ function renderPhone(el, v, ctx) {
 export default {
   id: 'roulette',
   name: 'Roulette',
-  blurb: 'Bet from your phone. The ball drops on the TV.',
+  blurb: 'Bet from your phone. The ball drops on the main screen.',
   players: [1, 8],
-  // Bots bet while the TV still shows the last spin; a little quicker than
+  // Bots bet while the main screen still shows the last spin; a little quicker than
   // usual so a full table of bots doesn't keep people waiting.
   botDelay: 600,
   renderTV,

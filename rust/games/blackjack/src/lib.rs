@@ -1,5 +1,5 @@
-//! Blackjack. Everyone plays against the dealer on the TV. Like a real table
-//! every player's cards are dealt face up, so the TV shows all hands; only the
+//! Blackjack. Everyone plays against the dealer on the main screen. Like a real table
+//! every player's cards are dealt face up, so the main screen shows all hands; only the
 //! dealer's hole card (and the shoe) stay hidden until the dealer plays.
 //!
 //! Rules (standard casino blackjack):
@@ -227,7 +227,7 @@ impl Seat {
     }
 }
 
-/// The latest thing that happened, for the TV's banner.
+/// The latest thing that happened, for the main screen's banner.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Event {
     pub seq: u32,

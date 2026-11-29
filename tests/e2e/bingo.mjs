@@ -1,6 +1,6 @@
 // Plays Bingo through real TV and phone tabs: the caller draws balls, one
 // phone daubs by tapping, one uses auto-mark with two cards, a false claim
-// gets benched, a line and a full house are claimed and checked on the TV,
+// gets benched, a line and a full house are claimed and checked on the main screen,
 // then a new round; then one phone with two bots.
 //   node tests/e2e/bingo.mjs                # check
 //   node tests/e2e/bingo.mjs --screenshots  # also refresh docs/games/bingo/*.png
@@ -19,7 +19,7 @@ const LINES = [
 const errorsOf = (s) => s.logs().split('\n').filter((l) => /\[(exception|error)\]/.test(l));
 const mockVibrate = (p) => p.eval(`(() => { window.__vib = []; Object.defineProperty(navigator, 'vibrate', { configurable: true, value: (x) => { window.__vib.push(x); return true; } }); })()`);
 
-/** Called numbers as the TV board shows them. */
+/** Called numbers as the main screen board shows them. */
 const calledOn = (tv) => tv.eval(`[...document.querySelectorAll('.bn-num.on, .bn-num.last')].map((e) => +e.textContent)`);
 const ballCount = (tv) => tv.eval(`document.querySelectorAll('.bn-num.on, .bn-num.last').length`);
 
@@ -100,7 +100,7 @@ async function settledShot(tab, file, ms = 1200) {
     assert.equal(await ben.eval(`document.querySelector('.bn-sq[data-i="0"]').classList.contains('dab')`), false);
 
     await callBall(ann, tv);
-    // A false claim: a buzzer on the TV, Ben benched for three balls.
+    // A false claim: a buzzer on the main screen, Ben benched for three balls.
     await ben.click('[data-a="claim"]:not([disabled])');
     await tv.until(`document.querySelector('.bn-sheet.bad')`, T);
     await ben.until(`document.body.innerText.includes('On the bench: 3 more balls')`, T);
@@ -145,7 +145,7 @@ async function settledShot(tab, file, ms = 1200) {
       await winner.until(`document.querySelector('.bn-claim.won')`, T);
       const lit = await tv.eval(`document.querySelectorAll('.bn-sheet.win .bn-sq.lit').length`);
       assert.equal(lit, prize === 'line' ? 5 : 25, 'the winning cells light up');
-      assert.ok(await ann.eval(`!document.querySelector('[data-a="call"]')`), 'no balls while the TV checks');
+      assert.ok(await ann.eval(`!document.querySelector('[data-a="call"]')`), 'no balls while the main screen checks');
       console.log(`${prize} won by ${who}: ok`);
       if (DOCS && prize === 'line') {
         await s.theme('night');

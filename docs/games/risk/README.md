@@ -4,7 +4,7 @@
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: the world map with every army, and a dice battle playing out" width="420"> | <img src="tv-day.png" alt="The TV by day: the world map with every army, and a dice battle playing out" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: the world map with every army, and a dice battle playing out" width="420"> | <img src="tv-day.png" alt="The main screen by day: the world map with every army, and a dice battle playing out" width="420"> |
 
 <p>
   <img src="phone-attack.png" alt="A phone picking how many dice to attack with" width="200">
@@ -13,7 +13,7 @@
   <img src="phone-cards-night.png" alt="The same phone in night mode" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
 The world map: 42 territories in six continents, each marked in its owner's colour with its army count, and the continent bonuses printed beside each continent (a dot shows who holds it). The territory the current player picks on their phone is ringed, and an arrow points at the target. Every dice battle plays out big over the map: the attacker's and defender's dice tumble in, the losing dice fade, the losses appear, and a conquered territory flashes. Eliminations and card trades get a banner. The side panel shows whose turn and which phase it is, the last battle, every player's territories, armies and **how many** cards they hold (never which), the value of the next set, and the latest events.
 
@@ -21,7 +21,7 @@ The world map: 42 territories in six continents, each marked in its owner's colo
 
 - **Deploying:** everyone deploys at once. Tap a territory, then **+1**, **+3** or **All**, or **Auto-place the rest**.
 - **Reinforcing:** the same, with your income for the turn. Your cards are at the bottom: tap three (or **Pick best set**) and **Trade**. A card showing a territory you own is marked **+2**.
-- **Attacking:** a list of your territories that can attack, then their enemy neighbours (both highlighted on the TV). Choose 1 to 3 dice and **tap to roll**, or **Blitz** to keep rolling until you win or have one army left. Then choose how many armies march in.
+- **Attacking:** a list of your territories that can attack, then their enemy neighbours (both highlighted on the main screen). Choose 1 to 3 dice and **tap to roll**, or **Blitz** to keep rolling until you win or have one army left. Then choose how many armies march in.
 - **Defending:** when you are attacked your phone buzzes and becomes your dice: tap **Roll 2 dice** or **Roll 1 die**. If you don't, it rolls the most dice for you after 9 seconds (and the attacker's phone does so after 14, in case yours is asleep).
 - **Fortifying:** pick a territory, a connected territory of yours and how many armies, or skip. Either ends your turn.
 - Your phone vibrates when your turn starts, when you are attacked, when you lose armies, and longer when you lose a territory.
@@ -40,7 +40,7 @@ Differences from the original: deployment is simultaneous instead of one army at
 
 ## Bots
 
-Add bots in the lobby to fill seats, and a bot takes over the seat of anyone who leaves mid-game. A bot (🤖 on the TV) deploys on the borders of the continent it is closest to holding, trades in card sets as soon as it has one, attacks only with clearly more armies than the defender (finishing continents and weak players first), moves enough armies into a conquest to keep pushing, and fortifies by moving interior armies to its most threatened border. When attacked it rolls the most defence dice allowed straight away.
+Add bots in the lobby to fill seats, and a bot takes over the seat of anyone who leaves mid-game. A bot (🤖 on the main screen) deploys on the borders of the continent it is closest to holding, trades in card sets as soon as it has one, attacks only with clearly more armies than the defender (finishing continents and weak players first), moves enough armies into a conquest to keep pushing, and fortifies by moving interior armies to its most threatened border. When attacked it rolls the most defence dice allowed straight away.
 
 ## Code
 

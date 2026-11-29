@@ -23,7 +23,7 @@ try {
   await s.tv.until(`document.body.innerText.includes('fires at')`);
   await ann.until(`document.body.innerText.includes('Your turn')`);
 
-  // Hidden information: unsunk ships never show on the TV.
+  // Hidden information: unsunk ships never show on the main screen.
   const sunkCells = await s.tv.eval(`document.querySelectorAll('.bs-grid.tv .sunk').length`);
   assert.equal(await s.tv.eval(`document.querySelectorAll('.bs-grid.tv .ship').length`), 0);
   assert.ok(sunkCells >= 0);

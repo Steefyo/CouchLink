@@ -1,10 +1,10 @@
 # Stratego
 
-**2 players.** Deploy your army in secret on your phone, then march on the enemy Flag. The TV only ever shows blank tiles until two pieces collide.
+**2 players.** Deploy your army in secret on your phone, then march on the enemy Flag. The main screen only ever shows blank tiles until two pieces collide.
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: a battle flips both ranks big over the board" width="420"> | <img src="tv-day.png" alt="The TV by day: the blind board with a few revealed pieces and the last battle" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: a battle flips both ranks big over the board" width="420"> | <img src="tv-day.png" alt="The main screen by day: the blind board with a few revealed pieces and the last battle" width="420"> |
 
 <p>
   <img src="phone-setup.png" alt="A phone deploying its army, one piece picked to swap" width="200">
@@ -12,9 +12,9 @@
   <img src="phone-battle-night.png" alt="A phone in night mode after its Bomb stopped an attack" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
-The blind board: every piece is a blank tile in its team colour, so the TV doubles as a fair spectator view. A piece's rank appears only once it has fought, and it stays known for the rest of the game; every rank is revealed when the game ends. When a piece attacks, both ranks flip big in the middle of the board, the verdict appears, and the loser fades from its square. The side panel keeps the last battle and each army's fallen pieces.
+The blind board: every piece is a blank tile in its team colour, so the main screen doubles as a fair spectator view. A piece's rank appears only once it has fought, and it stays known for the rest of the game; every rank is revealed when the game ends. When a piece attacks, both ranks flip big in the middle of the board, the verdict appears, and the loser fades from its square. The side panel keeps the last battle and each army's fallen pieces.
 
 ## On your phone
 

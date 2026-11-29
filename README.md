@@ -1,24 +1,24 @@
 # CouchLink
 
-Party and board games where **the TV is the table and your phone is your hand**.
+Party and board games where **the main screen is the table and your phone is your hand**.
 
-Open CouchLink on a TV or laptop, scan the QR code with your phones, and play. Phones link straight to the TV over WebRTC (via [PeerJS](https://peerjs.com)), so it runs as a plain static site with no server and no installs.
+Open CouchLink on a TV or laptop, scan the QR code with your phones, and play. Phones link straight to the main screen over WebRTC (via [PeerJS](https://peerjs.com)), so it runs as a plain static site with no server and no installs.
 
-| The TV | Your phone |
+| The main screen | Your phone |
 | --- | --- |
-| <img src="docs/lobby/tv-night.png" alt="The TV lobby: join code, seats and games" width="560"> | <img src="docs/lobby/phone-join-day.png" alt="Joining from a phone" width="150"> <img src="docs/lobby/phone-lead-day.png" alt="The phone lobby, picking a game" width="150"> |
+| <img src="docs/lobby/tv-night.png" alt="The main screen lobby: join code, seats and games" width="560"> | <img src="docs/lobby/phone-join-day.png" alt="Joining from a phone" width="150"> <img src="docs/lobby/phone-lead-day.png" alt="The phone lobby, picking a game" width="150"> |
 
 Every screen has a Day and a Night mode.
 
 ## Play
 
-1. On the TV: open [steefyo.github.io/CouchLink](https://steefyo.github.io/CouchLink/) and pick **Host on this screen**.
+1. On the main screen: open [steefyo.github.io/CouchLink](https://steefyo.github.io/CouchLink/) and pick **Host on this screen**.
 2. On each phone: scan the QR code, or open the site and type the 4-letter room code.
 3. The first phone to join picks the game.
 
 Phones that drop out (screen lock, refresh) rejoin as the same player automatically.
 
-No one around? Add bots from the lobby to play alone, or press **Watch a demo** on the TV: bots play game after game until a phone joins.
+No one around? Add bots from the lobby to play alone, or press **Watch a demo** on the main screen: bots play game after game until a phone joins.
 
 ## Games
 
@@ -35,13 +35,17 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | ♞ | **[Chess](docs/games/chess/README.md)** | 2 | <img src="docs/games/chess/tv-night.png" width="220" alt="Chess on the TV"> |
 | 🕵️ | **[Codenames](docs/games/codenames/README.md)** | 4–8 | <img src="docs/games/codenames/tv-night.png" width="220" alt="Codenames on the TV"> |
 | 🟡 | **[Connect 4](docs/games/connect-four/README.md)** | 2 | <img src="docs/games/connect-four/tv-night.png" width="220" alt="Connect 4 on the TV"> |
+| 8️⃣ | **[Crazy Eights](docs/games/crazy-eights/README.md)** | 2–8 | <img src="docs/games/crazy-eights/tv-night.png" width="220" alt="Crazy Eights on the TV"> |
 | 🁣 | **[Dominoes](docs/games/dominoes/README.md)** | 2–4 | <img src="docs/games/dominoes/tv-night.png" width="220" alt="Dominoes on the TV"> |
 | 🎤 | **[Game Show](docs/games/game-show/README.md)** | 1–8 | <img src="docs/games/game-show/tv-night.png" width="220" alt="Game Show on the TV"> |
-| 🪿 | **Ganzenbord** | 2–6 |  |
+| 🪿 | **[Ganzenbord](docs/games/ganzenbord/README.md)** | 2–6 | <img src="docs/games/ganzenbord/tv-night.png" width="220" alt="Ganzenbord on the TV"> |
 | ⚫ | **[Go](docs/games/go/README.md)** | 2 | <img src="docs/games/go/tv-night.png" width="220" alt="Go on the TV"> |
+| 🧑 | **[Guess Who](docs/games/guess-who/README.md)** | 2–8 | <img src="docs/games/guess-who/tv-night.png" width="220" alt="Guess Who on the TV"> |
 | 🪢 | **[Hangman](docs/games/hangman/README.md)** | 1–8 | <img src="docs/games/hangman/tv-night.png" width="220" alt="Hangman on the TV"> |
 | 🤥 | **[Liar's Dice](docs/games/liars-dice/README.md)** | 2–8 | <img src="docs/games/liars-dice/tv-night.png" width="220" alt="Liar's Dice on the TV"> |
+| 🟩 | **[Lingo](docs/games/lingo/README.md)** | 1–8 | <img src="docs/games/lingo/tv-night.png" width="220" alt="Lingo on the TV"> |
 | 🏠 | **[Ludo](docs/games/ludo/README.md)** | 2–4 | <img src="docs/games/ludo/tv-night.png" width="220" alt="Ludo on the TV"> |
+| 🧠 | **[Mastermind](docs/games/mastermind/README.md)** | 1–8 | <img src="docs/games/mastermind/tv-night.png" width="220" alt="Mastermind on the TV"> |
 | 🎩 | **[Monopoly](docs/games/monopoly/README.md)** | 2–6 | <img src="docs/games/monopoly/tv-night.png" width="220" alt="Monopoly on the TV"> |
 | 🃏 | **[Picture Poker](docs/games/picture-poker/README.md)** | 1–6 | <img src="docs/games/picture-poker/tv-night.png" width="220" alt="Picture Poker on the TV"> |
 | 🌍 | **[Risk](docs/games/risk/README.md)** | 2–6 | <img src="docs/games/risk/tv-night.png" width="220" alt="Risk on the TV"> |
@@ -56,9 +60,10 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | ❓ | **[Trivia](docs/games/trivia/README.md)** | 1–8 | <img src="docs/games/trivia/tv-night.png" width="220" alt="Trivia on the TV"> |
 | 🟥 | **[UNO](docs/games/uno/README.md)** | 2–8 | <img src="docs/games/uno/tv-night.png" width="220" alt="UNO on the TV"> |
 | 🐺 | **[Werewolf](docs/games/werewolf/README.md)** | 5–8 | <img src="docs/games/werewolf/tv-night.png" width="220" alt="Werewolf on the TV"> |
+| 🔠 | **[Wordle](docs/games/wordle/README.md)** | 1–8 | <img src="docs/games/wordle/tv-night.png" width="220" alt="Wordle on the TV"> |
 | 帥 | **[Xiangqi](docs/games/xiangqi/README.md)** | 2 | <img src="docs/games/xiangqi/tv-night.png" width="220" alt="Xiangqi on the TV"> |
 | 🎲 | **[Yahtzee](docs/games/yahtzee/README.md)** | 1–8 | <img src="docs/games/yahtzee/tv-night.png" width="220" alt="Yahtzee on the TV"> |
-| | Bridge, Card Draft, Clue, Crazy Eights, Family Feud, The Game of Life, Guess Who, Hitster, Horse Race, Labyrinth, Lingo, Mastermind, Old Maid, Rummikub, Rummy, Spell Duel, Wheel of Fortune, Who Wants to Be a Millionaire, Wordle | | Coming soon |
+| | Bridge, Card Draft, Clue, Family Feud, The Game of Life, Hitster, Horse Race, Labyrinth, Old Maid, Rummikub, Rummy, Spell Duel, Wheel of Fortune, Who Wants to Be a Millionaire | | Coming soon |
 <!-- /games -->
 
 ## Hosting on GitHub Pages
@@ -69,7 +74,7 @@ One-time setup: in the repository go to **Settings → Pages → Build and deplo
 
 ### Phones on mobile data (TURN)
 
-Phones on the same Wi-Fi as the TV link directly. A phone on mobile data usually needs a TURN relay. The site reads its relay settings at deploy time from the repository's **Settings → Secrets and variables → Actions**:
+Phones on the same Wi-Fi as the main screen link directly. A phone on mobile data usually needs a TURN relay. The site reads its relay settings at deploy time from the repository's **Settings → Secrets and variables → Actions**:
 
 | Name | Kind | Value |
 | --- | --- | --- |
@@ -82,7 +87,7 @@ The values end up in the published page, because browsers need them to use the r
 
 ## Developing
 
-The rules of every game are written in Rust and compiled to WebAssembly; the pages, rendering and networking are plain HTML/CSS/JS. Only the TV runs the rules. Phones just draw the views the TV sends them.
+The rules of every game are written in Rust and compiled to WebAssembly; the pages, rendering and networking are plain HTML/CSS/JS. Only the main screen runs the rules. Phones just draw the views the main screen sends them.
 
 Build the wasm into `pkg/` (not committed), then serve the folder with any static server:
 
@@ -92,13 +97,13 @@ scripts/build-docker.sh     # the same, inside a Rust container
 python3 -m http.server 8000
 ```
 
-Add `?local=1` to the URL (e.g. `http://localhost:8000/host.html?local=1`) to link tabs of one browser through `BroadcastChannel` instead of the network. Each tab is then its own phone, so a TV tab and several phone tabs side by side make a full table.
+Add `?local=1` to the URL (e.g. `http://localhost:8000/host.html?local=1`) to link tabs of one browser through `BroadcastChannel` instead of the network. Each tab is then its own phone, so a main-screen tab and several phone tabs side by side make a full table.
 
 Tests:
 
 ```sh
 cargo test --manifest-path rust/Cargo.toml --workspace   # rules
-node tests/e2e/battleship.mjs                            # TV + phones in headless Chrome/Edge (build first)
+node tests/e2e/battleship.mjs                            # main screen + phones in headless Chrome/Edge (build first)
 node tests/e2e/harness.mjs <game-id> <players>           # screenshot every screen of a fresh game
 ```
 
@@ -106,14 +111,14 @@ node tests/e2e/harness.mjs <game-id> <players>           # screenshot every scre
 
 ```
 index.html            landing page (host or join)
-host.html             the TV
+host.html             the main screen
 play.html             the phone controller
 js/net.js             PeerJS + local transports
-js/host.js            rooms, players, lobby; keeps the game state (the TV is authoritative)
-js/logic.js           loads each game's wasm rules for the TV
+js/host.js            rooms, players, lobby; keeps the game state (the main screen is authoritative)
+js/logic.js           loads each game's wasm rules for the main screen
 js/play.js            phone shell: join, reconnect, lobby, menu
 js/games/index.js     game registry
-js/games/<id>.js      a game's TV and phone renderers
+js/games/<id>.js      a game's main-screen and phone renderers
 rust/core             the Game trait, JSON bridge, wasm export macro, seeded RNG
 rust/games/<id>       a game's rules, one crate per game, with cargo tests
 scripts/              wasm build
@@ -126,12 +131,12 @@ vendor/               PeerJS and qrcode-generator (MIT)
 1. **Rules**: a crate in `rust/games/<id>` named `couchlink-<id>` (`crate-type = ["cdylib", "rlib"]`) that implements `couchlink_core::Game` and ends with `export_game!(MyGame);`. The workspace picks it up automatically. See `rust/core/src/lib.rs` for the contract and `rust/games/battleship` for a full example:
    - `setup(players, seed)` builds the state. It must have a top-level `order` with the seated pids, and keep an `Rng` for any randomness.
    - `action(state, pid, action)` applies one phone action. Illegal or out-of-turn actions change nothing.
-   - `public_view(state)` is the TV. It never holds hidden information.
+   - `public_view(state)` is the main screen. It never holds hidden information.
    - `private_view(state, pid)` is one phone: the table plus that player's secrets and whatever its buttons need, such as legal moves. Unseated pids get a spectator view.
-   - Bots: set `const BOTS: bool = true` and implement `bot(state, pid)`, returning one legal action for that seat or `None`. The TV calls it about once a second for bot seats: seats filled from the lobby, and seats of players who left mid-game. `couchlink_core::bot_playout` plays a whole game with bots, which makes a good test.
+   - Bots: set `const BOTS: bool = true` and implement `bot(state, pid)`, returning one legal action for that seat or `None`. The main screen calls it about once a second for bot seats: seats filled from the lobby, and seats of players who left mid-game. `couchlink_core::bot_playout` plays a whole game with bots, which makes a good test.
 2. **Renderers**: `js/games/<id>.js` exporting `{ id, name, blurb, players: [min, max], renderTV, renderPhone }`. Add the id, name and icon to `scripts/gen-registry.py` and run `python scripts/gen-registry.py`, which writes `js/games/index.js` and the games table above. Renderers get `ctx.players[pid].bot` to mark bot seats. A module may set `botDelay` (ms between bot moves, default 1100) when its animations take longer.
 3. **Tests**: cargo tests for the rules, including that `public_view` leaks nothing.
 
 Day / Night: every device has a toggle (TV header, landing page, phone menu) and follows the system setting until it is used. All colours come from the tokens at the top of `css/couchlink.css`, so a game's stylesheet uses those tokens, or defines its own under both `[data-theme=day]` and `[data-theme=night]`.
 
-Design rules: the TV is the public table and the phone is your hand. Where a game has dice, the phone is the dice (tap to roll). Big moments play out on the TV, and the affected player's phone vibrates.
+Design rules: the main screen is the public table and the phone is your hand. Where a game has dice, the phone is the dice (tap to roll). Big moments play out on the main screen, and the affected player's phone vibrates.

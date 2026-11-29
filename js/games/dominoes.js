@@ -262,7 +262,7 @@ function renderPhone(el, v, ctx) {
   useGameCss('dominoes');
   const { send, players } = ctx;
   if (v.spectator) {
-    el.innerHTML = '<div class="dm-phone"><h2>Watching</h2><p class="muted">This hand is on the TV.</p></div>';
+    el.innerHTML = '<div class="dm-phone"><h2>Watching</h2><p class="muted">This hand is on the main screen.</p></div>';
     return;
   }
   const name = (pid) => esc(players[pid]?.name || '?') + (players[pid]?.bot ? ' 🤖' : '');
@@ -330,7 +330,7 @@ function renderPhone(el, v, ctx) {
   } else if (v.can_pass) {
     controls = `<button class="btn primary dm-go" data-a="pass">Pass</button>`;
   } else {
-    controls = `<div class="pill">Look at the TV</div>`;
+    controls = `<div class="pill">Look at the main screen</div>`;
   }
 
   // Your own move stays on your phone until the next one replaces it.

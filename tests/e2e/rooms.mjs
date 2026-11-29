@@ -36,7 +36,7 @@ const seatsOnTV = (s) => s.tv.eval(`[...document.querySelectorAll('.lb-seat:not(
     await cas.click('[data-m="leave"]');
     await s.tv.until(`document.querySelectorAll('.lb-seat:not(.empty)').length === 2`);
     await cas.until(`document.querySelector('form [name=room]')`);
-    await s.sleep(2500); // no reconnect loop: still on the join form, still gone from the TV
+    await s.sleep(2500); // no reconnect loop: still on the join form, still gone from the main screen
     assert.ok(await cas.eval(`!!document.querySelector('form [name=room]')`));
     assert.deepEqual(await seatsOnTV(s), ['Ann', 'Ben']);
     console.log('leave in lobby: ok');
@@ -81,7 +81,7 @@ const seatsOnTV = (s) => s.tv.eval(`[...document.querySelectorAll('.lb-seat:not(
     assert.deepEqual(errors, [], 'no page errors');
   }
 }
-// 4. A locked phone (frozen tab): the TV notices the silence, and the phone
+// 4. A locked phone (frozen tab): the main screen notices the silence, and the phone
 //    takes its seat back when it wakes up.
 {
   const s = await startSession({ players: 2 });

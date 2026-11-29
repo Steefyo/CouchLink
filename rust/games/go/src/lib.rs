@@ -1,4 +1,4 @@
-//! Go (围棋) for two players. The TV shows the board; each phone places its
+//! Go (围棋) for two players. The main screen shows the board; each phone places its
 //! own stones. Rules follow the original game: 9×9, 13×13 or 19×19, area
 //! (Chinese) scoring with komi 7.5, simple ko, no suicide, two passes end
 //! play and the players then mark dead groups (the computer guesses first)
@@ -439,7 +439,7 @@ pub struct State {
     pub buzz: [u32; 2],
     pub round: u32,
     pub rng: Rng,
-    /// Seats the TV plays (from setup). A bot only starts the game on its
+    /// Seats the main screen plays (from setup). A bot only starts the game on its
     /// own when nobody at the table is a person.
     #[serde(default)]
     pub bots: Vec<String>,

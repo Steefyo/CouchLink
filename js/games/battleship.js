@@ -100,7 +100,7 @@ function freshRoot(el) {
 const ui = { sel: null, dir: null, aim: null, buzz: 0, tab: 'target', turnSeen: null };
 
 function renderPhone(el, v, { send, players }) {
-  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this round on the TV.</p>'; return; }
+  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this round on the main screen.</p>'; return; }
   const oppName = esc(players[v.opp]?.name || 'Opponent');
   const myHex = colorById(players[v.me]?.color).hex;
   const oppHex = colorById(players[v.opp]?.color).hex;
@@ -142,7 +142,7 @@ function renderPhone(el, v, { send, players }) {
         ? `<h2>${L.sunk ? `Your ${esc(L.sunk)} was sunk` : L.hit ? `Hit at ${cellName(L.r, L.c)}` : `${oppName} missed`}</h2>`
         : `<h2>${oppName} is aiming…</h2>`;
     }
-    foot = `<div class="pill">Look at the TV</div>`;
+    foot = `<div class="pill">Look at the main screen</div>`;
   }
 
   const tabs = `<div class="bs-tabs">
@@ -221,7 +221,7 @@ function renderPlace(el, v, send) {
 export default {
   id: 'battleship',
   name: 'Battleship',
-  blurb: 'Hide your fleet on your phone. Shots land on the TV.',
+  blurb: 'Hide your fleet on your phone. Shots land on the main screen.',
   players: [2, 2],
   renderTV,
   renderPhone,

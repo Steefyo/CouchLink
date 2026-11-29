@@ -1,4 +1,4 @@
-// One phone plays Go against a bot: the bot answers every move on the TV,
+// One phone plays Go against a bot: the bot answers every move on the main screen,
 // passes back once it is ahead, and accepts the count.
 //   node tests/e2e/bots-go.mjs
 import assert from 'node:assert/strict';

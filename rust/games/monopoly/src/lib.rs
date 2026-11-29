@@ -1,9 +1,9 @@
 //! Monopoly, on the classic Atlantic City board.
 //!
-//! The TV shows the board, tokens, dice, cards and everyone's cash. Each
+//! The main screen shows the board, tokens, dice, cards and everyone's cash. Each
 //! phone holds its owner's decisions: rolling, buying, sealed auction bids,
 //! building, mortgaging, trades and debts. Sealed bids, the contents of a
-//! trade offer and the order of the card decks never reach the TV.
+//! trade offer and the order of the card decks never reach the main screen.
 
 use couchlink_core::{export_game, Game, Player, Rng};
 use serde::{Deserialize, Serialize};

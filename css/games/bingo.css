@@ -95,7 +95,7 @@
 .bn-ball.big .bn-ball-n { font-size: 1.45em; }
 .bn-ball.empty { background: var(--bn-cell); box-shadow: none; color: var(--bn-cell-ink); }
 .bn-ball.empty::before { border-style: dashed; border-color: var(--bn-cell-ink); opacity: .5; }
-.bn-ball.drop { animation: bn-drop .8s cubic-bezier(.2, 1.3, .4, 1) both; }
+.bn-ball.drop { animation: bn-drop .8s cubic-bezier(.2, 1.3, .4, 1) both; animation-delay: var(--t, 0ms); }
 @keyframes bn-drop {
   0% { transform: translateY(-140%) scale(.6) rotate(-90deg); opacity: 0; }
   60% { opacity: 1; }
@@ -119,7 +119,8 @@
 .bn-rl { font-family: var(--display); font-size: 1.9rem; color: var(--lc); display: flex; align-items: center; justify-content: center; }
 .bn-num { min-height: 0; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--bn-cell); color: var(--bn-cell-ink); font-weight: 700; font-size: 1.4rem; font-variant-numeric: tabular-nums; }
 .bn-num.on { background: var(--bn-on); color: var(--bn-on-ink); }
-.bn-num.last { background: var(--bn-last); color: var(--bn-last-ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bn-last) 40%, transparent); animation: bn-glow 1.4s ease-in-out 3; }
+.bn-num.last { background: var(--bn-last); color: var(--bn-last-ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bn-last) 40%, transparent); animation: bn-glow 1.4s ease-in-out 3; animation-delay: var(--t, 0ms); }
+.bn-num.last.still { animation: none; }
 @keyframes bn-glow { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--bn-last) 30%, transparent); } }
 
 .bn-winners { display: flex; gap: .5rem; flex-wrap: wrap; }
@@ -234,4 +235,5 @@
 .bn-wide { width: 100%; max-width: 22rem; min-height: 56px; }
 .bn-result { width: 100%; max-width: 22rem; text-align: center; background: var(--surface-2); border-radius: 14px; padding: .8rem; font-weight: 700; display: flex; flex-direction: column; gap: .2rem; }
 .bn-result.good { background: var(--bn-good-soft); color: var(--bn-good); }
+.bn-result.bad { background: var(--bn-bad-soft); color: var(--bn-bad); }
 .bn-result span { font-weight: 600; font-size: .85rem; color: var(--muted); }

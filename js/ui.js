@@ -1,4 +1,4 @@
-// Small DOM helpers shared by the TV, the phone and the games.
+// Small DOM helpers shared by the main screen, the phone and the games.
 
 import { sound } from './sound.js';
 

@@ -1,4 +1,4 @@
-//! Battleship. The TV shows both oceans with shots only; ships appear once
+//! Battleship. The main screen shows both oceans with shots only; ships appear once
 //! sunk. Each phone shows its own fleet and a targeting grid.
 
 use std::collections::BTreeMap;

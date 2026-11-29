@@ -1,5 +1,5 @@
 // Backgammon renderers. The rules live in rust/games/backgammon (wasm).
-// The TV is the board: checkers slide point to point, hits fly to the bar,
+// The main screen is the board: checkers slide point to point, hits fly to the bar,
 // borne-off checkers stack in the trays, and the doubling cube sits beside
 // the board. Each phone is its player's dice cup and move picker: tap to
 // roll (the dice tumble on both screens), tap a checker to see where it can
@@ -13,7 +13,7 @@ const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6,
 const TUMBLE = 750;
 const SLIDE = 480;
 
-// A point in a seat's own numbering ↔ White's numbering (the TV's).
+// A point in a seat's own numbering ↔ White's numbering (the main screen's).
 const glob = (seat, p) => (seat === 0 ? p : 25 - p);
 const doubles = (d) => d.length >= 2 && d[0] === d[1];
 const seatOf = (v, pid) => v.order.indexOf(pid);
@@ -533,7 +533,7 @@ function renderPhone(el, v, ctx) {
   useGameCss('backgammon');
   ph.args = [el, v, ctx];
   const { send, players } = ctx;
-  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this game on the TV.</p>'; return; }
+  if (v.spectator) { el.innerHTML = '<p class="muted center">Watching this game on the main screen.</p>'; return; }
   const name = (pid) => esc(players[pid]?.name || '?');
   const me = v.my_seat, opp = 1 - me;
   const oppName = name(v.opp);
@@ -556,7 +556,7 @@ function renderPhone(el, v, ctx) {
   if (v.can_roll && ph.turnSeen === null) vibrate(40);
   ph.turnSeen = v.can_roll ? v.seq : null;
 
-  // The roll I just made tumbles until the TV's dice land.
+  // The roll I just made tumbles until the main screen's dice land.
   const myRoll = [...v.log].reverse().find((e) => (e.type === 'roll' || e.type === 'start' || e.type === 'opening') && e.by === v.me);
   if (myRoll && ph.rollSeen !== null && myRoll.seq > ph.rollSeen) {
     ph.rollSeen = myRoll.seq;
@@ -729,7 +729,7 @@ function renderSetup(el, v, { send, players }) {
 export default {
   id: 'backgammon',
   name: 'Backgammon',
-  blurb: 'Your phone is the dice cup. Race your fifteen checkers home on the TV.',
+  blurb: 'Your phone is the dice cup. Race your fifteen checkers home on the main screen.',
   players: [2, 2],
   renderTV,
   renderPhone,

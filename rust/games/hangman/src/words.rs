@@ -1,5 +1,5 @@
 //! The built-in word list: original, family-friendly words and short
-//! phrases in categories. The category is shown on the TV as a hint when a
+//! phrases in categories. The category is shown on the main screen as a hint when a
 //! word comes from this list. Letters and spaces only, in lower case here;
 //! the game upper-cases them.
 

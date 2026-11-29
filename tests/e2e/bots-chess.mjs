@@ -1,6 +1,6 @@
 // One phone plays Chess against a bot: the lead phone adds a bot in the
 // lobby, starts the game, plays real moves, and the bot answers each one on
-// the TV. The bot also declines a draw offer.
+// the main screen. The bot also declines a draw offer.
 //   node tests/e2e/bots-chess.mjs
 import assert from 'node:assert/strict';
 import { startSession } from './harness.mjs';
@@ -25,7 +25,7 @@ try {
 
   // The bot opens if it has White.
   if (!white) await s.tv.until(`JSON.parse(sessionStorage.getItem('couchlink-host')).game.log.length === 1`, BOT_MS);
-  assert.match(await s.tv.text(), /🤖/, 'the TV marks the bot');
+  assert.match(await s.tv.text(), /🤖/, 'the main screen marks the bot');
 
   for (let turn = 0; turn < 6; turn++) {
     const n = await plies();
@@ -47,7 +47,7 @@ try {
     await s.tv.until(`JSON.parse(sessionStorage.getItem('couchlink-host')).game.log.length === ${n + 1}`);
     const g = (await host()).game;
     if (g.phase !== 'play') break;
-    // The bot answers by itself, and the TV shows its move.
+    // The bot answers by itself, and the main screen shows its move.
     await s.tv.until(`JSON.parse(sessionStorage.getItem('couchlink-host')).game.log.length === ${n + 2}`, BOT_MS);
     const after = (await host()).game;
     assert.equal(after.log.at(-1).by, bot);

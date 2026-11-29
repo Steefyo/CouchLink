@@ -1,4 +1,4 @@
-//! Backgammon for two. The TV is the board: checkers, the bar, the borne-off
+//! Backgammon for two. The main screen is the board: checkers, the bar, the borne-off
 //! trays, the doubling cube and pip counts. Each phone is that player's dice
 //! cup and move picker: roll, tap a checker, tap where it goes, undo, confirm.
 //!
@@ -13,7 +13,7 @@
 //! index 0 holds borne-off checkers, 1..=24 the points (24 is the farthest
 //! from home, 1..=6 is the home board) and 25 the bar. An opponent's checker
 //! on their point `q` sits on my point `25 - q`. Seat 0 plays White and its
-//! numbering is the "global" one the TV draws with.
+//! numbering is the "global" one the main screen draws with.
 //!
 //! There is no hidden information (dice are public once rolled), so phones
 //! get the public table plus their own legal moves and buttons.
@@ -266,7 +266,7 @@ pub struct State {
     /// Seat 0 plays White, seat 1 Black.
     pub order: Vec<String>,
     pub host: String,
-    /// Seats the TV played from the start (only all-bot tables move on alone).
+    /// Seats the main screen played from the start (only all-bot tables move on alone).
     pub bots: [bool; 2],
     pub match_to: u32,
     pub score: [u32; 2],

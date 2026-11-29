@@ -25,7 +25,7 @@ async function roller(s, ms = 30000) {
   }
 }
 
-// Boxes filled on the TV's scorecard (not counting potential scores).
+// Boxes filled on the main screen's scorecard (not counting potential scores).
 const FILLED = `[...document.querySelectorAll('.yz-card tbody tr:not(.sum):not(.total) td:not(.pot)')].filter((td) => td.textContent.trim() !== '').length`;
 const filledOnTV = (s) => s.tv.eval(FILLED);
 const tvClean = async (s) => {
@@ -37,7 +37,7 @@ const tvClean = async (s) => {
 async function playTurn(s, p, { hold = [0, 1], screenshots = null } = {}) {
   const before = await filledOnTV(s);
   await p.click('.yz-cup.live');
-  // The thrown dice tumble on the TV and the phone at the same time.
+  // The thrown dice tumble on the main screen and the phone at the same time.
   await s.tv.until(`document.querySelectorAll('.yz-stage .yz-die.tumble').length === 5`, 5000);
   await p.until(`document.querySelectorAll('.yz-pdie .yz-die.tumble').length === 5`, 3000);
   await p.until(`document.querySelector('.yz-pdie.live')`, 5000);
@@ -50,7 +50,7 @@ async function playTurn(s, p, { hold = [0, 1], screenshots = null } = {}) {
   await p.until(`document.querySelector('.yz-pdie.live')`, 5000);
   const after = await p.eval(`[...document.querySelectorAll('.yz-pdie')].map((b) => b.getAttribute('aria-label'))`);
   for (const i of hold) assert.equal(after[i].replace(', held', ''), kept[i].replace(', held', ''), 'held die stayed put');
-  // The TV shows what each open box would score.
+  // The main screen shows what each open box would score.
   await s.tv.until(`document.querySelectorAll('.yz-card td.pot').length > 0`, 3000);
   await p.click('.yz-box.pick.best');
   await p.until(`document.querySelector('.yz-box.sel')`, 3000);

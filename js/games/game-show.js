@@ -5,7 +5,7 @@
 // Phone: the board to pick from when you are in control, a giant BUZZ
 // button, then your answer pad; private wagers and the secret final answer.
 
-import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
 
 const L = ['A', 'B', 'C', 'D'];
 const fmt = (n) => (n < 0 ? '−' : '') + Math.abs(n).toLocaleString('en-US');
@@ -15,7 +15,7 @@ const ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
 
 // ------------------------------------------------------------- timing
 //
-// The TV redraws on every update (bots tick about once a second), so each
+// The main screen redraws on every update (bots tick about once a second), so each
 // animation is keyed to the moment its event was first seen and resumes
 // with a negative delay instead of restarting.
 
@@ -28,12 +28,20 @@ function since(store, key) {
   return (performance.now() - store.at) / 1000;
 }
 
-const REVEAL_S = 4.5; // how long the TV shows a closed clue's answer
+/** True the first time key shows up, except on a freshly loaded screen. */
+function once(store, key) {
+  if (store.key === key) return false;
+  const first = store.key === undefined;
+  store.key = key;
+  return !first;
+}
+
+const REVEAL_S = 4.5; // how long the main screen shows a closed clue's answer
 const FLASH_S = 2.2;
 
 // -------------------------------------------------------------------- TV
 
-const tv = { flash: {}, reveal: {}, open: {}, fin: {}, timer: 0 };
+const tv = { flash: {}, reveal: {}, open: {}, fin: {}, card: {}, timer: 0, s: { buzz: {}, reveal: {}, clue: {}, over: {}, fin: {} } };
 
 function renderTV(el, v, ctx) {
   useGameCss('game-show');
@@ -52,6 +60,16 @@ function renderTV(el, v, ctx) {
   if (showReveal) later(REVEAL_S - tReveal);
   const flashing = v.phase === 'answer' && C && !C.jackpot && tFlash < FLASH_S;
   const d = (t) => `animation-delay:${(-t).toFixed(2)}s`;
+  // --t: how long a card has been up; its children's entrances add to it.
+  const dv = (t) => `--t:${(-t).toFixed(2)}s`;
+  const tCard = since(tv.card, `${v.game}:${v.phase.startsWith('final') ? v.phase : C ? C.seq : ''}`);
+
+  // The main screen's big moments, once each.
+  if (once(tv.s.buzz, `${v.game}:${v.buzz_seq}`) && v.phase === 'answer' && C && !C.jackpot) sound('alert');
+  if (once(tv.s.reveal, v.last ? `${v.game}:${v.last.seq}` : '') && v.last) sound(v.last.how === 'right' ? 'win' : 'lose');
+  if (once(tv.s.clue, C ? `${v.game}:${C.seq}` : '') && C) sound(C.jackpot ? 'win' : 'card');
+  if (once(tv.s.fin, v.phase.startsWith('final') ? `${v.game}:${v.phase}` : '') && v.phase === 'final_wager') sound('card');
+  if (once(tv.s.over, `${v.game}:${v.phase === 'over'}`) && v.phase === 'over') sound('win');
 
   // ---- the board
   const board = () => {
@@ -71,7 +89,7 @@ function renderTV(el, v, ctx) {
     const cls = right === i ? 'right' : st ? 'struck' : right !== null ? 'dim' : '';
     const who = st ? `<em class="gs-who" style="--pc:${color(st.pid)}">${name(st.pid)}</em>` : '';
     const pk = picks ? picks.filter((p) => p.pick === i).map((p) => `<i class="gs-pdot" style="--pc:${color(p.pid)}" title="${name(p.pid)}"></i>`).join('') : '';
-    return `<div class="gs-opt ${cls}" ${st && !right ? `style="${d(tOpen)}"` : ''}><span class="gs-l">${L[i]}</span><span class="gs-ot">${esc(text)}</span>${who}${pk ? `<span class="gs-picks">${pk}</span>` : ''}</div>`;
+    return `<div class="gs-opt ${cls}" ${st && right !== i ? `style="${d(right === null ? tOpen : tReveal)}"` : ''}><span class="gs-l">${L[i]}</span><span class="gs-ot">${esc(text)}</span>${who}${pk ? `<span class="gs-picks">${pk}</span>` : ''}</div>`;
   }).join('')}</div>`;
 
   // ---- the stage
@@ -92,7 +110,7 @@ function renderTV(el, v, ctx) {
       </div>`;
     }).join('');
     const names = v.winners.map(name);
-    stage = `<div class="gs-card final over">
+    stage = `<div class="gs-card final over" style="${dv(tFin)}">
       <div class="gs-kicker">Final clue · ${esc(R.cat)}</div>
       <div class="gs-q sm">${esc(R.text)}</div>
       <div class="gs-answer" style="${d(tFin)}">${esc(R.answer)}</div>
@@ -107,7 +125,7 @@ function renderTV(el, v, ctx) {
     else if (R.how === 'wrong') head = 'Not this time — the wager is lost';
     else if (R.how === 'skipped') head = 'Skipped';
     else head = R.struck.length ? 'Nobody got it' : 'Nobody knew';
-    stage = `<div class="gs-card reveal" style="${d(tReveal)}">
+    stage = `<div class="gs-card reveal" style="${dv(tReveal)}">
       <div class="gs-kicker">${esc(R.cat)} · ${R.jackpot ? `Jackpot${R.wager != null ? ` · ${fmt(R.wager)}` : ''}` : R.value}</div>
       <div class="gs-q sm">${esc(R.text)}</div>
       ${opts(R.opts, { right: R.correct, struck: R.struck })}
@@ -118,7 +136,7 @@ function renderTV(el, v, ctx) {
     const F = v.fin;
     const done = v.phase === 'final_wager' ? F.wagered : F.answered;
     const waiting = v.order.filter((p) => !done.includes(p)).map(name);
-    stage = `<div class="gs-card final">
+    stage = `<div class="gs-card final" style="${dv(tCard)}">
       <div class="gs-kicker">Final clue</div>
       ${v.phase === 'final_wager'
         ? `<div class="gs-fcat">${esc(F.cat)}</div><div class="gs-sub">Everyone wagers on their phone, in secret</div>`
@@ -129,7 +147,7 @@ function renderTV(el, v, ctx) {
     stage = board();
     status = `<span class="gs-ctl" style="--pc:${color(ctrl)}">${name(ctrl)}</span> picks a clue${v.round === 2 ? ' · Round two, double values' : ''}${v.can_rule ? ` · ${v.rounds === 2 ? 'Two rounds' : 'One round'} + final` : ''}`;
   } else if (v.phase === 'wager') {
-    stage = `<div class="gs-card jackpot" style="${d(tOpen)}">
+    stage = `<div class="gs-card jackpot" style="${dv(tCard)}">
       <div class="gs-kicker">${esc(C.cat)} · ${C.value}</div>
       <div class="gs-jp">Jackpot!</div>
       <div class="gs-sub"><b style="color:${color(ctrl)}">${name(ctrl)}</b> wagers on their phone, then answers alone</div>
@@ -142,7 +160,7 @@ function renderTV(el, v, ctx) {
     if (v.phase === 'buzz') line = `<div class="gs-open ${C.struck.length ? 'again' : ''}">${C.struck.length ? 'Buzzers open again!' : 'Buzzers open!'}</div>`;
     else if (C.jackpot) line = `<div class="gs-line"><b style="color:${color(who)}">${name(who)}</b> answers for ${fmt(C.wager)}…</div>`;
     else line = `<div class="gs-line"><b style="color:${color(who)}">${name(who)}</b> buzzed first. Answering…</div>`;
-    stage = `<div class="gs-card ${C.jackpot ? 'jp' : ''}">
+    stage = `<div class="gs-card ${C.jackpot ? 'jp' : ''}" style="${dv(tCard)}">
       <div class="gs-kicker">${esc(C.cat)} · ${C.jackpot ? `Jackpot · ${fmt(C.wager)}` : C.value}</div>
       <div class="gs-q">${esc(C.text)}</div>
       ${opts(C.opts, { struck: C.struck })}
@@ -203,7 +221,7 @@ function renderPhone(el, v, ctx) {
   useGameCss('game-show');
   const { send, players } = ctx;
   if (v.spectator) {
-    el.innerHTML = '<div class="gs-phone"><p class="muted center">Watching this game on the TV.</p></div>';
+    el.innerHTML = '<div class="gs-phone"><p class="muted center">Watching this game on the main screen.</p></div>';
     return;
   }
   const name = (pid) => (pid === v.me ? 'You' : esc(players[pid]?.name || '?'));
@@ -211,10 +229,10 @@ function renderPhone(el, v, ctx) {
   const rerender = () => renderPhone(el, v, ctx);
   const C = v.clue;
 
-  // ---- vibration: winning the buzz, wrong answers, right answers
-  if (ui.won != null && v.won > ui.won) vibrate([60, 40, 220]);
-  if (ui.wrong != null && v.wrong > ui.wrong) vibrate([260, 90, 260]);
-  if (ui.right != null && v.right > ui.right) vibrate(70);
+  // ---- buzz and sound: winning the buzz (the buzzer), wrong, right
+  if (ui.won != null && v.won > ui.won) { vibrate([60, 40, 220], { silent: true }); sound('alert'); }
+  if (ui.wrong != null && v.wrong > ui.wrong) { vibrate([260, 90, 260], { silent: true }); sound('lose'); }
+  if (ui.right != null && v.right > ui.right) { vibrate(70, { silent: true }); sound('win'); }
   ui.won = v.won; ui.wrong = v.wrong; ui.right = v.right;
 
   // ---- wager picker state
@@ -292,7 +310,8 @@ function renderPhone(el, v, ctx) {
       foot = `<button class="btn gs-wide" data-a="pass">I don't know</button>${v.can_reveal ? `<button class="btn ghost gs-wide gs-reveal" data-a="reveal">${v.in_control ? 'Nobody knows' : 'Host: reveal the answer'}</button>` : ''}`;
     } else if (v.locked) {
       title = 'Locked out';
-      body += '<p class="muted center">Wrong answer: you sit this clue out.</p>';
+      const mine = C.struck.find((x) => x.pid === v.me);
+      body += `<div class="gs-ph-last bad"><span>Your answer</span><b>${mine ? `${L[mine.pick]} · ${esc(C.opts[mine.pick])}` : 'Wrong'}</b><small>Wrong ${signed(-C.value)} · you sit this clue out</small></div>`;
       foot = reveal(v.in_control ? 'Nobody knows' : 'Host: reveal the answer');
     } else if (v.passed) {
       title = 'You passed';
@@ -303,7 +322,7 @@ function renderPhone(el, v, ctx) {
       title = `${name(who)} ${C.jackpot ? 'is answering' : 'buzzed first'}`;
       if (v.can_buzz) body += `<div class="gs-ph-buzzwrap"><button class="gs-buzz late" data-a="buzz">LATE</button></div>`;
       else if (v.buzzed) body += `<p class="muted center">You buzzed ${ORD[C.buzzes.indexOf(v.me)] || 'late'}.</p>`;
-      else body += '<p class="muted center">Eyes on the TV…</p>';
+      else body += '<p class="muted center">Eyes on the main screen…</p>';
       foot = reveal('Host: reveal the answer');
     }
   } else if (v.phase === 'final_wager') {
@@ -360,13 +379,14 @@ function renderPhone(el, v, ctx) {
     if (b.dataset.sent) return;
     b.dataset.sent = '1';
     b.classList.add('down');
-    vibrate(25);
+    vibrate(25, { silent: true });
+    sound('tick');
     send({ type: 'buzz' });
   });
   onTap(el, '[data-a]', (b) => {
     if (b.disabled) return;
     const a = b.dataset.a;
-    if (a === 'buzz' && !b.dataset.sent) { b.dataset.sent = '1'; vibrate(25); send({ type: 'buzz' }); }
+    if (a === 'buzz' && !b.dataset.sent) { b.dataset.sent = '1'; vibrate(25, { silent: true }); sound('tick'); send({ type: 'buzz' }); }
     if (a === 'pass') send({ type: 'pass' });
     if (a === 'reveal') send({ type: 'reveal' });
     if (a === 'wager') send({ type: 'wager', amount: ui.amount });

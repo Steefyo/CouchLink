@@ -4,7 +4,7 @@
 //! more, a 100-point bonus for every extra Yahtzee and the official (forced)
 //! joker rules. Highest total wins.
 //!
-//! There is no hidden information except the RNG: the TV shows every
+//! There is no hidden information except the RNG: the main screen shows every
 //! scorecard and what each open box would score for the current dice, and
 //! each phone gets the same table plus its own buttons.
 

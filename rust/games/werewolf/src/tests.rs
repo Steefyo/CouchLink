@@ -363,7 +363,7 @@ fn rematch_deals_again() {
 
 #[test]
 fn public_view_never_holds_living_roles() {
-    // Swapping the roles of living players must not change what the TV sees,
+    // Swapping the roles of living players must not change what the main screen sees,
     // nor what an uninvolved living villager's phone sees.
     // (players, role swaps, an uninvolved living villager)
     for (n, swaps, watcher) in [(5, vec![("a", "b")], "d"), (7, vec![("a", "e"), ("c", "d")], "f")] {
@@ -396,7 +396,7 @@ fn public_view_never_holds_living_roles() {
         assert_eq!(serde_json::to_string(&Werewolf::public_view(&t)).unwrap(), before_tv, "{n}: TV leaks a role");
         assert_eq!(serde_json::to_string(&Werewolf::private_view(&t, &watcher)).unwrap(), before_ph, "{n}: phone leaks a role");
 
-        // And directly: no living seat has a role on the TV.
+        // And directly: no living seat has a role on the main screen.
         let v = serde_json::to_value(Werewolf::public_view(&s)).unwrap();
         for p in s.living() {
             assert!(v["seats"][&p]["role"].is_null());

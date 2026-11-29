@@ -1,10 +1,10 @@
 # Trivia
 
-**1–8 players.** A quiz show: the question and four colour-coded answers go up on the TV, your phone is the buzzer. Right answers score, the fastest right answers score more.
+**1–8 players.** A quiz show: the question and four colour-coded answers go up on the main screen, your phone is the buzzer. Right answers score, the fastest right answers score more.
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: a revealed question with the right answer lit, who picked what, and points arriving on the leaderboard" width="420"> | <img src="tv-day.png" alt="The TV by day: the same reveal on a light lavender stage" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: a revealed question with the right answer lit, who picked what, and points arriving on the leaderboard" width="420"> | <img src="tv-day.png" alt="The main screen by day: the same reveal on a light lavender stage" width="420"> |
 
 <p>
   <img src="phone-answer.png" alt="A phone with four big coloured answer buttons, each with its shape and answer text" width="200">
@@ -12,7 +12,7 @@
   <img src="phone-answer-night.png" alt="The answer buttons in night mode" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
 The question, big, with its category and four answers in coloured slots, each with its own shape (▲ ◆ ● ■) so colour-blind players can follow. A countdown ring runs for 20 seconds as a pacing aid, and a row of avatars lights up as players lock in ("2 of 3"). At the reveal the right answer stays lit and the others dim, every answer shows who picked it and how many, the fastest right answer is called out, and the points fly onto the leaderboard beside the question. Between questions a full scoreboard reshuffles, with each player's gain and how many places they moved. At the end a podium with confetti. Bot seats show a 🤖 avatar.
 
@@ -31,7 +31,7 @@ The question, big, with its category and four answers in coloured slots, each wi
 - Everyone answers once; the first tap counts. The reveal comes when everyone has answered, or when the host taps **Reveal now**.
 - A right answer scores 100. The first three right answers, in the order they came in, earn a speed bonus of +50, +30 and +15. Wrong or missing answers score 0.
 - Highest total after the last question wins; ties share the win. A rematch brings questions not asked yet in this room.
-- The rules never read a clock: the countdown on the TV is only for pace.
+- The rules never read a clock: the countdown on the main screen is only for pace.
 
 ## Bots
 

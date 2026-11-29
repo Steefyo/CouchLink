@@ -1,10 +1,10 @@
 # Snakes & Ladders
 
-**2–6 players.** A new random board every game. Your phone is the die: tap it to roll, then watch your token hop, climb and slide on the TV.
+**2–6 players.** A new random board every game. Your phone is the die: tap it to roll, then watch your token hop, climb and slide on the main screen.
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: a token rides a snake or a ladder while the banner announces it" width="420"> | <img src="tv-day.png" alt="The TV by day: the same moment, with the die, the players and the latest rolls" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: a token rides a snake or a ladder while the banner announces it" width="420"> | <img src="tv-day.png" alt="The main screen by day: the same moment, with the die, the players and the latest rolls" width="420"> |
 
 <p>
   <img src="phone-roll.png" alt="A phone whose turn it is: a big die to tap and what each roll would do" width="200">
@@ -12,14 +12,14 @@
   <img src="phone-roll-night.png" alt="The rolling phone in night mode" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
 The board with every snake, ladder and token, and a start lane underneath. The side panel shows the die, what just happened, each player's square, progress and scramble tokens, and the latest rolls. On a turn, the squares the current player can reach light up in their colour. When a roll comes in, the die tumbles, the token hops square by square, and a snake or ladder takes over: a banner announces the bite or the climb while the token slides down the snake's body or up the ladder. Scrambles fade the old snakes and ladders out and the new ones in.
 
 ## On your phone
 
 - **Options (first player):** how many snakes and ladders, bounce back or exact roll at 100, scramble tokens each, auto-scramble every few rounds. **Draw another board** until you like it, then **Start**. Everyone else sees the options as they change.
-- **Your turn:** tap the big die (or the Roll button, or shake the phone where the browser allows it). It tumbles until the TV's die lands. Below it, every face shows where it would take you, with ladders, snakes and the winning roll marked. **Scramble the board, then roll** spends a token.
+- **Your turn:** tap the big die (or the Roll button, or shake the phone where the browser allows it). It tumbles until the main screen's die lands. Below it, every face shows where it would take you, with ladders, snakes and the winning roll marked. **Scramble the board, then roll** spends a token.
 - **Their turn:** your square, ladders climbed, snake bites and tokens left. A snake bite gives a long buzz; a ladder a happy double buzz.
 - **Game over:** **Rematch** on any phone (same options, new board, the next player starts), or **Change options** on the first player's phone.
 

@@ -1,10 +1,10 @@
 # Texas Hold'em
 
-**2–8 players.** No-limit poker. Your two secret cards and your chips live on your phone; the flop, the pots and every stack are on the TV.
+**2–8 players.** No-limit poker. Your two secret cards and your chips live on your phone; the flop, the pots and every stack are on the main screen.
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: an all-in showdown with both hands turned over, the board run out and the pot going to the winner" width="420"> | <img src="tv-day.png" alt="The TV by day: the same showdown on the felt" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: an all-in showdown with both hands turned over, the board run out and the pot going to the winner" width="420"> | <img src="tv-day.png" alt="The main screen by day: the same showdown on the felt" width="420"> |
 
 <p>
   <img src="phone-raise.png" alt="A phone sizing a pot-sized raise with the slider and quick buttons" width="200">
@@ -12,7 +12,7 @@
   <img src="phone-result-night.png" alt="A phone in night mode after the showdown" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
 An oval felt with a seat for every player: name, stack, what they did last (call, raise, fold, all-in), the dealer button and the blinds, and two face-down cards while they are in the hand. Bets sit in front of each seat; the community cards, the pot and any side pots sit in the middle, with whose turn it is and how much they need to call. Folded players fade out and the seat to act glows. The flop, turn and river slide in and turn over. At the showdown the remaining hands flip one by one with their names; after an all-in the board then runs out street by street, slowly. The winning cards light up, the pot slides to the winner and their stack counts up. The blinds and when they next go up are in the corner.
 
@@ -20,7 +20,7 @@ An oval felt with a seat for every player: name, stack, what they did last (call
 
 - **Your cards:** two cards, face down. Hold them to peek, with your best hand named; let go and they turn back over. The board is repeated below them.
 - **Your turn:** the phone buzzes and shows the price to call. **Fold**, **Check** or **Call**, or set a bet with the slider, the − / + steppers (one big blind each) or the quick buttons (Min, ½ pot, Pot, All-in) and tap **Bet** / **Raise to**.
-- **After the hand:** the result appears once the TV has played the showdown; a win buzzes the phone. Tap **Next hand** to be dealt in. When the game is over, **Rematch** starts everyone again at 1,000.
+- **After the hand:** the result appears once the main screen has played the showdown; a win buzzes the phone. Tap **Next hand** to be dealt in. When the game is over, **Rematch** starts everyone again at 1,000.
 
 ## Rules
 

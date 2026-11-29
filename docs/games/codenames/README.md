@@ -4,7 +4,7 @@
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: the 25 words, Orange's clue and both teams" width="420"> | <img src="tv-day.png" alt="The TV by day: the 25 words, Orange's clue and both teams" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: the 25 words, Orange's clue and both teams" width="420"> | <img src="tv-day.png" alt="The main screen by day: the 25 words, Orange's clue and both teams" width="420"> |
 
 <p>
   <img src="phone-key.png" alt="A spymaster's phone: the key and a clue being typed" width="200">
@@ -13,9 +13,9 @@
   <img src="phone-words.png" alt="A phone pasting its own word list and choosing Mine only" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
-The 25 words, with flipped cards in their colour. Above them, the current clue in big letters and how many guesses are left; at the sides, each team with the words it still has to find, its spymaster and guessers, and its clues so far. Guessers' votes gather on the cards as small dots in their colours, and a card flips when the team agrees. Finding the assassin darkens the whole screen. When the round ends the TV shows the full key.
+The 25 words, with flipped cards in their colour. Above them, the current clue in big letters and how many guesses are left; at the sides, each team with the words it still has to find, its spymaster and guessers, and its clues so far. Guessers' votes gather on the cards as small dots in their colours, and a card flips when the team agrees. Finding the assassin darkens the whole screen. When the round ends the main screen shows the full key.
 
 ## On your phone
 
@@ -38,12 +38,12 @@ Before a round, on the team screen, any phone can tap **Word list** and paste it
 - Separate words with commas, spaces or new lines. When the text has commas, semicolons or new lines, each piece between them is one entry and may be a short phrase (`ice cream, hot dog`); text without any of those is split on spaces.
 - Each entry is trimmed and lower-cased, with 2 to 20 characters: letters (any alphabet, accents too), with single spaces or hyphens between them (`t-rex`). Anything else is skipped, and the phone says how many and which. Duplicates are dropped, ignoring case. At most 400 words are kept.
 - Choose **Built-in only** (the game's own list; this forgets the pasted words), **Mine only** (deal only from your words; needs at least 25) or **Mix** (up to 13 of your words, the rest built-in). Then tap **Use this list**.
-- The TV shows which list is in use and how many words it has, never the words themselves; nor do the other phones. Words appear only when they are dealt.
+- The main screen shows which list is in use and how many words it has, never the words themselves; nor do the other phones. Words appear only when they are dealt.
 - The room keeps the list for **Rematch** and **Change teams**. Your phone remembers what you last pasted, so you can send it again in the next game.
 - After a rematch the deal prefers words from the list that were not on the last board; a list of exactly 25 deals the same words again in new places.
 - Clue rules work the same on custom words. A phrase also blocks its parts and its joined form: with `ice cream` on the board, `cream`, `creams`, `ice` and `icecream` are not allowed.
 
-<img src="tv-words.png" alt="The TV before the deal: Ann's list, 30 words, and no words shown" width="420">
+<img src="tv-words.png" alt="The main screen before the deal: Ann's list, 30 words, and no words shown" width="420">
 
 ## Bots
 

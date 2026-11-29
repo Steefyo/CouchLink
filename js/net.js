@@ -1,6 +1,6 @@
 // CouchLink networking.
 //
-// The TV is the host and owns all game state. Phones are thin controllers:
+// The main screen is the host and owns all game state. Phones are thin controllers:
 // they send actions and render whatever the host tells them.
 //
 // Two transports share one interface:

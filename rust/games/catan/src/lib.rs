@@ -1,4 +1,4 @@
-//! Catan. The TV shows the island, the dice, the robber and each player's
+//! Catan. The main screen shows the island, the dice, the robber and each player's
 //! public points and card counts. Each phone holds that player's resource
 //! and development cards and lists every legal build.
 //!
@@ -305,7 +305,7 @@ pub struct Offer {
     pub declined: Vec<usize>,
 }
 
-/// What the current player is picking a spot for on their phone, so the TV
+/// What the current player is picking a spot for on their phone, so the main screen
 /// can light up the legal spots.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Aim {
@@ -788,7 +788,7 @@ pub enum Action {
     CancelOffer,
     Accept,
     Decline,
-    /// Tell the TV what the phone is picking a spot for (or `what: null`).
+    /// Tell the main screen what the phone is picking a spot for (or `what: null`).
     Aim { #[serde(default)] what: Option<String>, #[serde(default)] spot: Option<usize> },
     EndTurn,
     Rematch,
@@ -1217,7 +1217,7 @@ pub struct PublicSeat {
     pub vp_cards: Option<u32>,
 }
 
-/// Spots the TV lights up: the current player's legal choices.
+/// Spots the main screen lights up: the current player's legal choices.
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Highlight {
     pub verts: Vec<usize>,

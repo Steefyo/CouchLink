@@ -13,17 +13,17 @@ const errorsOf = (s) => s.logs().split('\n').filter((l) => /\[(exception|error)\
 const canThrow = (p) => p.eval(`!!document.querySelector('[data-hand]:not([disabled])')`);
 const canPredict = (p) => p.eval(`!!document.querySelector('[data-predict]:not([disabled])') && !document.querySelector('.rps-pred.on')`);
 
-/** The TV's live match shows only "locked in", never a hand, before both have thrown. */
+/** The main screen's live match shows only "locked in", never a hand, before both have thrown. */
 async function tvHidesPicks(tv) {
   const r = await tv.eval(`(() => ({
     hands: document.querySelectorAll('.rps-stage .rps-hand, .rps-stage .rps-words').length,
     locked: document.querySelectorAll('.rps-duel .rps-side.locked').length,
   }))()`);
-  assert.equal(r.hands, 0, 'no hand on the TV before both have thrown');
-  assert.equal(r.locked, 1, 'the TV shows one player locked in');
+  assert.equal(r.hands, 0, 'no hand on the main screen before both have thrown');
+  assert.equal(r.locked, 1, 'the main screen shows one player locked in');
 }
 
-/** Freezes the TV's clock so a reveal can be photographed in both modes. */
+/** Freezes the main screen's clock so a reveal can be photographed in both modes. */
 const freeze = (tv) => tv.eval(`(() => { window.__now = Date.now; const t = Date.now(); Date.now = () => t; })()`);
 const thaw = (tv) => tv.eval(`(() => { if (window.__now) Date.now = window.__now; })()`);
 

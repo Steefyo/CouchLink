@@ -442,7 +442,7 @@ fn views_never_hold_the_rng() {
     let mut s = game(3);
     bet(&mut s, "a", "red", 100);
     let p = serde_json::to_string(&Roulette::public_view(&s)).unwrap();
-    assert!(!p.contains("rng") && !p.contains("\"s\""), "the next spin can't be predicted from the TV");
+    assert!(!p.contains("rng") && !p.contains("\"s\""), "the next spin can't be predicted from the main screen");
     for pid in ["a", "b", "zed"] {
         let m = serde_json::to_string(&Roulette::private_view(&s, pid)).unwrap();
         assert!(!m.contains("rng"));

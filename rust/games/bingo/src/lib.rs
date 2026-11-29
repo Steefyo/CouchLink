@@ -4,10 +4,10 @@
 //! A round has two prizes: first a line (any row, column or diagonal), then
 //! a full house (the whole card). The caller (the first seat) draws each
 //! ball. Players daub their own cards and claim; a valid claim freezes the
-//! game while the TV checks the card, then the caller continues. A false
+//! game while the main screen checks the card, then the caller continues. A false
 //! claim benches the claimer for the next three balls.
 //!
-//! The TV sees the called balls only: the ball order stays hidden, and a
+//! The main screen sees the called balls only: the ball order stays hidden, and a
 //! card becomes public only when it is claimed.
 
 use std::collections::BTreeMap;
@@ -19,7 +19,7 @@ pub const BALLS: usize = 75;
 pub const FREE: usize = 12;
 /// Balls a false claimer has to wait before claiming again.
 pub const BENCH: usize = 3;
-/// Bot caller: ticks it waits after a ball, and while the TV checks a card.
+/// Bot caller: ticks it waits after a ball, and while the main screen checks a card.
 const WAIT_CALL: u32 = 2;
 const WAIT_CHECK: u32 = 3;
 
@@ -70,7 +70,7 @@ pub struct Seat {
     pub cards: Vec<Card>,
     /// Daub called numbers automatically.
     pub auto: bool,
-    /// Run by the TV (set by the bot's first action, or a lobby bot).
+    /// Run by the main screen (set by the bot's first action, or a lobby bot).
     pub robot: bool,
     /// May claim again once this many balls are drawn.
     pub bench: usize,
@@ -833,7 +833,7 @@ mod tests {
         act(&mut s, "a", json!({"type": "claim"}));
         assert_eq!(s.phase, Phase::Check);
         call(&mut s, 1);
-        assert_eq!(s.drawn, 5, "frozen while the TV checks");
+        assert_eq!(s.drawn, 5, "frozen while the main screen checks");
         act(&mut s, "b", json!({"type": "continue"}));
         assert_eq!(s.phase, Phase::Check, "only the caller continues");
         act(&mut s, "a", json!({"type": "continue"}));

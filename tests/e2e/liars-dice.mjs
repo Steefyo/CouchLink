@@ -25,7 +25,7 @@ async function waitTurn(s, phones, ms = 15000) {
   }
 }
 
-/** Every phone still in taps its cup; the TV moves on to bidding. */
+/** Every phone still in taps its cup; the main screen moves on to bidding. */
 async function rollAll(s, phones) {
   for (const p of phones) {
     await p.until(`document.querySelector('[data-a="roll"]') || document.body.innerText.includes('You are out')`, 15000);
@@ -40,7 +40,7 @@ async function rollAll(s, phones) {
   const phones = s.phones;
   try {
     await s.tv.until(`document.querySelectorAll('.ldc-seat').length === 3`);
-    assert.equal(await facesOnTV(s), 0, 'no dice faces on the TV at the start');
+    assert.equal(await facesOnTV(s), 0, 'no dice faces on the main screen at the start');
 
     // House rule: switch Spot on off and back on before the first round.
     await phones[0].click('[data-rule="0"]');
@@ -92,7 +92,7 @@ async function rollAll(s, phones) {
 
       // The moment: every cup lifts, the matches count up, the verdict lands.
       await s.tv.until(`document.querySelector('.ldc-tv.revealing')`);
-      assert.equal(await facesOnTV(s), totalDice, 'all cups lift on the TV');
+      assert.equal(await facesOnTV(s), totalDice, 'all cups lift on the main screen');
       assert.ok(await s.tv.eval(`+getComputedStyle(document.querySelector('.ldc-verdict')).opacity < 1`), 'the verdict waits for the cups');
       assert.ok(await phones[0].eval(`!document.querySelector('.ldc-ph-verdict')`), 'phones hold the verdict back too');
       await s.tv.until(`getComputedStyle(document.querySelector('.ldc-verdict')).opacity === '1'`, 15000);

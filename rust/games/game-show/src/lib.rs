@@ -1,4 +1,4 @@
-//! Game Show: a quiz board with buzzers. The TV is the studio board, every
+//! Game Show: a quiz board with buzzers. The main screen is the studio board, every
 //! phone is a buzzer and, once you win the buzz, your answer pad.
 //!
 //! Rules:
@@ -61,7 +61,7 @@ pub enum Phase {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Seat {
     pub score: i64,
-    /// Played by the TV (from the lobby, or since it sent a bot-only action).
+    /// Played by the main screen (from the lobby, or since it sent a bot-only action).
     pub bot: bool,
     /// The bot's general knowledge, 0..1.
     pub acc: f64,
@@ -216,7 +216,7 @@ pub struct State {
     /// Clues played this game.
     pub played: u32,
     pub seq: u32,
-    /// Bumped on every winning buzz (the TV flashes).
+    /// Bumped on every winning buzz (the main screen flashes).
     pub buzz_seq: u32,
     /// Bot steps since the phase began: bots wait for it so people get a
     /// fair chance to buzz first.
@@ -526,7 +526,7 @@ impl Game for GameShow {
                 state.seats.get_mut(pid).unwrap().won += 1;
             }
             (Phase::Answer, Action::Buzz) => {
-                // A late buzz: shown on the TV as second, third…
+                // A late buzz: shown on the main screen as second, third…
                 let el = state.eligible();
                 let o = state.open.as_mut().unwrap();
                 if !o.jackpot && el.iter().any(|p| p == pid) && !o.buzzes.iter().any(|p| p == pid) {

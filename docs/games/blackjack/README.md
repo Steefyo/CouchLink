@@ -1,10 +1,10 @@
 # Blackjack
 
-**1–7 players.** Everyone plays against the dealer on the TV. Bet with chips on your phone, then hit, stand, double or split.
+**1–7 players.** Everyone plays against the dealer on the main screen. Bet with chips on your phone, then hit, stand, double or split.
 
 | Night | Day |
 | --- | --- |
-| <img src="tv-night.png" alt="The TV at night: the dealer's up card and hole card above every player's face-up hand" width="420"> | <img src="tv-day.png" alt="The TV by day: the dealer's up card and hole card above every player's face-up hand" width="420"> |
+| <img src="tv-night.png" alt="The main screen at night: the dealer's up card and hole card above every player's face-up hand" width="420"> | <img src="tv-day.png" alt="The main screen by day: the dealer's up card and hole card above every player's face-up hand" width="420"> |
 
 <p>
   <img src="phone-bet.png" alt="A phone placing a bet with chip buttons" width="200">
@@ -12,7 +12,7 @@
   <img src="phone-result-night.png" alt="A phone in night mode showing the result of the hand" width="200">
 </p>
 
-## On the TV
+## On the main screen
 
 The dealer at the top with the up card and a face-down hole card, and every seat along the rail with its cards, total, bet and chips. Like a real table all players' hands are face up. The seat to act is outlined in gold and the banner names it, with the hand total against the dealer's up card. When the last player is done the dealer turns the hole card over slowly, draws, and the results pop up on every hand at once. A small shoe gauge shows how far the shoe has gone and where the cut card sits.
 

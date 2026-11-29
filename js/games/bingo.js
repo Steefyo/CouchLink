@@ -4,7 +4,7 @@
 // Phone: your card(s), tap to daub (or auto-mark), a big BINGO button, and
 // for the caller the Next ball button.
 
-import { esc, onTap, vibrate, colorById, avatar, useGameCss } from '../ui.js';
+import { esc, onTap, vibrate, sound, colorById, avatar, useGameCss } from '../ui.js';
 
 const LETTERS = 'BINGO';
 const FREE = 12;
@@ -26,28 +26,9 @@ function since(key) {
   return now - clocks.get(key);
 }
 
-// A short tone on the TV for claims (quiet if audio is not allowed).
-let audio = null;
-function tone(kind) {
-  try {
-    audio ??= new (window.AudioContext || window.webkitAudioContext)();
-    const t = audio.currentTime;
-    const notes = kind === 'buzz' ? [[110, 0, .55, 'sawtooth']] : [[523, 0, .18, 'triangle'], [659, .16, .18, 'triangle'], [784, .32, .4, 'triangle']];
-    for (const [f, at, len, type] of notes) {
-      const o = audio.createOscillator(), g = audio.createGain();
-      o.type = type; o.frequency.value = f;
-      g.gain.setValueAtTime(.0001, t + at);
-      g.gain.exponentialRampToValueAtTime(kind === 'buzz' ? .12 : .16, t + at + .02);
-      g.gain.exponentialRampToValueAtTime(.0001, t + at + len);
-      o.connect(g).connect(audio.destination);
-      o.start(t + at); o.stop(t + at + len + .05);
-    }
-  } catch { /* no audio */ }
-}
-
-function ball(n, cls = '') {
+function ball(n, cls = '', style = '') {
   if (!n) return `<div class="bn-ball empty ${cls}"><span class="bn-ball-n">?</span></div>`;
-  return `<div class="bn-ball c-${letter(n)} ${cls}"><span class="bn-ball-l">${letter(n)}</span><span class="bn-ball-n">${n}</span></div>`;
+  return `<div class="bn-ball c-${letter(n)} ${cls}"${style ? ` style="${style}"` : ''}><span class="bn-ball-l">${letter(n)}</span><span class="bn-ball-n">${n}</span></div>`;
 }
 
 /** A 5x5 card. opts: marked (bool[25]), line (cells), check (animate the line), missing. */
@@ -68,20 +49,25 @@ function cardGrid(cells, { marked = [], line = [], cls = '', live = false, t = 0
 
 // -------------------------------------------------------------------- TV
 
-let tvBalls = -1;
-let tvRound = 0;
+// The current ball: its key (round-count) and when it was first drawn, so
+// the drop and the glow play once even though the main screen re-renders often.
+let tvBall = null;
+let tvBallAt = -1e9;
 let tvClaim = 0;
 let tvInit = false;
 
 function renderTV(el, v, { players }) {
   useGameCss('bingo');
   const last = v.called[v.called.length - 1];
-  const freshBall = v.round === tvRound && v.called.length > tvBalls && tvBalls >= 0;
-  tvBalls = v.called.length;
-  tvRound = v.round;
+  const ballKey = `${v.round}-${v.called.length}`;
+  if (ballKey !== tvBall) {
+    if (tvBall != null && v.called.length) { tvBallAt = performance.now(); sound('dice'); }
+    tvBall = ballKey;
+  }
+  const ballAge = performance.now() - tvBallAt;
   const claim = v.claim;
   if (claim && claim.seq !== tvClaim) {
-    if (tvInit) tone(claim.ok ? 'win' : 'buzz');
+    if (tvInit) sound(claim.ok ? 'win' : 'lose');
     tvClaim = claim.seq;
   }
   tvInit = true;
@@ -104,7 +90,7 @@ function renderTV(el, v, { players }) {
   const trail = v.called.slice(-6, -1).reverse().map((n) => ball(n, 'mini')).join('');
   const stage = `<section class="bn-stage">
     <div class="bn-prize ${v.prize}">${playing ? `Playing for <b>${PRIZE[v.prize]}</b>` : '<b>Round over</b>'}</div>
-    <div class="bn-ball-wrap">${ball(last, `big ${freshBall ? 'drop' : ''}`)}</div>
+    <div class="bn-ball-wrap">${ball(last, `big ${ballAge < 900 ? 'drop' : ''}`, `--t:${-Math.round(ballAge)}ms`)}</div>
     <div class="bn-count">${v.called.length ? `Ball ${v.called.length} of ${v.total}` : 'No balls yet'}</div>
     ${shout}
     <div class="bn-trail">${trail}</div>
@@ -117,7 +103,8 @@ function renderTV(el, v, { players }) {
     for (let k = 1; k <= 15; k++) {
       const n = r * 15 + k;
       const cls = n === last ? 'last' : calledSet.has(n) ? 'on' : '';
-      board += `<span class="bn-num ${cls}">${n}</span>`;
+      const glow = n === last && ballAge < 4500 ? ` style="--t:${-Math.round(ballAge)}ms"` : '';
+      board += `<span class="bn-num ${cls} ${n === last && ballAge >= 4500 ? 'still' : ''}"${glow}>${n}</span>`;
     }
     board += '</div>';
   }
@@ -163,7 +150,7 @@ function overlay(v, players) {
       return `<div class="bn-over-prize"><div class="bn-over-cap">${PRIZE_TITLE[pr]} · ${ws.map((x) => nameOf(players, x.pid)).join(' & ')} <small>on ball ${w.ball}</small></div>
         ${cardGrid(w.cells, { marked: w.marked, line: pr === 'line' ? w.line : [], cls: 'small done' })}</div>`;
     }).join('');
-    return `<div class="bn-veil"><div class="bn-sheet over">
+    return `<div class="bn-veil" style="--t:${-since('over-' + v.round)}ms"><div class="bn-sheet over">
       <h2>Round ${v.round} is over</h2>
       <div class="bn-over-cards">${cards}</div>
       <div class="bn-standings">${ranked.map((pid) => `<span style="--pc:${colorById(players[pid]?.color).hex}"><i></i>${nameOf(players, pid)}${botMark(players, pid)} <b>★ ${v.seats[pid].score}</b></span>`).join('')}</div>
@@ -202,25 +189,29 @@ function freshRoot(el) {
   return root;
 }
 
-const ui = { tab: 0, buzz: null, oops: null, balls: 0, round: 0, shake: null };
+const ui = { tab: 0, buzz: null, oops: null, balls: null, round: 0 };
 
 function renderPhone(el, v, ctx) {
   useGameCss('bingo');
   const { send, players } = ctx;
   if (v.spectator) {
     const last = v.called[v.called.length - 1];
-    el.innerHTML = `<div class="bn-phone"><p class="muted center">Watching this round on the TV.</p>${last ? `<div class="bn-called">${letter(last)} ${last} was called</div>` : ''}</div>`;
+    el.innerHTML = `<div class="bn-phone"><p class="muted center">Watching this round on the main screen.</p>${last ? `<div class="bn-called">${letter(last)} ${last} was called</div>` : ''}</div>`;
     return;
   }
   const me = players[v.me];
   const last = v.called[v.called.length - 1];
   const called = new Set(v.called);
 
-  // Vibrations: a win, a false claim, a ball on my card.
+  // Sounds and vibrations, once each: a win, a false claim, a new ball
+  // (a chime and a buzz when it is on my card and I mark by hand).
   if (ui.round === v.round) {
-    if (ui.buzz != null && v.buzz > ui.buzz) vibrate([120, 60, 120, 60, 320]);
-    if (ui.oops != null && v.oops > ui.oops) vibrate([450]);
-    if (v.called.length > ui.balls && last && !v.auto && v.cards.some((c) => c.cells.includes(last))) vibrate(35);
+    if (ui.buzz != null && v.buzz > ui.buzz) { vibrate([120, 60, 120, 60, 320], { silent: true }); sound('win'); }
+    if (ui.oops != null && v.oops > ui.oops) { vibrate([450], { silent: true }); sound('lose'); }
+    if (ui.balls != null && v.called.length > ui.balls && last) {
+      if (!v.auto && v.cards.some((c) => c.cells.includes(last))) vibrate(35);
+      else sound('tick');
+    }
   } else ui.tab = 0;
   ui.buzz = v.buzz; ui.oops = v.oops; ui.balls = v.called.length; ui.round = v.round;
   if (ui.tab >= v.cards.length) ui.tab = 0;
@@ -256,13 +247,21 @@ function renderPhone(el, v, ctx) {
     if (v.phase === 'check') callerBox = `<button class="btn primary big bn-wide" data-a="continue">Continue${v.prize === 'line' ? ' to full house' : ''}</button>`;
     else callerBox = `<button class="btn primary big bn-wide bn-next" data-a="call" ${v.can_call ? '' : 'disabled'}>${v.called.length ? 'Next ball' : 'Draw the first ball'}</button>`;
   } else if (v.phase === 'check') {
-    callerBox = `<div class="pill">The TV is checking a card…</div>`;
+    callerBox = `<div class="pill">The main screen is checking a card…</div>`;
   }
 
   const setup = v.can_cards
     ? `<div class="bn-seg"><span>Cards</span>${[1, 2].map((n) => `<button class="${v.cards.length === n ? 'on' : ''}" data-cards="${n}">${n}</button>`).join('')}</div>` : '';
 
+  // My own claim's outcome, until the next claim (or the bench is over).
   let over = '';
+  const c = v.claim;
+  if (c && c.pid === v.me && v.phase !== 'over' && (c.ok ? v.phase === 'check' || v.won : v.bench_left > 0)) {
+    const missing = c.line.filter((i) => !c.marked[i]).length;
+    over = c.ok
+      ? `<div class="bn-result good">BINGO ✓ You win ${PRIZE[c.prize]}! <span>+${c.prize === 'line' ? 1 : 2} ★ · ${v.seats[v.me].score} in total</span></div>`
+      : `<div class="bn-result bad">Not yet: ${missing} number${missing === 1 ? '' : 's'} missing <span>Benched for ${v.bench_left} more ball${v.bench_left === 1 ? '' : 's'}</span></div>`;
+  }
   if (v.phase === 'over') {
     const mine = v.winners.filter((w) => w.pid === v.me);
     over = `<div class="bn-result ${mine.length ? 'good' : ''}">${mine.length ? `You won ${mine.map((w) => PRIZE[w.prize]).join(' and ')}!` : 'No prize this round.'} <span>★ ${v.seats[v.me].score} in total</span></div>`;
@@ -308,7 +307,7 @@ function renderPhone(el, v, ctx) {
 export default {
   id: 'bingo',
   name: 'Bingo',
-  blurb: 'Your card on your phone, the balls on the TV. First to a line, then a full house.',
+  blurb: 'Your card on your phone, the balls on the main screen. First to a line, then a full house.',
   players: [1, 8],
   renderTV,
   renderPhone,

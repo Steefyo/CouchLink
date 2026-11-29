@@ -16,7 +16,7 @@ const has = (tab, sel) => tab.eval(`!!document.querySelector(${JSON.stringify(se
 const errorsIn = (s) => s.logs().split('\n').filter((l) => /\[(exception|error)\]/.test(l));
 
 async function tvClean(s) {
-  // Nothing phone-only ever shows on the TV: no selection, targets or planned routes.
+  // Nothing phone-only ever shows on the main screen: no selection, targets or planned routes.
   assert.equal(await s.tv.eval(`document.querySelectorAll('.ck-board.tv .tgt, .ck-board.tv .sel, .ck-board.tv .can, .ck-board.tv .ck-route.pick').length`), 0);
   const t = await s.tv.text();
   assert.ok(!t.includes('Your move') && !t.includes('You must capture'));
@@ -107,7 +107,7 @@ async function anyMove(phone) {
       await s.tv.until(`[...document.querySelectorAll('.ck-row:not(.head) span')].filter((e) => e.textContent).length === ${11 + i}`);
       await tvClean(s);
     }
-    assert.ok(await has(s.tv, '.ck-route'), 'the last move path shows on the TV');
+    assert.ok(await has(s.tv, '.ck-route'), 'the last move path shows on the main screen');
 
     if (DOCS) {
       // White picks a piece so its phone shows the lit squares.
