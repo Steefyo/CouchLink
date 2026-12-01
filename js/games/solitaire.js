@@ -294,7 +294,9 @@ function renderTV(el, v, ctx) {
   tv.phase = v.phase;
   clockFor(tv.clock, v);
   if (tv.deal !== v.deal) { tv.deal = v.deal; tv.up = new Map(); }
-  const W = el.clientWidth || 1280, H = el.clientHeight || 660;
+  // Sizes below are in 720p pixels; u scales them with the main screen's rem.
+  const u = (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16;
+  const W = el.clientWidth || 1280 * u, H = el.clientHeight || 660 * u;
   let html;
 
   if (v.phase === 'setup') {
@@ -340,9 +342,9 @@ function renderTV(el, v, ctx) {
     const p = v.order[0];
     const b = v.boards[p];
     const fresh = freshCards(tv.up, `${v.deal}:${p}`, b);
-    const sideW = Math.min(300, W * 0.24);
-    const cw = Math.min((W - sideW - 80) / 7.6, (H - 60) / 6.2, 120);
-    const hmax = (H - 60) / cw - 1.4 - 0.3;
+    const sideW = Math.min(300 * u, W * 0.24);
+    const cw = Math.min((W - sideW - 80 * u) / 7.6, (H - 60 * u) / 6.2, 120 * u);
+    const hmax = (H - 60 * u) / cw - 1.4 - 0.3;
     const over = v.phase === 'over';
     const note = b.status === 'won' ? `<div class="so-note won">Solved in ${clock(b.end_ms)}! 🎉</div>`
       : b.status !== 'playing' ? `<div class="so-note out">${STATUS[b.status]} · ${b.home}/52 home</div>`
@@ -364,12 +366,12 @@ function renderTV(el, v, ctx) {
     const n = v.order.length;
     const rows = n <= 3 ? 1 : 2;
     const cols = Math.ceil(n / rows);
-    const sideW = Math.min(260, W * 0.2);
-    const gridW = W - sideW - 48, gridH = H - 70;
-    const boxW = (gridW - (cols - 1) * 14) / cols - 20;
-    const boxH = (gridH - (rows - 1) * 14) / rows - 20;
-    const chrome = 4.6 * 16;
-    let cw = Math.min(boxW / 7.7, (boxH - chrome) / 5.2, 70);
+    const sideW = Math.min(260 * u, W * 0.2);
+    const gridW = W - sideW - 48 * u, gridH = H - 70 * u;
+    const boxW = (gridW - (cols - 1) * 14 * u) / cols - 20 * u;
+    const boxH = (gridH - (rows - 1) * 14 * u) / rows - 20 * u;
+    const chrome = 7.4 * 16 * u; // head, home bar, stats, gaps and padding of a mini card
+    let cw = Math.min(boxW / 7.7, (boxH - chrome) / 5.2, 70 * u);
     const hmax = (boxH - chrome) / cw - 1.4 - 0.25;
     const size = { cw, gap: cw * 0.1, hmax, dg: 0.12, ug: 0.44 };
     const ongoing = v.order.filter((p) => v.boards[p].status === 'playing').length;

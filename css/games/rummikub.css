@@ -76,7 +76,7 @@
 .rk-cap { color: var(--muted); font-size: .95em; font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: .5em; }
 .rk-now { font-size: 1.3em; padding-bottom: .3em; }
 .rk-now b { color: var(--pc, var(--text)); }
-.rk-seats { display: flex; flex-direction: column; gap: .35em; margin-bottom: .6em; }
+.rk-seats { flex: none; display: flex; flex-direction: column; gap: .35em; margin-bottom: .6em; }
 .rk-seat { display: grid; grid-template-columns: auto 1fr auto auto; grid-template-rows: auto auto; column-gap: .6em; align-items: center; padding: .5em .8em; border-radius: 10px; border: 2px solid transparent; font-size: 1.15em; }
 .rk-seat > i { grid-row: 1 / 3; width: .7em; height: .7em; border-radius: 50%; background: var(--pc); }
 .rk-seat .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -88,7 +88,7 @@
 .rk-seat.win .rk-total { color: var(--rk-gold); }
 .rk-stack { display: inline-block; width: .62em; height: .84em; border-radius: .14em; background: var(--rk-tile); border: 1px solid var(--rk-tile-edge); box-shadow: .16em -.14em 0 -.02em var(--rk-tile), .16em -.14em 0 .04em var(--rk-tile-edge); }
 .rk-stack.big { font-size: 1.8em; margin-right: .3em; }
-.rk-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .45em; font-size: 1.02em; color: var(--muted); }
+.rk-log { flex: 0 1 auto; min-height: 0; overflow: hidden; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .45em; font-size: 1.02em; color: var(--muted); }
 .rk-log b { color: var(--text); font-weight: 600; }
 .rk-log li.first { color: var(--text); font-size: 1.12em; }
 .rk-pts { font-weight: 700; color: var(--rk-gold); }

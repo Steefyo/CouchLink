@@ -163,7 +163,7 @@
 .so-timer { display: flex; align-items: baseline; gap: .4rem; }
 .so-timer b { font-family: var(--display); font-size: 2rem; font-variant-numeric: tabular-nums; }
 .so-main { flex: 1; min-height: 0; display: flex; gap: 1rem; }
-.so-grid { flex: 1; min-width: 0; display: grid; gap: 14px; }
+.so-grid { flex: 1; min-width: 0; display: grid; gap: .875rem; }
 .so-mini {
   min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: .35rem; padding: .55rem .65rem .6rem; border-radius: 16px;
   background: var(--so-felt-2); border: 2px solid transparent; border-top: 4px solid var(--pc); overflow: hidden;
