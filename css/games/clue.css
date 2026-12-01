@@ -57,7 +57,7 @@
 .cl-card.k2 { --sc: var(--cl-green); }
 .cl-card::before { content: ''; position: absolute; inset: .3em; border-radius: .55em; border: 1px solid color-mix(in srgb, var(--sc) 25%, transparent); pointer-events: none; }
 .cl-card b { font-family: var(--display); font-size: .95em; line-height: 1.1; }
-.cl-card small { font-size: .68em; color: var(--cl-muted); line-height: 1.1; }
+.cl-card small { font-size: .75em; color: var(--cl-muted); line-height: 1.1; }
 .cl-card.sm { width: 5.6em; height: 7.2em; font-size: .9em; }
 .cl-card.sm small { display: none; }
 .cl-card.big { width: 9.2em; height: 12em; font-size: 1.1em; }
@@ -78,7 +78,7 @@
 
 /* --------------------------------------------------------------------- TV */
 
-.cl-tv { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 24em; gap: 1em; padding: .8em 1em 1em; color: var(--text); }
+.cl-tv { font-size: .88rem; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 24em; gap: 1em; padding: .8em 1em 1em; color: var(--text); }
 .cl-map { position: relative; min-height: 0; display: flex; align-items: center; justify-content: center; }
 .cl-house { width: 100%; height: 100%; overflow: visible; }
 .cl-grounds { fill: var(--cl-grounds); }
@@ -88,14 +88,14 @@
 .cl-len rect { fill: var(--cl-floor); stroke: var(--cl-floor-line); stroke-width: 1.5; }
 .cl-len text { fill: var(--cl-ink); font: 700 12px var(--body); text-anchor: middle; }
 .cl-foyer rect { fill: var(--cl-floor); stroke: var(--cl-floor-line); stroke-width: 2; stroke-dasharray: 6 5; }
-.cl-foyer text { fill: var(--cl-muted); font: 600 13px var(--body); text-anchor: middle; }
+.cl-foyer text { fill: var(--cl-muted); font: 600 15px var(--body); text-anchor: middle; }
 .cl-floor { fill: var(--cl-floor); stroke: var(--cl-floor-line); stroke-width: 2.5; }
 .cl-room.hi .cl-floor { stroke: var(--tc); stroke-width: 5; stroke-dasharray: 10 6; animation: cl-march 1s linear infinite; }
 .cl-room.sugg .cl-floor { stroke: var(--cl-wine); stroke-width: 5; fill: color-mix(in srgb, var(--cl-wine) 10%, var(--cl-floor)); }
 .cl-rname { fill: var(--cl-ink); font: 700 17px var(--display); }
 .cl-ricon { font-size: 20px; text-anchor: end; }
 .cl-pass { fill: var(--cl-brass); opacity: .85; }
-.cl-passtxt { fill: var(--cl-brass); font: 600 11.5px var(--body); text-anchor: middle; }
+.cl-passtxt { fill: var(--cl-brass); font: 600 14px var(--body); text-anchor: middle; }
 .cl-wtok rect { fill: var(--cl-brass-soft); stroke: color-mix(in srgb, var(--cl-brass) 40%, transparent); }
 .cl-wtok { color: var(--cl-brass); }
 .cl-tok { stroke-width: 4; }
@@ -117,17 +117,17 @@
 .cl-die circle { fill: var(--cl-ink); }
 .cl-die.tumble { animation: cl-tumble .9s cubic-bezier(.2, .7, .3, 1) both; }
 .cl-sum { margin-left: auto; text-align: right; }
-.cl-sum small { display: block; color: var(--muted); font-size: .8em; }
+.cl-sum small { display: block; color: var(--muted); font-size: .86em; }
 .cl-sum b { font-family: var(--display); font-size: 2em; line-height: 1; }
 .cl-sum.pop b { animation: cl-pop .5s ease-out both; animation-delay: inherit; }
 .cl-sum.pop { animation: cl-fade .4s ease-out both; }
 
 .cl-sugg { background: var(--surface); border-radius: 14px; padding: .7em .9em; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: .55em; }
-.cl-kicker { font-size: .8em; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 700; }
+.cl-kicker { font-size: .86em; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 700; }
 .cl-cards3 { display: flex; gap: .5em; justify-content: center; font-size: .92em; }
 .cl-card.deal { animation: cl-deal .5s cubic-bezier(.2, .8, .3, 1.2) both; }
 .cl-chain { display: flex; flex-wrap: wrap; gap: .35em; }
-.cl-ch { --pc: var(--muted); display: inline-flex; align-items: center; gap: .35em; border-radius: 999px; padding: .2em .65em .2em .2em; background: var(--surface-2); font-size: .82em; }
+.cl-ch { --pc: var(--muted); display: inline-flex; align-items: center; gap: .35em; border-radius: 999px; padding: .2em .65em .2em .2em; background: var(--surface-2); font-size: .88em; }
 .cl-ch b { font-weight: 700; }
 .cl-ch small { color: var(--muted); }
 .cl-chav { width: 1.7em; height: 1.7em; border-radius: 50%; background: var(--pc); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: .85em; }
@@ -157,7 +157,7 @@
 .cl-av { width: 2em; height: 2em; border-radius: 50%; background: var(--pc); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; flex: none; box-shadow: 0 0 0 2.5px var(--sc); }
 .cl-seat-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
 .cl-seat-t b, .cl-seat-t small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cl-seat-t small { color: var(--muted); font-size: .76em; }
+.cl-seat-t small { color: var(--muted); font-size: .86em; }
 .cl-seat-t small i { display: inline-block; width: .6em; height: .6em; border-radius: 50%; background: var(--sc); margin-right: .3em; }
 .cl-cnt { margin-left: auto; font-weight: 700; font-size: .85em; color: var(--muted); white-space: nowrap; }
 

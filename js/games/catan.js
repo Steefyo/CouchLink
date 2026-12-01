@@ -221,6 +221,16 @@ function statusLine(v, players) {
   }
 }
 
+// The log shows the newest lines that fit: older lines that would be cut off
+// by the side panel are hidden, and shown again when there is room.
+function fitLog(log) {
+  const kids = [...log.children];
+  for (const k of kids) k.hidden = false;
+  const top = log.getBoundingClientRect().top - 1;
+  for (let i = 0; i < kids.length && kids[i].getBoundingClientRect().top < top; i++) kids[i].hidden = true;
+}
+const logWatch = typeof ResizeObserver === 'function' ? new ResizeObserver((es) => es.forEach((e) => fitLog(e.target))) : null;
+
 function renderTV(el, v, { players }) {
   useGameCss('catan');
   const rollT = tvClock('roll', v.roll?.seq);
@@ -282,6 +292,9 @@ function renderTV(el, v, { players }) {
       <div class="ct-log">${v.log.slice(-4).map((l) => `<div>${logLine(l, players)}</div>`).join('')}</div>
     </aside>
   </div>`;
+  const log = el.querySelector('.ct-log');
+  fitLog(log);
+  if (logWatch) { logWatch.disconnect(); logWatch.observe(log); }
 }
 
 // ------------------------------------------------------------------ phone

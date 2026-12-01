@@ -138,11 +138,11 @@
 .bg-bot { flex: none; margin-left: .45em; font: 600 .7rem var(--body); background: var(--surface-2); color: var(--muted); padding: .15em .5em; border-radius: 999px; vertical-align: .2em; }
 .bg-pcard .score { text-align: right; line-height: 1; }
 .bg-pcard .score b { font-family: var(--display); font-size: 2rem; display: block; }
-.bg-pcard .score span { font-size: .75rem; color: var(--muted); }
+.bg-pcard .score span { font-size: .8rem; color: var(--muted); }
 .bg-pcard .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
 .bg-pcard .stats div { background: var(--surface-2); border-radius: 10px; padding: .35rem .5rem; display: flex; flex-direction: column; }
 .bg-pcard .stats b { font-family: var(--display); font-size: 1.3rem; line-height: 1.1; }
-.bg-pcard .stats span { font-size: .72rem; color: var(--muted); }
+.bg-pcard .stats span { font-size: .8rem; color: var(--muted); }
 .bg-pcard .stats .warn { background: color-mix(in srgb, var(--bgm-hit) 18%, var(--surface-2)); }
 .bg-pcard .status { font-weight: 600; font-size: .9rem; color: var(--pc); }
 .bg-pcard:not(.cur) .status { color: var(--muted); }

@@ -54,7 +54,7 @@
   padding: calc(var(--cs) * .16); background: var(--ck-frame); border-radius: calc(var(--cs) * .22);
   box-shadow: 0 2px 4px rgba(0, 0, 0, .18), 0 14px 36px rgba(0, 0, 0, .24);
 }
-.ck-board.tv { --cs: min(calc((100vh - 8rem) / (var(--n) + .32)), calc(50vw / (var(--n) + .32))); }
+.ck-board.tv { --cs: min(calc((100cqh - .6rem) / (var(--n) + .32)), calc(50cqw / (var(--n) + .32))); }
 .ck-board.phone { --cs: min(calc((100vw - 1.6rem) / (var(--n) + .32)), 46px); margin: 0 auto; }
 .ck-board.phone.eight { --cs: min(calc((100vw - 1.6rem) / (var(--n) + .32)), 52px); }
 
@@ -124,7 +124,7 @@
 
 .ck-tv {
   height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center; gap: 2.2vw; padding: 1.2rem 2.2vw; background: var(--table); color: var(--text);
+  align-items: center; gap: 1.75rem; padding: 1.2rem 1.75rem; background: var(--table); color: var(--text); container-type: size; box-sizing: border-box;
 }
 .ck-side { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
 .ck-side:first-child { justify-content: space-between; align-self: stretch; padding: 1.2rem 0; }

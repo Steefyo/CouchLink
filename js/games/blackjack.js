@@ -228,7 +228,7 @@ function renderTV(el, v, { players }) {
       ? `<span class="bj-tick"><span class="bj-was" style="animation-delay:${rd}s">${money(s.chips - back)}</span><span class="bj-now" style="animation-delay:${rd}s">${money(s.chips)}</span></span>`
       : money(s.chips);
     const lift = Math.round(Math.pow(Math.abs(idx - mid), 1.6) * (n > 4 ? 7 : 12));
-    return `<div class="bj-seat ${acting ? 'acting' : ''} ${many > 1 ? `split s${Math.min(many, 4)}` : ''}" style="--pc:${color(pid)}; --lift:${lift}px">
+    return `<div class="bj-seat ${acting ? 'acting' : ''} ${many > 1 ? `split s${Math.min(many, 4)}` : ''}" style="--pc:${color(pid)}; --lift:${(lift / 16).toFixed(2)}rem">
       <div class="bj-hands">${hands || empty}</div>
       <div class="bj-seat-name"><i class="bj-dot"></i><b>${name(pid)}</b>${bot(pid) ? '<span class="bj-bot" title="Bot">🤖</span>' : ''}<span class="bj-purse">${purse}</span></div>
       <div class="bj-seat-foot">${foot}</div>
