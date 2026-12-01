@@ -6,20 +6,22 @@
 //! when everyone has answered, or when the host seat says "Reveal now".
 //!
 //! The host seat is the first seat (`order[0]`). It sets up the quiz (how
-//! many questions, mixed categories or a category pick each round), reveals
-//! early and moves the show on.
+//! many questions, mixed categories or a category pick each round, which
+//! question packs from content/trivia are on), reveals early and moves the
+//! show on.
 //!
 //! Before the quiz any seated player can bring the room's own questions
 //! (see [`custom`]): the quiz then asks only those, or every other
 //! question is one of them. The main screen only shows whose list it is
 //! and how many questions it has, and asks them one by one like the rest.
 
-mod bank;
 pub mod custom;
+pub mod packs;
 
 use std::collections::BTreeMap;
 
-pub use bank::{Cat, Q, BANK, CATS};
+pub use couchlink_content::PackInfo;
+pub use packs::{bank, packs, Cat, Q, CATS};
 pub use custom::{parse_questions, ListMode, OwnQ, Skip, MAX_ENTRIES, MAX_TEXT, MIN_MINE};
 use couchlink_core::{export_game, Game, Player, Rng};
 use serde::{Deserialize, Serialize};
@@ -128,6 +130,9 @@ pub struct State {
     /// Own questions already asked (across rematches).
     #[serde(default)]
     pub used_own: Vec<usize>,
+    /// Ids of the question packs switched on, in display order (at least one).
+    #[serde(default = "packs::default_packs")]
+    pub packs: Vec<String>,
     /// Bumped by every start, so renderers know a new quiz began.
     pub game: u32,
     /// Bumped by every change, for renderers.
@@ -175,14 +180,23 @@ impl State {
 
 // ------------------------------------------------------------------ rules
 
-/// Bank ids of one category.
-fn ids_of(cat: Cat) -> impl Iterator<Item = usize> {
-    BANK.iter().enumerate().filter(move |(_, q)| q.cat == cat).map(|(i, _)| i)
+/// Bank ids of one category, in the packs switched on.
+fn ids_of(state: &State, cat: Cat) -> Vec<usize> {
+    packs::pool(&state.packs).into_iter().filter(|&i| bank()[i].cat == cat).collect()
 }
 
-/// Categories other than the last one, so mixed questions keep changing.
+/// Categories with questions in the packs switched on.
+fn live_cats(state: &State) -> Vec<Cat> {
+    let pool = packs::pool(&state.packs);
+    CATS.iter().copied().filter(|&c| pool.iter().any(|&i| bank()[i].cat == c)).collect()
+}
+
+/// Categories other than the last one, so mixed questions keep changing
+/// (unless the packs on have only that one).
 fn fresh_cats(state: &State) -> Vec<Cat> {
-    CATS.iter().copied().filter(|c| Some(*c) != state.last_cat).collect()
+    let live = live_cats(state);
+    let fresh: Vec<Cat> = live.iter().copied().filter(|c| Some(*c) != state.last_cat).collect();
+    if fresh.is_empty() { live } else { fresh }
 }
 
 fn begin_question(state: &mut State) {
@@ -221,17 +235,18 @@ fn ask(state: &mut State, cat: Option<Cat>) {
             cats[state.rng.below(cats.len())]
         }
     };
-    let mut open: Vec<usize> = ids_of(cat).filter(|i| !state.used.contains(i)).collect();
+    let all = ids_of(state, cat);
+    let mut open: Vec<usize> = all.iter().copied().filter(|i| !state.used.contains(i)).collect();
     if open.is_empty() {
         // Every question of this category has been asked: start it over.
-        state.used.retain(|i| BANK[*i].cat != cat);
-        open = ids_of(cat).collect();
+        state.used.retain(|i| bank()[*i].cat != cat);
+        open = all;
     }
     let id = open[state.rng.below(open.len())];
     state.used.push(id);
     let mut perm = [0usize, 1, 2, 3];
     state.rng.shuffle(&mut perm);
-    let answers = perm.map(|i| BANK[id].a[i].to_string()).to_vec();
+    let answers = perm.map(|i| bank()[id].a[i].to_string()).to_vec();
     let correct = perm.iter().position(|&i| i == 0).unwrap() as u8;
     state.cur = Some(Asked { id, cat, answers, correct, own: None });
     state.last_cat = Some(cat);
@@ -317,6 +332,16 @@ fn start(state: &mut State) {
 
 /// How likely a bot seat knows the answer to a question in `cat`: a skill
 /// of its own between 55% and 75%, give or take 10% by category.
+/// Switches question packs on: at least one, with enough questions for a quiz.
+fn set_packs(state: &mut State, ids: &[String]) {
+    let on = couchlink_content::select(packs(), ids);
+    if on.is_empty() || packs::pool(&on).len() < MIN_MINE {
+        return;
+    }
+    state.packs = on;
+    state.seq += 1;
+}
+
 /// Sets the room's list, or changes nothing if it is too short for `mode`.
 fn set_list(state: &mut State, pid: &str, mode: ListMode, text: &str) {
     let (own, bad) = if mode == ListMode::Builtin { (vec![], vec![]) } else { parse_questions(text) };
@@ -360,6 +385,8 @@ pub enum Action {
         #[serde(default)]
         pick: Option<bool>,
     },
+    /// Host, during setup: the question packs switched on (at least one).
+    Packs { ids: Vec<String> },
     /// Host, during setup.
     Start,
     /// Anyone, during setup: the room's own questions. `text` is the
@@ -426,6 +453,7 @@ impl Game for Trivia {
             list_by: None,
             skipped: 0,
             used_own: vec![],
+            packs: packs::default_packs(),
             game: 0,
             seq: 0,
             rng: Rng::new(seed),
@@ -450,6 +478,7 @@ impl Game for Trivia {
                     state.pick_mode = p;
                 }
             }
+            (Phase::Setup, Action::Packs { ids }) if host => return set_packs(state, &ids),
             (Phase::Setup, Action::Start) if host => start(state),
             (Phase::Setup, Action::Custom { mode, text }) => return set_list(state, pid, mode, &text),
             (Phase::Pick, Action::Pick { cat }) => {
@@ -542,7 +571,7 @@ impl Game for Trivia {
 
     fn public_view(state: &State) -> Public {
         let question = state.cur.as_ref().map(|c| PubQuestion {
-            text: c.own.as_ref().map_or_else(|| BANK[c.id].q.to_string(), |o| o.q.clone()),
+            text: c.own.as_ref().map_or_else(|| bank()[c.id].q.to_string(), |o| o.q.clone()),
             cat: c.cat,
             answers: c.answers.clone(),
             own: c.own.is_some(),
@@ -571,6 +600,7 @@ impl Game for Trivia {
                 (p.clone(), PubScore { points: s.points, right: s.right, gain: s.gain, rank: state.rank(p), prev_rank: s.prev_rank })
             })
             .collect();
+        let built = packs::pool(&state.packs).len();
         Public {
             phase: state.phase,
             order: state.order.clone(),
@@ -589,12 +619,13 @@ impl Game for Trivia {
             picker: state.picker.clone(),
             choices: state.choices.clone(),
             winners: state.winners(),
+            packs: couchlink_content::infos(packs(), &state.packs, |p| p.questions.len()),
             list: ListInfo {
                 mode: state.mode,
                 size: match state.mode {
-                    ListMode::Builtin => BANK.len(),
+                    ListMode::Builtin => built,
                     ListMode::Mine => state.own.len(),
-                    ListMode::Mix => BANK.len() + state.own.len(),
+                    ListMode::Mix => built + state.own.len(),
                 },
                 custom: state.own.len(),
                 by: state.list_by.clone(),
@@ -685,6 +716,8 @@ pub struct Public {
     pub picker: Option<String>,
     pub choices: Vec<Cat>,
     pub winners: Vec<String>,
+    /// The question packs (names and counts only), and which are on.
+    pub packs: Vec<PackInfo>,
     pub list: ListInfo,
 }
 

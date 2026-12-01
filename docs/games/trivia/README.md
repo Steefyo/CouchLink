@@ -36,6 +36,10 @@ The question, big, with its category and four answers in coloured slots, each wi
 - Highest total after the last question wins; ties share the win. A rematch brings questions not asked yet in this room.
 - The rules never read a clock: the countdown on the main screen is only for pace.
 
+## Card packs
+
+The built-in questions live in [content/trivia](../../../content/trivia) as JSON packs (see [content/README.md](../../../content/README.md)); today there is one, the **Base set** of 287 questions. When there is more than one pack, the host's phone gets a toggle for each in the setup (at least one stays on) and the main screen lists the packs that are on and the number of questions. With **Mix** your own questions are asked alongside the packs that are on; **Mine only** ignores the packs.
+
 ## Your own questions
 
 Before the quiz any phone can tap **Your own questions** and paste a list, one question per line:
@@ -48,7 +52,7 @@ Family | Who makes the best pancakes? | Grandad | Mum | Dad
 
 Each line is the question, the right answer and 2 or 3 wrong answers, separated by `|`, optionally after a category. With a category and only two wrong answers, end the question with `?` so it is not read as a question with three wrong answers. Lines starting with `#` are comments. The phone counts the good questions as you type and lists skipped lines with the reason (missing answers, two answers the same, a repeat, too long). Up to 500 questions are kept. Then pick:
 
-- **Built-in only:** the quiz's own questions.
+- **Built-in only:** the quiz's own questions, from the packs that are on.
 - **Mine only:** only your questions (at least 5). There is no category pick, and the quiz can't be longer than the list.
 - **Mix:** every other question is one of yours.
 
@@ -63,7 +67,7 @@ Bot seats model knowledge: each bot has its own accuracy between 55% and 75%, nu
 | Part | Where |
 | --- | --- |
 | Rules (Rust → wasm) | [rust/games/trivia](../../../rust/games/trivia/src/lib.rs) |
-| Question bank | [rust/games/trivia/src/bank.rs](../../../rust/games/trivia/src/bank.rs) |
+| Question bank (packs) | [content/trivia](../../../content/trivia) |
 | TV and phone renderers | [js/games/trivia.js](../../../js/games/trivia.js) |
 | Play-through | [tests/e2e/trivia.mjs](../../../tests/e2e/trivia.mjs) |
 

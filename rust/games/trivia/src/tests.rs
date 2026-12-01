@@ -39,9 +39,9 @@ fn bots(n: usize) -> Vec<Player> {
 
 #[test]
 fn bank_is_sane() {
-    assert!(BANK.len() >= 250, "only {} questions", BANK.len());
+    assert!(bank().len() >= 250, "only {} questions", bank().len());
     let mut texts = BTreeSet::new();
-    for (i, q) in BANK.iter().enumerate() {
+    for (i, q) in bank().iter().enumerate() {
         assert!(!q.q.trim().is_empty(), "#{i} empty question");
         assert!(q.q.ends_with('?'), "#{i} {:?} is not a question", q.q);
         assert!(texts.insert(q.q.to_lowercase()), "duplicate question {:?}", q.q);
@@ -50,7 +50,7 @@ fn bank_is_sane() {
         assert!(q.a.iter().all(|a| !a.trim().is_empty() && a.len() <= 40), "#{i} {:?} answer too long or empty", q.q);
     }
     for cat in CATS {
-        let n = BANK.iter().filter(|q| q.cat == cat).count();
+        let n = bank().iter().filter(|q| q.cat == cat).count();
         assert!(n >= 25, "{cat:?} has only {n} questions");
     }
 }
@@ -63,9 +63,9 @@ fn answers_are_shuffled_and_correct_index_is_right() {
         act(&mut s, "a", json!({"type": "start"}));
         let cur = s.cur.clone().unwrap();
         assert!(cur.correct < 4);
-        assert_eq!(cur.answers[cur.correct as usize], BANK[cur.id].a[0], "correct index points at the right answer");
+        assert_eq!(cur.answers[cur.correct as usize], bank()[cur.id].a[0], "correct index points at the right answer");
         let mut a: Vec<&str> = cur.answers.iter().map(String::as_str).collect();
-        let mut b: Vec<&str> = BANK[cur.id].a.to_vec();
+        let mut b: Vec<&str> = bank()[cur.id].a.iter().map(String::as_str).collect();
         a.sort();
         b.sort();
         assert_eq!(a, b, "same four answers");
@@ -219,7 +219,7 @@ fn round_flow_to_the_end_and_rematch() {
     uniq.dedup();
     assert_eq!(uniq.len(), 5, "no repeats within a quiz");
     // Mixed categories change every question.
-    let cats: Vec<Cat> = asked.iter().map(|&i| BANK[i].cat).collect();
+    let cats: Vec<Cat> = asked.iter().map(|&i| bank()[i].cat).collect();
     assert!(cats.windows(2).all(|w| w[0] != w[1]), "{cats:?}");
 
     act(&mut s, "b", json!({"type": "rematch"}));
@@ -292,7 +292,7 @@ fn pick_mode_rotates_the_picker() {
         act(&mut s, &picker, json!({"type": "pick", "cat": cat}));
         assert_eq!(s.phase, Phase::Question);
         assert_eq!(s.cur.as_ref().unwrap().cat, cat);
-        assert_eq!(BANK[s.cur.as_ref().unwrap().id].cat, cat);
+        assert_eq!(bank()[s.cur.as_ref().unwrap().id].cat, cat);
         act(&mut s, "a", json!({"type": "reveal"}));
         act(&mut s, "a", json!({"type": "next", "q": i}));
         act(&mut s, "a", json!({"type": "next", "q": i}));
@@ -724,4 +724,74 @@ fn bots_play_whole_quizzes_on_own_questions() {
             assert!(!s.winners().is_empty());
         }
     }
+}
+
+
+// ------------------------------------------------------------------ packs
+
+fn ids(v: &[&str]) -> Vec<String> {
+    v.iter().map(|s| s.to_string()).collect()
+}
+
+#[test]
+fn every_pack_parses_with_no_duplicates() {
+    let files = couchlink_content::pack_list(packs::PACKS_JSON).unwrap();
+    assert_eq!(files, packs::PACK_FILES.iter().map(|f| f.0).collect::<Vec<_>>());
+    let all: Vec<packs::Pack> = couchlink_content::parse_all(packs::PACK_FILES).unwrap();
+    assert_eq!(all.len(), packs().len(), "every pack loads");
+    assert!(all.iter().any(|p| p.default), "a pack is on by default");
+    for p in &all {
+        assert!(p.questions.len() >= MIN_MINE, "{} is big enough to play on its own", p.id);
+        let dup = couchlink_content::duplicates(p.questions.iter().map(|q| &q.question));
+        assert!(dup.is_empty(), "{}: duplicates {dup:?}", p.id);
+    }
+    let dup = couchlink_content::duplicates(bank().iter().map(|q| &q.q));
+    assert!(dup.is_empty(), "across packs: {dup:?}");
+}
+
+/// The questions as they were before they moved to content/trivia: the
+/// default packs ask exactly the same bank.
+#[test]
+fn default_packs_are_the_old_bank() {
+    let counts: Vec<(String, usize)> = packs().iter().map(|p| (p.id.clone(), p.questions.len())).collect();
+    assert_eq!(counts, vec![("base".to_string(), 287)]);
+    assert_eq!(bank().len(), 287);
+    assert_eq!(packs::pool(&packs::default_packs()), (0..287).collect::<Vec<_>>());
+    assert_eq!(bank()[0].q, "How many sides does a hexagon have?");
+    assert_eq!(bank()[286].q, "What does \"URL\" stand for?");
+    assert_eq!(fresh(3).packs, packs::default_packs());
+    assert_eq!(packs::default_packs(), ids(&["base"]));
+}
+
+#[test]
+fn host_toggles_packs() {
+    let mut s = fresh(3);
+    let all = packs::default_packs();
+    let seq = s.seq;
+    act(&mut s, "b", json!({"type": "packs", "ids": []}));
+    act(&mut s, "a", json!({"type": "packs", "ids": []}));
+    act(&mut s, "a", json!({"type": "packs", "ids": ["nope"]}));
+    assert_eq!((s.packs.clone(), s.seq), (all.clone(), seq), "not the host, no pack left, or unknown packs: nothing changes");
+    act(&mut s, "b", json!({"type": "packs", "ids": ["base"]}));
+    assert_eq!(s.seq, seq, "only the host picks packs");
+    act(&mut s, "a", json!({"type": "packs", "ids": ["base", "nope", "base"]}));
+    assert_eq!((s.packs.clone(), s.seq), (ids(&["base"]), seq + 1), "known packs once, in display order");
+    let v = Trivia::public_view(&s);
+    assert_eq!(v.packs.len(), packs().len());
+    assert!(v.packs.iter().all(|p| p.on == s.packs.contains(&p.id)));
+    assert_eq!(v.packs[0].count, 287);
+    assert_eq!(v.list.size, 287);
+    act(&mut s, "a", json!({"type": "start"}));
+    let seq = s.seq;
+    act(&mut s, "a", json!({"type": "packs", "ids": ["base"]}));
+    assert_eq!(s.seq, seq, "only during setup");
+}
+
+#[test]
+fn packs_combine_with_own_questions() {
+    let s = own_state(2, "mix");
+    assert_eq!(Trivia::public_view(&s).list.size, packs::pool(&s.packs).len() + 6);
+    let mut s = own_state(2, "mine");
+    act(&mut s, "a", json!({"type": "packs", "ids": ["base"]}));
+    assert_eq!(Trivia::public_view(&s).list.size, 6, "Mine only ignores the packs");
 }

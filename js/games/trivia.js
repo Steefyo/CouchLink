@@ -15,6 +15,7 @@
 // answered, or when the host seat taps "Reveal now".
 
 import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
+import { packToggles, bindPackToggles, packChips } from '../packs.js';
 
 const SHAPES = ['▲', '◆', '●', '■'];
 const SLOT = ['Red', 'Blue', 'Yellow', 'Green'];
@@ -213,7 +214,7 @@ function renderTV(el, v, ctx) {
         <div class="tq-opt"><small>Categories</small><b>${v.list.mode === 'mine' ? 'Your own' : v.pick_mode ? 'Pick each round' : 'Mixed'}</b></div>
         <div class="tq-opt"><small>Scoring</small><b>100 <em>+50 · +30 · +15 fastest</em></b></div>
       </div>
-      <div class="tq-list">Questions: ${listLine(v.list, W)}</div>
+      <div class="tq-list">Questions: ${listLine(v.list, W)}${v.list.mode === 'mine' ? '' : ` ${packChips(v.packs)}`}</div>
       ${v.list.mode === 'mine' ? '' : `<div class="tq-cats">${catChips}</div>`}
       <div class="tq-seats">${v.order.map((p) => `<span class="tq-seat" style="--pc:${W.color(p)}">${av(players, p)}<b>${W.name(p)}</b></span>`).join('')}</div>
     </div>`;
@@ -349,12 +350,14 @@ function renderPhone(el, v, ctx) {
           <button class="${v.pick_mode ? '' : 'on'}" data-pick="0">Mixed</button>
           <button class="${v.pick_mode ? 'on' : ''}" data-pick="1">Pick each round</button></div>
           <p class="muted small">${v.pick_mode ? 'Each round a player picks one of three categories.' : 'Questions mix all ten categories.'}${v.list.mode === 'mix' ? ' Every other question is from your own list.' : ''}</p></div>`}
+        ${packToggles(v.packs, { unit: 'question', off: v.list.mode === 'mine', note: 'not used with “Mine only”' })}
         </div>
         ${listRow}
         <button class="btn primary big tq-go" data-a="start">Start the quiz</button>`;
     } else {
       body = `<div class="tq-card"><h2>Get ready</h2><p class="muted"><b>${W.name(v.host)}</b> is setting up: ${v.count} questions, ${v.list.mode === 'mine' ? 'all your own' : v.pick_mode ? 'a category pick each round' : 'mixed categories'}.</p>
-        <p class="muted small">Answer on this phone. Right answers score 100, and the fastest right answers get +50, +30 and +15.</p></div>
+        <p class="muted small">Answer on this phone. Right answers score 100, and the fastest right answers get +50, +30 and +15.</p>
+        ${v.list.mode === 'mine' ? '' : packChips(v.packs)}</div>
         ${listRow}`;
     }
   } else if (v.phase === 'pick') {
@@ -422,6 +425,7 @@ function renderPhone(el, v, ctx) {
     renderPhone(el.parentNode, v, ctx);
   });
   onTap(el, '[data-count]', (b) => send({ type: 'config', count: +b.dataset.count }));
+  bindPackToggles(el, v.packs, send);
   onTap(el, '[data-pick]', (b) => send({ type: 'config', pick: b.dataset.pick === '1' }));
   onTap(el, '[data-cat]', (b) => send({ type: 'pick', cat: b.dataset.cat }));
   onTap(el, '[data-a]', (b) => {
