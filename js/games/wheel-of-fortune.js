@@ -8,6 +8,7 @@
 // consonant on the keyboard, buy a vowel or fill the blanks to solve.
 
 import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
+import { packToggles, bindPackToggles, packChips } from '../packs.js';
 
 const ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
 const ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -411,7 +412,7 @@ function renderTV(el, v, ctx) {
           <div class="wf-opt"><small>Puzzles</small><b>${v.rounds}</b><em>highest bank wins</em></div>
           <div class="wf-opt"><small>Bonus round</small><b>${v.bonus_on ? 'On' : 'Off'}</b><em>${v.bonus_on ? 'for the winner' : 'straight to the scores'}</em></div>
         </div>
-        <p class="wf-listline">Puzzles: ${listLine(v.list, players)}${v.list.mode === 'builtin' ? ' · <span>bring your own from any phone</span>' : ''}</p>
+        <p class="wf-listline">Puzzles: ${listLine(v.list, players)}${v.list.mode === 'mine' ? '' : ` ${packChips(v.packs)}`}${v.list.mode === 'builtin' ? ' · <span>bring your own from any phone</span>' : ''}</p>
         <ul class="wf-how">
           <li>Flick the wheel on your phone, then call a consonant: each one pays the wedge.</li>
           <li>Buy a vowel for ${v.vowel_cost}, or solve the puzzle to bank your round money.</li>
@@ -605,12 +606,14 @@ function renderPhone(el, v, ctx) {
         <div class="wf-field"><small>Puzzles</small><div class="wf-seg">${v.round_options.map((n) => `<button class="${n === v.rounds ? 'on' : ''}" data-rounds="${n}">${n}</button>`).join('')}</div></div>
         <div class="wf-field"><small>Bonus round for the winner</small><div class="wf-seg">
           <button class="${v.bonus_on ? 'on' : ''}" data-bonus="1">On</button><button class="${v.bonus_on ? '' : 'on'}" data-bonus="0">Off</button></div></div>
-        <p class="muted wf-small">${v.order.length === 1 ? 'Solo: beat your own best bank.' : `${plural(v.order.length, 'contestant')}, taking turns at the wheel.`}</p></div>
+        <p class="muted wf-small">${v.order.length === 1 ? 'Solo: beat your own best bank.' : `${plural(v.order.length, 'contestant')}, taking turns at the wheel.`}</p>
+        ${packToggles(v.packs, { unit: 'puzzle', off: v.list.mode === 'mine', note: 'not used with “Mine only”' })}</div>
         ${listCard}
         <button class="btn primary big wf-go" data-a="start">Start</button>`;
     } else {
       body = `<div class="wf-card"><h2>Get ready</h2><p class="muted"><b>${W.name(v.host)}</b> is setting up: ${plural(v.rounds, 'puzzle')}${v.bonus_on ? ' and a bonus round' : ''}.</p>
-        <p class="muted wf-small">On your turn, flick the wheel on this phone and call letters. Watch the wheel on the main screen.</p></div>
+        <p class="muted wf-small">On your turn, flick the wheel on this phone and call letters. Watch the wheel on the main screen.</p>
+        ${v.list.mode === 'mine' ? '' : packChips(v.packs)}</div>
         ${listCard}`;
     }
   } else if (v.phase === 'turn' || v.phase === 'call') {
@@ -693,6 +696,7 @@ function renderPhone(el, v, ctx) {
     });
   }
   onTap(root, '[data-rounds]', (b) => send({ type: 'config', rounds: +b.dataset.rounds }));
+  bindPackToggles(root, v.packs, send);
   onTap(root, '[data-bonus]', (b) => send({ type: 'config', bonus: b.dataset.bonus === '1' }));
   onTap(root, '[data-v]', (b) => {
     if (ph.pending) return;

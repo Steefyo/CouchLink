@@ -24,6 +24,10 @@ The wheel on the left: 24 wedges of cash, a big top wedge (2,500, then 3,500, th
 - **Bonus round:** pick three consonants and a vowel, then fill the blanks for your one try (or pass).
 - **Waiting:** the board and the letters called. Your phone buzzes when your turn comes, on Bankrupt and Lose a Turn, and on every solve.
 
+## Card packs
+
+The built-in puzzles (363 phrases in fifteen categories) are the "Base set" pack in [content/wheel-of-fortune](../../../content/wheel-of-fortune) (see [content/README.md](../../../content/README.md)). When there is more than one pack, the host's phone gets a toggle per pack in the setup (at least one stays on) and the main screen lists the packs that are on; built-in puzzles come only from those, and **Mix** adds your own puzzles to them.
+
 ## Your own puzzles
 
 Before the game, any phone can tap **Your own puzzles** and paste or type a list, one puzzle per line, with its category first if you like:
@@ -57,7 +61,7 @@ A bot only knows what its phone shows: the board, the letters called, the wrong 
 | Part | Where |
 | --- | --- |
 | Rules (Rust → wasm) | [rust/games/wheel-of-fortune](../../../rust/games/wheel-of-fortune/src/lib.rs) |
-| Puzzle list | [rust/games/wheel-of-fortune/src/puzzles.rs](../../../rust/games/wheel-of-fortune/src/puzzles.rs) |
+| Puzzle list (packs) | [content/wheel-of-fortune](../../../content/wheel-of-fortune) |
 | Main screen and phone renderers | [js/games/wheel-of-fortune.js](../../../js/games/wheel-of-fortune.js) |
 | Play-through | [tests/e2e/wheel-of-fortune.mjs](../../../tests/e2e/wheel-of-fortune.mjs) |
 
