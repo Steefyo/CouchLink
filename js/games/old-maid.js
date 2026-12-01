@@ -212,7 +212,7 @@ function renderTV(el, v, { players }) {
     const fanCls = `${dealing ? 'deal' : ''} ${shuffled.has(p) ? 'shuffle' : ''}`;
     const cards = v.phase === 'play' ? s.cards : loser ? 1 : 0;
     return `<div class="om-seat ${isTurn ? 'turn' : ''} ${isTarget ? 'target' : ''} ${s.safe ? 'safe' : ''} ${loser && v.phase !== 'play' ? 'loser' : ''} ${y < 50 ? 'top' : ''}"
-        style="left:${x.toFixed(2)}%; top:${y.toFixed(2)}%; --pc:${pcol(players, p)}; --seat:${i}" data-seat="${esc(p)}">
+        style="left:${x.toFixed(2)}%; top:clamp(5.8rem, ${y.toFixed(2)}%, calc(100% - 4.6rem)); --pc:${pcol(players, p)}; --seat:${i}" data-seat="${esc(p)}">
       ${fan(cards, { eye: isTarget ? v.eye : null, cls: fanCls, age, eyeAge })}
       <div class="om-tag">${avatar(players, p)}<b>${nameOf(players, p)}</b>${marks(s.lost)}</div>
       <small class="om-sub">${sub}</small>

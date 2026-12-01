@@ -22,7 +22,7 @@ function die(n, cls = '', style = '') {
   const pips = { 1: [5], 2: [3, 7], 3: [3, 5, 7], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] }[n] || [];
   let h = '';
   for (let i = 1; i <= 9; i++) h += `<i class="${pips.includes(i) ? 'on' : ''}"></i>`;
-  return `<span class="rk-die ${cls}" style="${style}">${h}</span>`;
+  return `<span class="rsk-die ${cls}" style="${style}">${h}</span>`;
 }
 
 /** Marks which dice lost their comparison. */
@@ -38,26 +38,26 @@ function mapSvg(v, players, { hot = new Map(), conquered = null } = {}) {
   const M = v.map;
   const focus = v.focus || {};
   const P = v.pending;
-  let h = `<svg class="rk-map" viewBox="0 0 1010 570" preserveAspectRatio="xMidYMid meet">
-    <defs><marker id="rk-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-      <path d="M0 0 L10 5 L0 10 z" class="rk-arrowhead"/></marker></defs>`;
+  let h = `<svg class="rsk-map" viewBox="-6 -4 1022 578" preserveAspectRatio="xMidYMid meet">
+    <defs><marker id="rsk-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" class="rsk-arrowhead"/></marker></defs>`;
   // Land: one group per continent so overlapping blobs read as one shape.
   for (let c = 0; c < M.conts.length; c++) {
-    h += `<g class="rk-land c${c}">`;
+    h += `<g class="rsk-land c${c}">`;
     M.xy.forEach(([x, y], t) => { if (M.cont[t] === c) h += `<circle cx="${x}" cy="${y}" r="50"/>`; });
     h += '</g>';
   }
   M.conts.forEach(([name, bonus], c) => {
     const [x, y] = CONT_LABEL[c];
     const owner = v.players.find((p) => p.continents.includes(c));
-    h += `<text class="rk-cont" x="${x}" y="${y}" text-anchor="middle">${esc(name.toUpperCase())} <tspan class="rk-bonus">+${bonus}</tspan></text>`;
+    h += `<text class="rsk-cont" x="${x}" y="${y}" text-anchor="middle">${esc(name.toUpperCase())} <tspan class="rsk-bonus">+${bonus}</tspan></text>`;
     if (owner) h += `<circle cx="${x + (name.length * 4.6) + 22}" cy="${y - 4.5}" r="5" style="fill:${pc(players, owner.pid).hex}"/>`;
   });
-  h += '<g class="rk-edges">';
+  h += '<g class="rsk-edges">';
   for (const [a, b] of M.edges) {
     const [x1, y1] = M.xy[a], [x2, y2] = M.xy[b];
     if ((a === 0 && b === 29) || (a === 29 && b === 0)) {
-      h += `<line class="sea" x1="${x1}" y1="${y1}" x2="0" y2="${y1 - 8}"/><line class="sea" x1="${x2}" y1="${y2}" x2="1010" y2="${y2 - 6}"/>`;
+      h += `<line class="sea" x1="${x1}" y1="${y1}" x2="-6" y2="${y1 - 8}"/><line class="sea" x1="${x2}" y1="${y2}" x2="1016" y2="${y2 - 6}"/>`;
       continue;
     }
     h += `<line class="${M.cont[a] !== M.cont[b] ? 'sea' : ''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
@@ -77,7 +77,7 @@ function mapSvg(v, players, { hot = new Map(), conquered = null } = {}) {
       t === conquered ? 'won' : '',
     ].join(' ');
     const age = hot.has(t) ? `style="--d:${-(Date.now() - hot.get(t))}ms"` : '';
-    nodes.push(`<g class="rk-t ${cls}" data-t="${t}" ${age}>
+    nodes.push(`<g class="rsk-t ${cls}" data-t="${t}" ${age}>
       <circle class="halo" cx="${x}" cy="${y}" r="${r + 7}"/>
       <circle class="body" cx="${x}" cy="${y}" r="${r}" style="fill:${c.hex}"/>
       <text class="n" x="${x}" y="${y + 5.5}" text-anchor="middle">${T.armies}</text>
@@ -94,7 +94,7 @@ function mapSvg(v, players, { hot = new Map(), conquered = null } = {}) {
     const d = Math.hypot(x2 - x1, y2 - y1) || 1;
     const sx = x1 + (x2 - x1) * (24 / d), sy = y1 + (y2 - y1) * (24 / d);
     const tx = x2 - (x2 - x1) * (pad / d), ty = y2 - (y2 - y1) * (pad / d);
-    h += `<line class="rk-arrowline ${cls}" x1="${sx}" y1="${sy}" x2="${tx}" y2="${ty}" marker-end="url(#rk-arrow)"/>`;
+    h += `<line class="rsk-arrowline ${cls}" x1="${sx}" y1="${sy}" x2="${tx}" y2="${ty}" marker-end="url(#rsk-arrow)"/>`;
   }
   return h + '</svg>';
 }
@@ -138,12 +138,12 @@ function renderTV(el, v, { players }) {
   let status;
   if (v.phase === 'setup') {
     const left = v.players.reduce((a, p) => a + p.setup_left, 0);
-    status = `<div class="rk-status"><div class="rk-kicker">Deployment</div>
-      <div class="rk-big">Place your armies on your phones</div>
+    status = `<div class="rsk-status"><div class="rsk-kicker">Deployment</div>
+      <div class="rsk-big">Place your armies on your phones</div>
       <div class="muted">${plural(left, 'army', 'armies')} still to deploy</div></div>`;
   } else if (v.phase === 'over') {
-    status = `<div class="rk-status win" style="--pc:${col(v.winner)}"><div class="rk-kicker">Game over</div>
-      <div class="rk-big"><b>${name(v.winner)}</b> conquers the world!</div>
+    status = `<div class="rsk-status win" style="--pc:${col(v.winner)}"><div class="rsk-kicker">Game over</div>
+      <div class="rsk-big"><b>${name(v.winner)}</b> conquers the world!</div>
       <div class="muted">Rematch from a phone</div></div>`;
   } else {
     const what = {
@@ -152,22 +152,22 @@ function renderTV(el, v, { players }) {
       occupy: 'Moving into the conquered land',
       fortify: 'Fortifying',
     }[v.phase];
-    status = `<div class="rk-status" style="--pc:${col(me)}"><div class="rk-kicker">Turn ${v.turn_no}</div>
-      <div class="rk-big"><i class="rk-dot" style="background:${col(me)}"></i><b>${name(me)}</b></div>
-      <div class="rk-phase">${what}</div></div>`;
+    status = `<div class="rsk-status" style="--pc:${col(me)}"><div class="rsk-kicker">Turn ${v.turn_no}</div>
+      <div class="rsk-big"><i class="rsk-dot" style="background:${col(me)}"></i><b>${name(me)}</b></div>
+      <div class="rsk-phase">${what}</div></div>`;
   }
 
   // Battle card: pending attack, else the last battle.
   let battle = '';
   if (v.pending) {
     const P = v.pending;
-    battle = `<div class="rk-battle pending">
-      <div class="rk-kicker">Attack!</div>
-      <div class="rk-vs"><span style="--pc:${col(P.attacker)}">${esc(v.map.names[P.from])} <b>${v.terr[P.from].armies}</b></span>
+    battle = `<div class="rsk-battle pending">
+      <div class="rsk-kicker">Attack!</div>
+      <div class="rsk-vs"><span style="--pc:${col(P.attacker)}">${esc(v.map.names[P.from])} <b>${v.terr[P.from].armies}</b></span>
         <em>→</em><span style="--pc:${col(P.defender)}">${esc(v.map.names[P.to])} <b>${v.terr[P.to].armies}</b></span></div>
-      <div class="rk-dice">${Array.from({ length: P.dice }, (_, i) => die(0, 'att wait', `--pc:${col(P.attacker)};animation-delay:${i * 120}ms`)).join('')}
-        <span class="rk-vs-sep">vs</span>${Array.from({ length: P.max_def }, (_, i) => die(0, 'def wait', `--pc:${col(P.defender)};animation-delay:${i * 120}ms`)).join('')}</div>
-      <div class="rk-wait"><b>${name(P.defender)}</b>, roll your defence on your phone</div></div>`;
+      <div class="rsk-dice">${Array.from({ length: P.dice }, (_, i) => die(0, 'att wait', `--pc:${col(P.attacker)};animation-delay:${i * 120}ms`)).join('')}
+        <span class="rsk-vs-sep">vs</span>${Array.from({ length: P.max_def }, (_, i) => die(0, 'def wait', `--pc:${col(P.defender)};animation-delay:${i * 120}ms`)).join('')}</div>
+      <div class="rsk-wait"><b>${name(P.defender)}</b>, roll your defence on your phone</div></div>`;
   } else if (L && v.phase !== 'setup') {
     const { lostA, lostD } = diceRow(L.att, L.def);
     const fresh = battleAge < BATTLE_SHOW;
@@ -175,67 +175,67 @@ function renderTV(el, v, { players }) {
     const result = L.conquered
       ? `<b>${name(L.attacker)}</b> conquers ${esc(v.map.names[L.to])}!`
       : `${name(L.attacker)} loses ${L.a_loss} · ${name(L.defender)} loses ${L.d_loss}`;
-    battle = `<div class="rk-battle ${fresh ? 'fresh' : ''}" data-seq="${L.seq}" style="--d:${delay}ms">
-      <div class="rk-kicker">${L.blitz ? `Blitz · ${plural(L.rounds, 'round')}` : 'Last battle'}</div>
-      <div class="rk-vs"><span style="--pc:${col(L.attacker)}">${esc(v.map.names[L.from])}</span><em>→</em><span style="--pc:${col(L.defender)}">${esc(v.map.names[L.to])}</span></div>
-      <div class="rk-dice">${L.att.map((d, i) => die(d, `att ${lostA[i] ? 'lost' : ''}`, `--pc:${col(L.attacker)};--i:${i}`)).join('')}
-        <span class="rk-vs-sep">vs</span>${L.def.map((d, i) => die(d, `def ${lostD[i] ? 'lost' : ''}`, `--pc:${col(L.defender)};--i:${i}`)).join('')}</div>
-      <div class="rk-result ${L.conquered ? 'won' : ''}">${result}</div>
+    battle = `<div class="rsk-battle ${fresh ? 'fresh' : ''}" data-seq="${L.seq}" style="--d:${delay}ms">
+      <div class="rsk-kicker">${L.blitz ? `Blitz · ${plural(L.rounds, 'round')}` : 'Last battle'}</div>
+      <div class="rsk-vs"><span style="--pc:${col(L.attacker)}">${esc(v.map.names[L.from])}</span><em>→</em><span style="--pc:${col(L.defender)}">${esc(v.map.names[L.to])}</span></div>
+      <div class="rsk-dice">${L.att.map((d, i) => die(d, `att ${lostA[i] ? 'lost' : ''}`, `--pc:${col(L.attacker)};--i:${i}`)).join('')}
+        <span class="rsk-vs-sep">vs</span>${L.def.map((d, i) => die(d, `def ${lostD[i] ? 'lost' : ''}`, `--pc:${col(L.defender)};--i:${i}`)).join('')}</div>
+      <div class="rsk-result ${L.conquered ? 'won' : ''}">${result}</div>
       ${L.blitz ? `<div class="muted small">In all: ${name(L.attacker)} lost ${L.a_loss} · ${name(L.defender)} lost ${L.d_loss}</div>` : ''}
-      ${L.eliminated ? `<div class="rk-elim">${name(L.eliminated)} is eliminated!</div>` : ''}</div>`;
+      ${L.eliminated ? `<div class="rsk-elim">${name(L.eliminated)} is eliminated!</div>` : ''}</div>`;
   }
 
   // Players.
   const rows = v.players.map((p) => {
-    const cards = Array.from({ length: Math.min(p.cards, 6) }, () => '<i class="rk-card-back"></i>').join('');
-    const conts = p.continents.map((c) => `<span class="rk-chip">${CONT_SHORT[c]}</span>`).join('');
+    const cards = Array.from({ length: Math.min(p.cards, 6) }, () => '<i class="rsk-card-back"></i>').join('');
+    const conts = p.continents.map((c) => `<span class="rsk-chip">${CONT_SHORT[c]}</span>`).join('');
     const extra = v.phase === 'setup'
       ? (p.setup_left ? `${p.setup_left} to deploy` : 'Ready ✓')
       : `${plural(p.terr, 'land')} · ${p.armies} armies`;
-    return `<div class="rk-player ${p.pid === me && v.phase !== 'setup' && v.phase !== 'over' ? 'cur' : ''} ${p.alive ? '' : 'dead'}" style="--pc:${col(p.pid)}">
-      <i class="rk-dot"></i><div class="rk-pmain"><b>${name(p.pid)}${players[p.pid]?.bot ? ' <span title="Bot">🤖</span>' : ''}</b><span>${extra}</span>${conts ? `<span class="rk-chips">${conts}</span>` : ''}</div>
-      <div class="rk-pcards" title="${p.cards} cards">${cards}${p.cards > 6 ? '+' : ''}<small>${p.cards}</small></div></div>`;
+    return `<div class="rsk-player ${p.pid === me && v.phase !== 'setup' && v.phase !== 'over' ? 'cur' : ''} ${p.alive ? '' : 'dead'}" style="--pc:${col(p.pid)}">
+      <i class="rsk-dot"></i><div class="rsk-pmain"><b>${name(p.pid)}${players[p.pid]?.bot ? ' <span title="Bot">🤖</span>' : ''}</b><span>${extra}</span>${conts ? `<span class="rsk-chips">${conts}</span>` : ''}</div>
+      <div class="rsk-pcards" title="${p.cards} cards">${cards}${p.cards > 6 ? '+' : ''}<small>${p.cards}</small></div></div>`;
   }).join('');
 
   // A trade is a big moment too.
   const T = v.traded;
   const tradeBanner = T && now - tv.tradeAt < BATTLE_SHOW
-    ? `<div class="rk-toast" style="--pc:${col(T.by)};--d:${-(now - tv.tradeAt)}ms"><b>${name(T.by)}</b> trades in a set for <b>${T.armies}</b> armies${T.bonus_on != null ? ` · +2 on ${esc(v.map.names[T.bonus_on])}` : ''}</div>`
+    ? `<div class="rsk-toast" style="--pc:${col(T.by)};--d:${-(now - tv.tradeAt)}ms"><b>${name(T.by)}</b> trades in a set for <b>${T.armies}</b> armies${T.bonus_on != null ? ` · +2 on ${esc(v.map.names[T.bonus_on])}` : ''}</div>`
     : '';
   const elimBanner = showBattle && L.eliminated
-    ? `<div class="rk-toast big" style="--pc:${col(L.attacker)};--d:${-battleAge}ms"><b>${name(L.eliminated)}</b> is eliminated by ${name(L.attacker)}</div>` : '';
+    ? `<div class="rsk-toast big" style="--pc:${col(L.attacker)};--d:${-battleAge}ms"><b>${name(L.eliminated)}</b> is eliminated by ${name(L.attacker)}</div>` : '';
 
   // The dice battle, big on the map: waiting for the defence, then the roll.
   let clash = '';
   if (v.pending) {
     const P = v.pending;
-    clash = `<div class="rk-clash wait">
-      <div class="rk-clash-side" style="--pc:${col(P.attacker)}"><small>${name(P.attacker)} · ${esc(v.map.names[P.from])}</small>
-        <div class="rk-dice">${Array.from({ length: P.dice }, () => die(0, 'att wait')).join('')}</div></div>
+    clash = `<div class="rsk-clash wait">
+      <div class="rsk-clash-side" style="--pc:${col(P.attacker)}"><small>${name(P.attacker)} · ${esc(v.map.names[P.from])}</small>
+        <div class="rsk-dice">${Array.from({ length: P.dice }, () => die(0, 'att wait')).join('')}</div></div>
       <em>vs</em>
-      <div class="rk-clash-side" style="--pc:${col(P.defender)}"><small>${name(P.defender)} · ${esc(v.map.names[P.to])}</small>
-        <div class="rk-dice">${Array.from({ length: P.max_def }, () => die(0, 'def wait')).join('')}</div></div>
-      <div class="rk-clash-msg"><b>${name(P.defender)}</b>, roll your defence!</div></div>`;
+      <div class="rsk-clash-side" style="--pc:${col(P.defender)}"><small>${name(P.defender)} · ${esc(v.map.names[P.to])}</small>
+        <div class="rsk-dice">${Array.from({ length: P.max_def }, () => die(0, 'def wait')).join('')}</div></div>
+      <div class="rsk-clash-msg"><b>${name(P.defender)}</b>, roll your defence!</div></div>`;
   } else if (showBattle) {
     const { lostA, lostD } = diceRow(L.att, L.def);
-    clash = `<div class="rk-clash" style="--d:${-battleAge}ms">
-      <div class="rk-clash-side" style="--pc:${col(L.attacker)}"><small>${name(L.attacker)} · ${esc(v.map.names[L.from])}</small>
-        <div class="rk-dice">${L.att.map((d, i) => die(d, `att ${lostA[i] ? 'lost' : ''}`, `--i:${i}`)).join('')}<b class="rk-loss">${L.a_loss ? `−${L.a_loss}` : ''}</b></div></div>
+    clash = `<div class="rsk-clash" style="--d:${-battleAge}ms">
+      <div class="rsk-clash-side" style="--pc:${col(L.attacker)}"><small>${name(L.attacker)} · ${esc(v.map.names[L.from])}</small>
+        <div class="rsk-dice">${L.att.map((d, i) => die(d, `att ${lostA[i] ? 'lost' : ''}`, `--i:${i}`)).join('')}<b class="rsk-loss">${L.a_loss ? `−${L.a_loss}` : ''}</b></div></div>
       <em>vs</em>
-      <div class="rk-clash-side" style="--pc:${col(L.defender)}"><small>${name(L.defender)} · ${esc(v.map.names[L.to])}</small>
-        <div class="rk-dice">${L.def.map((d, i) => die(d, `def ${lostD[i] ? 'lost' : ''}`, `--i:${i}`)).join('')}<b class="rk-loss">${L.d_loss ? `−${L.d_loss}` : ''}</b></div></div>
-      ${L.conquered ? `<div class="rk-clash-msg won">${esc(v.map.names[L.to])} falls to ${name(L.attacker)}!</div>`
-        : L.blitz ? `<div class="rk-clash-msg">Blitz · ${plural(L.rounds, 'round')}</div>` : ''}</div>`;
+      <div class="rsk-clash-side" style="--pc:${col(L.defender)}"><small>${name(L.defender)} · ${esc(v.map.names[L.to])}</small>
+        <div class="rsk-dice">${L.def.map((d, i) => die(d, `def ${lostD[i] ? 'lost' : ''}`, `--i:${i}`)).join('')}<b class="rsk-loss">${L.d_loss ? `−${L.d_loss}` : ''}</b></div></div>
+      ${L.conquered ? `<div class="rsk-clash-msg won">${esc(v.map.names[L.to])} falls to ${name(L.attacker)}!</div>`
+        : L.blitz ? `<div class="rsk-clash-msg">Blitz · ${plural(L.rounds, 'round')}</div>` : ''}</div>`;
   }
 
-  el.innerHTML = `<div class="rk-tv" data-phase="${v.phase}" data-turn="${esc(v.turn)}">
-    <div class="rk-board">${map}${elimBanner || tradeBanner}${clash}</div>
-    <aside class="rk-side">
+  el.innerHTML = `<div class="rsk-tv" data-phase="${v.phase}" data-turn="${esc(v.turn)}">
+    <div class="rsk-board">${map}${elimBanner || tradeBanner}${clash}</div>
+    <aside class="rsk-side">
       ${status}
       ${battle}
-      <div class="rk-players">${rows}</div>
-      <div class="rk-foot muted">Next set: <b>${v.next_trade}</b> armies · ${plural(v.deck, 'card')} in the deck</div>
-      <div class="rk-log">${v.log.slice(-3).map((l) => `<div>${esc(l)}</div>`).join('')}</div>
+      <div class="rsk-players">${rows}</div>
+      <div class="rsk-foot muted">Next set: <b>${v.next_trade}</b> armies · ${plural(v.deck, 'card')} in the deck</div>
+      <div class="rsk-log">${v.log.slice(-3).map((l) => `<div>${esc(l)}</div>`).join('')}</div>
     </aside></div>`;
 
   // Re-render once the big moments have played, so their highlights clear.
@@ -278,7 +278,7 @@ function tick() {
     left = ATT_TIMEOUT - (now - ui.attAt);
     if (left <= 0) { ui.attSeq = -v.pending.seq; c.send({ type: 'autodefend', seq: v.pending.seq }); }
   }
-  const out = document.querySelector('.rk-count');
+  const out = document.querySelector('.rsk-count');
   if (out && left != null) out.textContent = Math.max(0, Math.ceil(left / 1000));
 }
 
@@ -326,10 +326,10 @@ function renderPhone(el, v, ctx) {
   const color = (pid) => pc(players, pid).hex;
   const row = (t, right, { sel = false, attr = 'data-t' } = {}) => {
     const T = v.terr[t];
-    return `<button class="rk-row ${sel ? 'on' : ''}" ${attr}="${t}" data-armies="${T.armies}">
-      <i class="rk-dot" style="background:${color(T.owner)}"></i>
-      <span class="rk-rname"><b>${terrName(t)}</b><small>${CONT_SHORT[v.map.cont[t]]}${T.owner !== v.me ? ' · ' + name(T.owner) : ''}</small></span>
-      ${right ?? `<span class="rk-armies">${T.armies}</span>`}</button>`;
+    return `<button class="rsk-row ${sel ? 'on' : ''}" ${attr}="${t}" data-armies="${T.armies}">
+      <i class="rsk-dot" style="background:${color(T.owner)}"></i>
+      <span class="rsk-rname"><b>${terrName(t)}</b><small>${CONT_SHORT[v.map.cont[t]]}${T.owner !== v.me ? ' · ' + name(T.owner) : ''}</small></span>
+      ${right ?? `<span class="rsk-armies">${T.armies}</span>`}</button>`;
   };
   const byCont = (list) => [...list].sort((a, b) => v.map.cont[a] - v.map.cont[b] || N[a].localeCompare(N[b]));
 
@@ -344,13 +344,13 @@ function renderPhone(el, v, ctx) {
     foot = '<button class="btn primary" data-a="rematch">Rematch</button>';
   } else if (v.defend && P) {
     // You are the dice: roll the defence.
-    head = `<div class="rk-alarm" style="--pc:${color(P.attacker)}"><div class="rk-kicker">You're under attack</div>
+    head = `<div class="rsk-alarm" style="--pc:${color(P.attacker)}"><div class="rsk-kicker">You're under attack</div>
       <h2>${name(P.attacker)} attacks ${terrName(P.to)}</h2>
       <p>from ${terrName(P.from)} (${v.terr[P.from].armies}) with ${plural(P.dice, 'die', 'dice')}</p></div>`;
-    body = `<div class="rk-defend">
-      ${v.defend >= 2 ? `<button class="rk-roll" data-def="2">${die(6, 'big')}${die(5, 'big')}<b>Roll 2 dice</b></button>` : ''}
-      <button class="rk-roll ${v.defend >= 2 ? 'alt' : ''}" data-def="1">${die(6, 'big')}<b>Roll 1 die</b></button>
-      <p class="muted small">Rolling for you in <b class="rk-count">${Math.ceil(DEF_TIMEOUT / 1000)}</b>s with ${plural(v.defend, 'die', 'dice')}.</p></div>`;
+    body = `<div class="rsk-defend">
+      ${v.defend >= 2 ? `<button class="rsk-roll" data-def="2">${die(6, 'big')}${die(5, 'big')}<b>Roll 2 dice</b></button>` : ''}
+      <button class="rsk-roll ${v.defend >= 2 ? 'alt' : ''}" data-def="1">${die(6, 'big')}<b>Roll 1 die</b></button>
+      <p class="muted small">Rolling for you in <b class="rsk-count">${Math.ceil(DEF_TIMEOUT / 1000)}</b>s with ${plural(v.defend, 'die', 'dice')}.</p></div>`;
   } else if (!v.my_turn && v.phase !== 'setup') {
     head = `<h2>${name(v.turn)}'s turn</h2><p class="muted">${{
       reinforce: 'Reinforcing', attack: P ? `Attacking ${terrName(P.to)}` : 'Attacking', occupy: 'Moving in', fortify: 'Fortifying',
@@ -378,8 +378,8 @@ function renderPhone(el, v, ctx) {
       : `<button class="btn primary" data-a="next">${v.resume_attack ? 'Back to attacking' : 'Done · attack'}</button>`;
   } else if (v.phase === 'attack' && P) {
     head = `<h2>${name(P.defender)} is rolling…</h2><p class="muted">${terrName(P.from)} → ${terrName(P.to)} with ${plural(P.dice, 'die', 'dice')}</p>`;
-    body = `<div class="rk-waitdice">${Array.from({ length: P.dice }, () => die(0, 'big wait', `--pc:var(--me)`)).join('')}</div>
-      <p class="muted small center">If they don't roll, your phone rolls for them in <b class="rk-count">${Math.ceil(ATT_TIMEOUT / 1000)}</b>s.</p>`;
+    body = `<div class="rsk-waitdice">${Array.from({ length: P.dice }, () => die(0, 'big wait', `--pc:var(--me)`)).join('')}</div>
+      <p class="muted small center">If they don't roll, your phone rolls for them in <b class="rsk-count">${Math.ceil(ATT_TIMEOUT / 1000)}</b>s.</p>`;
     foot = `<button class="btn" data-a="retreat">Call off the attack</button>`;
   } else if (v.phase === 'attack') {
     ({ head, body, foot } = attackScreen(v, players, { row, byCont, terrName, name }));
@@ -387,7 +387,7 @@ function renderPhone(el, v, ctx) {
     const o = v.occupy;
     ui.amount = Math.min(Math.max(ui.amount, o.min), o.max);
     if (ui.amount === 1 && o.min > 1) ui.amount = o.min;
-    head = `<div class="rk-alarm won"><div class="rk-kicker">Conquered!</div><h2>${terrName(o.to)} is yours</h2>
+    head = `<div class="rsk-alarm won"><div class="rsk-kicker">Conquered!</div><h2>${terrName(o.to)} is yours</h2>
       <p>Move armies in from ${terrName(o.from)}</p></div>`;
     body = stepper(ui.amount, o.min, o.max, `${o.min}–${o.max} armies; at least as many as dice rolled`);
     foot = `<button class="btn primary" data-a="occupy">Move ${plural(ui.amount, 'army', 'armies')} in</button>`;
@@ -396,7 +396,7 @@ function renderPhone(el, v, ctx) {
   }
 
   const root = freshRoot(el);
-  root.innerHTML = `<div class="rk-phone">${head}${body}${handPanel(v)}<div class="rk-pfoot">${foot}</div></div>`;
+  root.innerHTML = `<div class="rsk-phone">${head}${body}${handPanel(v)}<div class="rsk-pfoot">${foot}</div></div>`;
 
   onTap(root, '[data-t]', (b) => {
     const t = +b.dataset.t;
@@ -451,11 +451,11 @@ function renderPhone(el, v, ctx) {
     const list = byCont(v.place.length ? v.place : v.terr.map((_, t) => t).filter((t) => v.terr[t].owner === v.me));
     if (ui.sel != null && !list.includes(ui.sel)) ui.sel = null;
     const head = `<h2>${title}</h2><p class="muted">${hint}</p>`;
-    const body = `<div class="rk-list">${list.map((t) => row(t, null, { sel: t === ui.sel })).join('')}</div>`;
+    const body = `<div class="rsk-list">${list.map((t) => row(t, null, { sel: t === ui.sel })).join('')}</div>`;
     let foot = '';
     if (left > 0) {
       foot = ui.sel != null
-        ? `<div class="rk-putbar"><span><b>${terrName(ui.sel)}</b></span>
+        ? `<div class="rsk-putbar"><span><b>${terrName(ui.sel)}</b></span>
             <button class="btn" data-a="put-1">+1</button>${left > 3 ? '<button class="btn" data-a="put-3">+3</button>' : ''}
             <button class="btn primary" data-a="put-all">All ${left}</button></div>`
         : '<div class="pill">Pick a territory</div>';
@@ -478,24 +478,24 @@ function renderPhone(el, v, ctx) {
     const foot = '<button class="btn" data-a="next">End attacks · fortify</button>';
     if (!src) {
       head = `<h2>Attack</h2><p class="muted">${srcs.length ? 'Pick a territory to attack from (2+ armies).' : 'No attacks possible. End your attacks.'}</p>`;
-      body = recent + `<div class="rk-list">${byCont(srcs.map((s) => s.t)).map((t) => {
+      body = recent + `<div class="rsk-list">${byCont(srcs.map((s) => s.t)).map((t) => {
         const s = srcs.find((x) => x.t === t);
-        return row(t, `<span class="rk-armies">${v.terr[t].armies}</span><span class="rk-go">${s.targets.length} ›</span>`);
+        return row(t, `<span class="rsk-armies">${v.terr[t].armies}</span><span class="rsk-go">${s.targets.length} ›</span>`);
       }).join('')}</div>`;
     } else if (ui.tgt == null) {
       head = `<h2>Attack from ${terrName(src.t)}</h2><p class="muted">${v.terr[src.t].armies} armies · pick a neighbour</p>`;
-      body = recent + `<div class="rk-list">${src.targets.map((t) => row(t, null, { attr: 'data-to' })).join('')}</div>
+      body = recent + `<div class="rsk-list">${src.targets.map((t) => row(t, null, { attr: 'data-to' })).join('')}</div>
         <button class="link" data-a="unpick">‹ Other territory</button>`;
     } else {
       if (ui.dice == null || ui.dice > src.max) ui.dice = src.max;
       const D = v.terr[ui.tgt];
-      head = `<div class="rk-match"><div style="--pc:var(--me)"><small>${terrName(src.t)}</small><b>${v.terr[src.t].armies}</b></div>
+      head = `<div class="rsk-match"><div style="--pc:var(--me)"><small>${terrName(src.t)}</small><b>${v.terr[src.t].armies}</b></div>
         <em>⚔</em><div style="--pc:${pc(players, D.owner).hex}"><small>${terrName(ui.tgt)} · ${name(D.owner)}</small><b>${D.armies}</b></div></div>`;
-      body = recent + `<div class="rk-kicker center">Attack with</div>
-        <div class="rk-dicepick">${[1, 2, 3].map((n) => `<button class="${ui.dice === n ? 'on' : ''}" data-dice="${n}" ${n > src.max ? 'disabled' : ''}>
+      body = recent + `<div class="rsk-kicker center">Attack with</div>
+        <div class="rsk-dicepick">${[1, 2, 3].map((n) => `<button class="${ui.dice === n ? 'on' : ''}" data-dice="${n}" ${n > src.max ? 'disabled' : ''}>
           <b>${n}</b><small>${n === 1 ? 'die' : 'dice'}</small></button>`).join('')}</div>
-        <button class="rk-roll" data-a="roll">${Array.from({ length: ui.dice }, (_, i) => die([6, 4, 5][i], 'big')).join('')}<b>Tap to roll</b></button>
-        <div class="rk-row2"><button class="btn" data-a="blitz">Blitz</button><button class="btn" data-a="untarget">‹ Back</button></div>
+        <button class="rsk-roll" data-a="roll">${Array.from({ length: ui.dice }, (_, i) => die([6, 4, 5][i], 'big')).join('')}<b>Tap to roll</b></button>
+        <div class="rsk-row2"><button class="btn" data-a="blitz">Blitz</button><button class="btn" data-a="untarget">‹ Back</button></div>
         <p class="muted small center">Blitz keeps rolling with the most dice until you win or have 1 army left.</p>`;
     }
     return { head, body, foot };
@@ -509,16 +509,16 @@ function renderPhone(el, v, ctx) {
     let head, body;
     if (!src) {
       head = `<h2>Fortify</h2><p class="muted">${srcs.length ? 'One move along your own territories, then your turn ends.' : 'Nothing to move. End your turn.'}</p>`;
-      body = `<div class="rk-list">${byCont(srcs.map((s) => s.t)).map((t) => row(t)).join('')}</div>`;
+      body = `<div class="rsk-list">${byCont(srcs.map((s) => s.t)).map((t) => row(t)).join('')}</div>`;
     } else if (ui.tgt == null) {
       head = `<h2>Move from ${terrName(src.t)}</h2><p class="muted">Up to ${plural(src.max, 'army', 'armies')} · pick where to</p>`;
-      body = `<div class="rk-list">${byCont(src.targets).map((t) => row(t, null, { attr: 'data-to' })).join('')}</div>
+      body = `<div class="rsk-list">${byCont(src.targets).map((t) => row(t, null, { attr: 'data-to' })).join('')}</div>
         <button class="link" data-a="unpick">‹ Other territory</button>`;
     } else {
       ui.amount = Math.min(Math.max(ui.amount, 1), src.max);
       head = `<h2>${terrName(src.t)} → ${terrName(ui.tgt)}</h2><p class="muted">How many armies march?</p>`;
       body = stepper(ui.amount, 1, src.max, 'At least one army stays behind') +
-        `<button class="rk-wide btn primary" data-a="fortify">Move ${plural(ui.amount, 'army', 'armies')} · end turn</button>
+        `<button class="rsk-wide btn primary" data-a="fortify">Move ${plural(ui.amount, 'army', 'armies')} · end turn</button>
         <button class="link" data-a="untarget">‹ Back</button>`;
     }
     return { head, body, foot };
@@ -526,7 +526,7 @@ function renderPhone(el, v, ctx) {
 }
 
 function stepper(n, min, max, note) {
-  return `<div class="rk-stepper">
+  return `<div class="rsk-stepper">
     <button class="btn" data-step="${min - n}" ${n <= min ? 'disabled' : ''}>Min</button>
     <button class="btn" data-step="-1" ${n <= min ? 'disabled' : ''}>−</button>
     <b>${n}</b>
@@ -546,30 +546,30 @@ function lastRoll(v, players) {
   const msg = L.conquered
     ? (youAtt ? `You took ${esc(v.map.names[L.to])}!` : `You lost ${esc(v.map.names[L.to])}`)
     : `You lost ${mineLost} · ${other} lost ${theirsLost}`;
-  return `<div class="rk-lastroll ${L.conquered ? (youAtt ? 'good' : 'bad') : ''}">
-    <div class="rk-dice small">${L.att.map((d, i) => die(d, `att ${lostA[i] ? 'lost' : ''}`, `--pc:${pc(players, L.attacker).hex}`)).join('')}
-      <span class="rk-vs-sep">vs</span>${L.def.map((d, i) => die(d, `def ${lostD[i] ? 'lost' : ''}`, `--pc:${pc(players, L.defender).hex}`)).join('')}</div>
+  return `<div class="rsk-lastroll ${L.conquered ? (youAtt ? 'good' : 'bad') : ''}">
+    <div class="rsk-dice small">${L.att.map((d, i) => die(d, `att ${lostA[i] ? 'lost' : ''}`, `--pc:${pc(players, L.attacker).hex}`)).join('')}
+      <span class="rsk-vs-sep">vs</span>${L.def.map((d, i) => die(d, `def ${lostD[i] ? 'lost' : ''}`, `--pc:${pc(players, L.defender).hex}`)).join('')}</div>
     <span>${L.blitz ? `Blitz, ${plural(L.rounds, 'round')}: ` : ''}${msg}</span></div>`;
 }
 
 function mySummary(v) {
   const me = v.players.find((p) => p.pid === v.me);
   if (!me) return '';
-  return `<div class="rk-summary"><div><b>${me.terr}</b><small>territories</small></div><div><b>${me.armies}</b><small>armies</small></div>
+  return `<div class="rsk-summary"><div><b>${me.terr}</b><small>territories</small></div><div><b>${me.armies}</b><small>armies</small></div>
     <div><b>${me.income}</b><small>next income</small></div></div>`;
 }
 
 function handPanel(v) {
   const hand = v.hand || [];
   const trading = v.can_trade && hand.length >= 3;
-  const cards = hand.map((c) => `<button class="rk-card k${c.kind} ${ui.cards.includes(c.id) ? 'on' : ''}" data-card="${c.id}" ${trading ? '' : 'disabled'}>
+  const cards = hand.map((c) => `<button class="rsk-card k${c.kind} ${ui.cards.includes(c.id) ? 'on' : ''}" data-card="${c.id}" ${trading ? '' : 'disabled'}>
       <span class="ico">${KIND_ICON[c.kind]}</span><b>${esc(c.kind_name)}</b><small>${c.name ? esc(c.name) : 'Any set'}</small>
       ${c.owned ? '<em>+2</em>' : ''}</button>`).join('');
   const sel = ui.cards.length === 3;
-  return `<section class="rk-hand">
-    <div class="rk-handhead"><b>Your cards</b><span class="muted small">${hand.length ? `next set ${v.next_trade} armies` : 'Conquer a territory to earn one per turn'}</span></div>
-    ${hand.length ? `<div class="rk-cards">${cards}</div>` : ''}
-    ${trading ? `<div class="rk-row2"><button class="btn" data-a="best" ${v.best_set ? '' : 'disabled'}>${v.best_set ? 'Pick best set' : 'No set yet'}</button>
+  return `<section class="rsk-hand">
+    <div class="rsk-handhead"><b>Your cards</b><span class="muted small">${hand.length ? `next set ${v.next_trade} armies` : 'Conquer a territory to earn one per turn'}</span></div>
+    ${hand.length ? `<div class="rsk-cards">${cards}</div>` : ''}
+    ${trading ? `<div class="rsk-row2"><button class="btn" data-a="best" ${v.best_set ? '' : 'disabled'}>${v.best_set ? 'Pick best set' : 'No set yet'}</button>
       <button class="btn ${sel ? 'primary' : ''}" data-a="trade" ${sel ? '' : 'disabled'}>Trade for ${v.next_trade}</button></div>` : ''}
     <p class="muted small">Sets: three alike, one of each, or any two with a wild.</p></section>`;
 }
