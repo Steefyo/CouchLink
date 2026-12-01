@@ -1,8 +1,7 @@
 //! The survey bank: original, family-friendly questions with invented
-//! "survey" answers. `survey.txt` holds one question per block: the
-//! question, then one line per answer, `points Shown wording | other
-//! accepted wording | …`, top answer first. Blank lines separate blocks
-//! and `#` starts a comment.
+//! "survey" answers, in the packs under content/family-feud. Every survey
+//! has its question and its answers, top answer first, each with its
+//! points and any other accepted wordings. Also the room's own survey.
 
 use std::collections::HashSet;
 use std::sync::OnceLock;
@@ -62,35 +61,89 @@ impl Question {
     }
 }
 
-const SOURCE: &str = include_str!("survey.txt");
+// ------------------------------------------------------------ the packs
 
-fn parse(src: &str) -> Vec<Question> {
-    let mut out: Vec<Question> = vec![];
-    for raw in src.lines() {
-        let line = raw.split('#').next().unwrap_or("").trim();
-        if line.is_empty() {
-            continue;
-        }
-        let lead = line.split_whitespace().next().unwrap_or("");
-        if let Ok(points) = lead.parse::<u32>() {
-            let rest = line[lead.len()..].trim();
-            let alts: Vec<&str> = rest.split('|').map(str::trim).filter(|s| !s.is_empty()).collect();
-            let q = out.last_mut().expect("an answer before any question");
-            q.answers.push(Answer {
-                text: alts[0].to_string(),
-                points,
-                alts: alts.iter().map(|a| a.to_string()).collect(),
-            });
-        } else {
-            out.push(Question { text: line.to_string(), answers: vec![] });
-        }
-    }
-    out
+couchlink_content::include_packs!();
+
+/// One answer as a pack writes it: the shown wording, its points and any
+/// other accepted wordings.
+#[derive(Clone, Debug, Deserialize)]
+pub struct PackAnswer {
+    pub text: String,
+    pub points: u32,
+    #[serde(default)]
+    pub also: Vec<String>,
 }
 
+#[derive(Clone, Debug, Deserialize)]
+pub struct PackSurvey {
+    pub question: String,
+    pub answers: Vec<PackAnswer>,
+}
+
+impl PackSurvey {
+    pub fn to_question(&self) -> Question {
+        Question {
+            text: self.question.clone(),
+            answers: self
+                .answers
+                .iter()
+                .map(|a| Answer { text: a.text.clone(), points: a.points, alts: std::iter::once(&a.text).chain(&a.also).cloned().collect() })
+                .collect(),
+        }
+    }
+}
+
+/// A pack's records.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Surveys {
+    pub surveys: Vec<PackSurvey>,
+}
+
+pub type Pack = couchlink_content::Pack<Surveys>;
+
+/// Every pack, in display order.
+pub fn packs() -> &'static [Pack] {
+    static PACKS: OnceLock<Vec<Pack>> = OnceLock::new();
+    PACKS.get_or_init(|| couchlink_content::load(PACK_FILES))
+}
+
+pub fn default_packs() -> Vec<String> {
+    couchlink_content::default_ids(packs())
+}
+
+fn table() -> &'static (Vec<Question>, Vec<usize>) {
+    static TABLE: OnceLock<(Vec<Question>, Vec<usize>)> = OnceLock::new();
+    TABLE.get_or_init(|| {
+        let (mut qs, mut of) = (vec![], vec![]);
+        for (i, p) in packs().iter().enumerate() {
+            for q in &p.surveys {
+                qs.push(q.to_question());
+                of.push(i);
+            }
+        }
+        (qs, of)
+    })
+}
+
+/// Every built-in survey, pack after pack: a built-in question id indexes
+/// this.
 pub fn bank() -> &'static [Question] {
-    static BANK: OnceLock<Vec<Question>> = OnceLock::new();
-    BANK.get_or_init(|| parse(SOURCE))
+    &table().0
+}
+
+/// The built-in question ids of the packs switched on, each question once.
+pub fn pool(on: &[String]) -> Vec<usize> {
+    let packs = packs();
+    let mut seen = HashSet::new();
+    table()
+        .1
+        .iter()
+        .enumerate()
+        .filter(|(_, &p)| on.contains(&packs[p].id))
+        .filter(|(i, _)| seen.insert(couchlink_content::norm(&bank()[*i].text)))
+        .map(|(i, _)| i)
+        .collect()
 }
 
 // ------------------------------------------------------- your own survey

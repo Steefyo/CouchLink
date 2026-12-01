@@ -946,3 +946,81 @@ fn bots_know_your_survey_less_well() {
     }
     assert!((60..180).contains(&hits), "{hits}/300");
 }
+
+// ------------------------------------------------------------------ packs
+
+fn ids(v: &[&str]) -> Vec<String> {
+    v.iter().map(|s| s.to_string()).collect()
+}
+
+#[test]
+fn every_pack_parses_with_no_duplicates() {
+    let files = couchlink_content::pack_list(survey::PACKS_JSON).unwrap();
+    assert_eq!(files, survey::PACK_FILES.iter().map(|f| f.0).collect::<Vec<_>>());
+    let all: Vec<survey::Pack> = couchlink_content::parse_all(survey::PACK_FILES).unwrap();
+    assert_eq!(all.len(), survey::packs().len(), "every pack loads");
+    for p in &all {
+        assert!(p.surveys.len() >= MIN_PACKS, "{}: enough for a game on its own", p.id);
+        let dup = couchlink_content::duplicates(p.surveys.iter().map(|q| &q.question));
+        assert!(dup.is_empty(), "{}: duplicate questions {dup:?}", p.id);
+        for q in &p.surveys {
+            // No wording belongs to two answers (one answer may list a
+            // wording twice, e.g. "Lights" and "lights").
+            let per: Vec<String> = q
+                .answers
+                .iter()
+                .flat_map(|a| {
+                    let set: HashSet<String> = std::iter::once(&a.text).chain(&a.also).map(|w| couchlink_content::norm(w)).collect();
+                    set.into_iter()
+                })
+                .collect();
+            let dup = couchlink_content::duplicates(&per);
+            assert!(dup.is_empty(), "{}: {} has {dup:?} in two answers", p.id, q.question);
+        }
+    }
+    assert!(all.iter().any(|p| p.default));
+}
+
+/// The surveys as they were before they moved to content/family-feud: the
+/// default packs deal exactly the same questions.
+#[test]
+fn default_packs_are_the_old_bank() {
+    assert_eq!(survey::packs().iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), vec!["base"]);
+    assert_eq!(bank().len(), 144);
+    assert_eq!(bank().iter().map(|q| q.answers.len()).sum::<usize>(), 866);
+    assert_eq!(bank().iter().flat_map(|q| &q.answers).map(|a| a.alts.len()).sum::<usize>(), 2493);
+    let beach = &bank()[0];
+    assert_eq!(beach.text, "Name something people take to the beach.");
+    assert_eq!((beach.answers[0].text.as_str(), beach.answers[0].points), ("Towel", 32));
+    assert_eq!(beach.answers[0].alts, vec!["Towel", "beach towel", "towels"]);
+    assert_eq!(survey::pool(&survey::default_packs()), (0..144).collect::<Vec<_>>());
+    let s = new(2, 3);
+    assert_eq!(s.packs, survey::default_packs());
+    let v = FamilyFeud::public_view(&s);
+    assert_eq!((v.list.size, v.packs.len(), v.packs[0].count, v.packs[0].on), (144, 1, 144, true));
+}
+
+#[test]
+fn only_the_host_sets_packs_during_setup() {
+    let mut s = new(3, 21);
+    assert_eq!(s.host, "a");
+    illegal(&mut s, "b", Action::Packs { ids: ids(&["base"]) });
+    illegal(&mut s, "a", Action::Packs { ids: vec![] });
+    illegal(&mut s, "a", Action::Packs { ids: ids(&["nope"]) });
+    illegal(&mut s, "a", Action::Packs { ids: ids(&["base", "nope"]) });
+    assert_eq!(s.packs, ids(&["base"]), "the last pack stays on");
+    act(&mut s, "a", Action::Start);
+    assert_ne!(s.phase, Phase::Teams);
+    illegal(&mut s, "a", Action::Packs { ids: ids(&["base"]) });
+}
+
+#[test]
+fn packs_combine_with_your_survey() {
+    let mut s = new(2, 22);
+    act(&mut s, "a", custom(ListMode::Mix, &my_survey()));
+    let mine = s.custom.len();
+    assert_eq!(FamilyFeud::public_view(&s).list.size, 144 + mine);
+    act(&mut s, "a", custom(ListMode::Mine, &my_survey()));
+    assert_eq!(FamilyFeud::public_view(&s).list.size, mine, "Mine only ignores the packs");
+    assert_eq!(s.packs, ids(&["base"]));
+}
