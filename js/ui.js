@@ -62,3 +62,29 @@ export function avatar(name, colorId, cls = '') {
   const initial = esc((String(name || '?').trim()[0] || '?').toUpperCase());
   return `<span class="av ${cls}" style="--pc:${c.hex}">${initial}</span>`;
 }
+
+// A game's main-screen screenshot (docs/games/<id>/tv-<mode>.png), for the
+// lobby previews. Probed lazily; a missing file is remembered, and the other
+// mode's screenshot stands in. Returns a loaded URL, or null while unknown
+// (onReady runs once the probe settles) or when there is none.
+const shots = new Map(); // src -> 'loading' | 'ok' | 'missing'
+export function gameShot(id, onReady) {
+  const mode = document.documentElement.dataset.theme === 'night' ? 'night' : 'day';
+  const other = mode === 'night' ? 'day' : 'night';
+  for (const m of [mode, other]) {
+    const src = new URL(`../docs/games/${id}/tv-${m}.png`, import.meta.url).href;
+    const st = shots.get(src);
+    if (st === 'ok') return src;
+    if (st === 'missing') continue;
+    if (!st) {
+      shots.set(src, 'loading');
+      const im = new Image();
+      im.decoding = 'async';
+      im.onload = () => { shots.set(src, 'ok'); onReady?.(); };
+      im.onerror = () => { shots.set(src, 'missing'); onReady?.(); };
+      im.src = src;
+    }
+    return null;
+  }
+  return null;
+}

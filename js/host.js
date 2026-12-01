@@ -5,7 +5,7 @@
 import { hostRoom, randomRoomCode, useLocalTransport } from './net.js';
 import { GAMES, COMING_SOON, CATEGORIES, gameById, iconFor, categoryOf } from './games/index.js';
 import { loadAll, logicFor } from './logic.js';
-import { esc, onTap, PLAYER_COLORS, colorById, avatar } from './ui.js';
+import { esc, onTap, PLAYER_COLORS, colorById, avatar, gameShot } from './ui.js';
 import { soundOn, setSound } from './sound.js';
 
 const SAVE_KEY = 'couchlink-host';
@@ -17,8 +17,11 @@ const SILENT_MS = 15000; // phones ping every few seconds; silence this long mea
 const BOT_NAMES = ['Robo', 'Beep', 'Bolt', 'Pixel', 'Chip', 'Gizmo', 'Sparky', 'Widget', 'Sprocket', 'Dynamo'];
 const DEMO_IDLE_MS = 12000; // a demo game with no bot move this long is over (or stuck)
 const DEMO_MAX_MS = 180000; // and no demo game runs longer than this
+const demoLimits = { idle: DEMO_IDLE_MS, max: DEMO_MAX_MS }; // tests shorten these
 
 const app = document.getElementById('app');
+// Slow coloured light drifting behind the lobby (still with reduced motion).
+document.body.insertAdjacentHTML('afterbegin', '<div class="ambient" aria-hidden="true"><i></i><i></i><i></i></div>');
 
 // ------------------------------------------------------------------ state
 //
@@ -38,7 +41,8 @@ function save() {
 }
 
 const humans = () => S.players.filter((p) => !p.bot);
-// Demo mode: only bots play, the main screen hops from game to game. demo = { id, at, last }
+// Demo mode: only bots play. demo = { id, mode, round, at, last }; mode 'shuffle'
+// hops from game to game, 'loop' replays one game with new bots.
 const demoBots = () => S.players.filter((p) => p.demo);
 const connected = () => humans().filter((p) => links.has(p.pid));
 const seated = () => S.players.filter((p) => p.bot || links.has(p.pid));
@@ -105,6 +109,23 @@ function blockedReason(g) {
   return '';
 }
 
+/** How many bots a game still needs to start, when bots can fill the gap
+ *  (0 when it can start, or when bots can't help). */
+function botsNeeded(g) {
+  if (!g || !playable(g) || !botsOk(g.id) || connected().length > g.players[1]) return 0;
+  const need = g.players[0] - Math.min(seatsFor(g), g.players[1]);
+  return need > 0 && S.players.length + need <= MAX_SEATS ? need : 0;
+}
+
+/** Adds just enough bots for a game and starts it. */
+function fillAndStart(id) {
+  const g = gameById(id);
+  const need = botsNeeded(g);
+  if (!need || S.screen !== 'lobby') return;
+  for (let i = 0; i < need; i++) addBot();
+  startGame(id);
+}
+
 // ---------------------------------------------------------------- players
 
 function addBot() {
@@ -119,10 +140,11 @@ function removePlayer(pid) {
   if (S.votes) delete S.votes[pid];
   links.get(pid)?.close?.();
   links.delete(pid);
-  // Nobody left on a phone: the room empties and goes back to the lobby.
+  // Nobody left on a phone: the room empties and goes back to the lobby
+  // (a running demo keeps its bots and goes on).
   if (!humans().length) {
-    S.players = [];
-    toLobby();
+    S.players = S.players.filter((x) => x.demo);
+    if (!S.demo) toLobby();
   }
 }
 
@@ -195,8 +217,8 @@ function onConnection(conn) {
     conn.lastSeen = Date.now();
     if (m.t === 'ping') { conn.send({ t: 'pong' }); return; }
     if (m.t === 'join') {
-      if (S.demo) toLobby(); // someone wants to play: the demo makes way
       let p = S.players.find((x) => x.token && x.token === m.token);
+      if (S.demo && !p) toLobby(); // someone new wants to play: the demo makes way
       if (!p) {
         if (S.players.length >= MAX_SEATS) {
           // A lobby bot gives its seat to a person.
@@ -242,8 +264,28 @@ function handle(pid, m, conn) {
       if (PLAYER_COLORS.some((c) => c.id === m.color) && !S.players.some((x) => x.color === m.color)) p.color = m.color;
       break;
     case 'start':
-      if (isLead && S.screen === 'lobby') startGame(m.gameId === '*vote*' ? tallyWinner() : m.gameId);
+      if (isLead && (S.screen === 'lobby' || S.demo)) {
+        if (S.demo) toLobby();
+        startGame(m.gameId === '*vote*' ? tallyWinner() : m.gameId);
+      }
       break;
+    case 'fillstart':
+      if (isLead && S.screen === 'lobby') fillAndStart(m.gameId);
+      break;
+    case 'demo':
+      // The lead phone starts a demo: one game on a loop, or a shuffle of all.
+      if (isLead && (S.screen === 'lobby' || S.demo)) startDemo(m.gameId || null, m.gameId && m.mode !== 'shuffle' ? 'loop' : 'shuffle');
+      break;
+    case 'demomode':
+      if (isLead && S.demo && (m.mode === 'loop' || m.mode === 'shuffle')) S.demo.mode = m.mode;
+      break;
+    case 'peek':
+      // The lead phone opened a game's details: preview it on the main screen.
+      if (isLead && S.screen === 'lobby') {
+        ui.hero = gameById(m.gameId) ? { id: m.gameId, kind: 'peek', who: p.name } : (ui.hero?.kind === 'peek' ? null : ui.hero);
+        renderTV();
+      }
+      return;
     case 'pickmode':
       if (isLead && S.screen === 'lobby') { S.pick = S.pick === 'vote' ? 'lead' : 'vote'; S.votes = {}; }
       break;
@@ -251,6 +293,8 @@ function handle(pid, m, conn) {
       if (S.pick === 'vote' && S.screen === 'lobby' && gameById(m.gameId)) {
         S.votes = S.votes || {};
         S.votes[pid] = S.votes[pid] === m.gameId ? null : m.gameId; // tap again to take it back
+        const top = topVoted();
+        ui.hero = top ? { id: top, kind: 'vote' } : null;
         maybeStartVote();
       }
       break;
@@ -272,7 +316,7 @@ function handle(pid, m, conn) {
       if (links.get(pid) === conn) { links.delete(pid); p.offSince = Date.now(); }
       break;
     case 'act':
-      if (S.screen === 'game' && !p.bot) {
+      if (S.screen === 'game' && !p.bot && !S.demo) {
         try {
           S.game = logicFor(S.gameId).action(S.game, pid, m.a);
         } catch (e) {
@@ -312,32 +356,52 @@ function toLobby() {
 
 // ------------------------------------------------------------------- demo
 
-/** Starts a bots-only game, picking a different game than the last one. */
-function startDemo(only = null) {
-  const pool = GAMES.filter((g) => botsOk(g.id) && g.id !== S.demo?.id);
-  const g = (only && GAMES.find((x) => x.id === only && botsOk(x.id)))
-    || pool[Math.floor(Math.random() * pool.length)] || GAMES.find((x) => botsOk(x.id));
-  if (!g) return;
+/** Games that can run a demo: only bots play them. */
+const demoGames = () => GAMES.filter((g) => botsOk(g.id));
+
+const shuffled = (a) => {
+  const b = [...a];
+  for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
+  return b;
+};
+
+/** Starts a bots-only game. With `only`, that game (a game without bots
+ *  starts nothing); without, a different game than the last one.
+ *  mode: 'loop' replays the same game after each one ends, 'shuffle' moves on. */
+function startDemo(only = null, mode = only ? 'loop' : 'shuffle') {
+  const ok = demoGames();
+  let g = only ? ok.find((x) => x.id === only) : null;
+  if (only && !g) return false;
+  if (!g) {
+    const pool = ok.filter((x) => x.id !== S.demo?.id);
+    g = pool[Math.floor(Math.random() * pool.length)] || ok[0];
+  }
+  if (!g) return false;
+  const round = S.demo?.id === g.id ? (S.demo.round || 1) + 1 : 1;
   S.players = S.players.filter((p) => !p.demo);
   const n = Math.max(g.players[0], Math.min(g.players[1], 2 + Math.floor(Math.random() * 3)));
   const used = new Set(S.players.map((p) => p.color));
-  const colors = PLAYER_COLORS.filter((c) => !used.has(c.id)).concat(PLAYER_COLORS);
+  const colors = shuffled(PLAYER_COLORS.filter((c) => !used.has(c.id))).concat(PLAYER_COLORS);
+  const names = shuffled(BOT_NAMES); // new bots every round
   const seats = Array.from({ length: n }, (_, i) => ({
-    pid: 'd' + S.nextPid++, name: BOT_NAMES[i % BOT_NAMES.length], color: colors[i % colors.length].id, bot: true, demo: true,
+    pid: 'd' + S.nextPid++, name: names[i % names.length], color: colors[i % colors.length].id, bot: true, demo: true,
   }));
   S.players.push(...seats);
   S.screen = 'game';
   S.gameId = g.id;
   S.game = logicFor(g.id).setup(seats.map(({ pid, name, color }) => ({ pid, name, color, bot: true })));
-  S.demo = { id: g.id, at: Date.now(), last: Date.now() };
+  S.demo = { id: g.id, mode: mode === 'loop' ? 'loop' : 'shuffle', round, at: Date.now(), last: Date.now() };
   S.notice = null;
+  return true;
 }
 
+/** A demo game that stopped moving (it ended, or got stuck) or ran too long
+ *  is replayed on a loop, or makes way for the next game in a shuffle. */
 function demoTick() {
   if (!S.demo || S.screen !== 'game') return false;
   const now = Date.now();
-  if (now - S.demo.last > DEMO_IDLE_MS || now - S.demo.at > DEMO_MAX_MS) {
-    startDemo();
+  if (now - S.demo.last > demoLimits.idle || now - S.demo.at > demoLimits.max) {
+    if (!startDemo(S.demo.mode === 'loop' ? S.demo.id : null, S.demo.mode)) startDemo();
     return true;
   }
   return false;
@@ -394,6 +458,27 @@ function view(fn) {
 
 const playable = (g) => !!logicFor(g.id);
 
+/** How a game fits the table right now, for the lobby: why it can't start,
+ *  or how many it seats. */
+function fitText(g) {
+  const why = blockedReason(g);
+  if (why) return why;
+  const all = seatsFor(g);
+  const n = Math.min(all, g.players[1]);
+  const out = all - n;
+  return `Fits your ${n} player${n === 1 ? '' : 's'}${out > 0 ? ` · ${out} bot${out === 1 ? '' : 's'} sit${out === 1 ? 's' : ''} out` : ''}`;
+}
+
+function topVoted() {
+  let best = null;
+  let most = 0;
+  for (const g of GAMES) {
+    const v = votesFor(g.id).length;
+    if (v > most) { best = g.id; most = v; }
+  }
+  return best;
+}
+
 function update() {
   if (S.screen === 'game') {
     view((L) => L.publicView(S.game));
@@ -403,13 +488,20 @@ function update() {
   renderTV();
   const g = S.screen === 'game' ? gameById(S.gameId) : null;
   const leadPid = lead()?.pid;
-  const players = S.players.map(({ pid, name, color, bot }) => ({
+  const players = S.players.filter((p) => !p.demo).map(({ pid, name, color, bot }) => ({
     pid, name, color, bot: !!bot, online: !!bot || links.has(pid), lead: pid === leadPid,
   }));
   for (const [pid, conn] of links) {
     const p = S.players.find((x) => x.pid === pid);
     const me = { pid, name: p.name, color: p.color, lead: pid === leadPid };
-    if (g) {
+    if (g && S.demo) {
+      // Phones watch a demo on the main screen; the lead phone steers it.
+      conn.send({
+        t: 'state', screen: 'demo', room: S.room, me, players, notice: S.notice?.text,
+        gameId: g.id, gameName: g.name, icon: iconFor(g.id), blurb: g.blurb, cat: categoryOf(g.id),
+        mode: S.demo.mode, round: S.demo.round || 1, ok: !blockedReason(g), why: blockedReason(g),
+      });
+    } else if (g) {
       conn.send({ t: 'state', screen: 'game', gameId: g.id, gameName: g.name, me, players, notice: S.notice?.text, view: view((L) => L.privateView(S.game, pid)) });
     } else {
       conn.send({
@@ -418,7 +510,7 @@ function update() {
         pick: S.pick || 'lead', myVote: S.votes?.[pid] || null, voted: connected().filter((x) => S.votes?.[x.pid]).length, voters: connected().length,
         games: GAMES.map((x) => ({
           id: x.id, icon: iconFor(x.id), name: x.name, blurb: x.blurb, min: x.players[0], max: x.players[1], cat: categoryOf(x.id),
-          bots: botsOk(x.id), ok: !blockedReason(x), why: blockedReason(x), votes: votesFor(x.id).length,
+          bots: botsOk(x.id), ok: !blockedReason(x), why: blockedReason(x), fit: fitText(x), votes: votesFor(x.id).length, fill: botsNeeded(x),
         })),
       });
     }
@@ -427,6 +519,17 @@ function update() {
 }
 
 // ---------------------------------------------------------------- TV view
+//
+// The main screen is drawn in regions (header, join card, seats, preview,
+// catalogue…) that are only rewritten when their HTML changes, so focus,
+// hover, open menus and animations survive the frequent updates.
+
+// Lobby state that only the main screen has (not saved):
+//   hero  the game in the preview: { id, kind: 'sel' | 'peek' | 'vote', who? }
+//   tab   'all' (by category), 'az' or a category id;  q  the search text
+const ui = { hero: null, tab: 'all', q: '', featured: 0, featuredAt: Date.now() };
+const seenAt = new Map(); // pid -> when the seat first showed (the "joined" pop)
+let shellKind = null;
 
 function joinUrl() {
   const u = new URL('play.html', location.href);
@@ -436,123 +539,310 @@ function joinUrl() {
   return u.href;
 }
 
+const qrCache = new Map();
 function qrSvg(text) {
-  const qr = qrcode(0, 'M');
-  qr.addData(text);
-  qr.make();
-  return qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+  if (!qrCache.has(text)) {
+    const qr = qrcode(0, 'M');
+    qr.addData(text);
+    qr.make();
+    qrCache.set(text, qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }));
+  }
+  return qrCache.get(text);
 }
 
 const range = (g) => (g.players[0] === g.players[1] ? `${g.players[0]} players` : `${g.players[0]}–${g.players[1]} players`);
+const sortKey = (name) => name.toLowerCase().replace(/^the /, '');
+const catName = (id) => CATEGORIES.find((c) => c.id === id)?.name || '';
+
+/** Rewrites an element only when its HTML changed, keeping keyboard focus
+ *  on the same control (marked with data-k) across the rewrite. */
+function patch(el, html) {
+  if (!el || el._html === html) return false;
+  const a = document.activeElement;
+  const key = a && el.contains(a) ? a.dataset.k : null;
+  el.innerHTML = html;
+  el._html = html;
+  if (key) el.querySelector(`[data-k="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+  return true;
+}
 
 function renderTV() {
+  document.body.classList.toggle('in-lobby', S.screen !== 'game');
   if (S.screen === 'game') return renderGameTV();
+  if (shellKind !== 'lobby') {
+    shellKind = 'lobby';
+    app.innerHTML = `<div class="lb">
+      <header class="tv-head" id="lb-head"></header>
+      <aside class="lb-left">
+        <section class="lb-join" id="lb-join"></section>
+        <section class="lb-table" id="lb-table"></section>
+        <div class="lb-keys" id="lb-keys"></div>
+      </aside>
+      <main class="lb-main">
+        <section class="lb-hero" id="lb-hero" aria-live="polite"></section>
+        <div class="lb-tools">
+          <div class="lb-tabs" id="lb-tabs" role="tablist"></div>
+          <label class="lb-search"><span aria-hidden="true">⌕</span><input id="lb-q" type="search" placeholder="Search games" autocomplete="off" spellcheck="false" data-k="q"></label>
+        </div>
+        <div class="lb-grid" id="lb-grid"></div>
+      </main>
+    </div>
+    <div id="lb-toast"></div>`;
+    const q = document.getElementById('lb-q');
+    q.value = ui.q;
+    q.addEventListener('input', () => { ui.q = q.value; renderTV(); });
+  }
   const n = connected().length;
+  const leader = lead();
+  app.querySelector('.lb').classList.toggle('empty', !n);
+
+  const voted = connected().filter((p) => S.votes?.[p.pid]).length;
+  const status = S.pick === 'vote' && n ? `<b>Vote on your phones</b> · ${voted} of ${n} voted`
+    : leader ? `<b>${esc(leader.name)}</b> picks a game on their phone`
+      : 'Scan the code to join';
+  patch(document.getElementById('lb-head'), `
+    <div class="brand">Couch<b>Link</b></div>
+    <div class="lb-status"><span class="lb-live ${n ? 'on' : ''}"></span>${n ? `${n} phone${n === 1 ? '' : 's'} linked` : 'Waiting for phones'}<span class="lb-sep"></span><span>${status}</span></div>
+    <button class="btn ghost" data-demo data-k="demo" title="Bots play game after game">▶ Watch a demo</button>
+    <button class="theme-btn" data-sound data-k="sound" title="Sound on or off">${soundOn() ? '🔊' : '🔈'}</button>
+    <button class="theme-btn" data-theme-toggle data-k="theme" aria-label="Switch day or night mode"></button>`);
+
   const url = joinUrl();
   const shortUrl = url.replace(/^https?:\/\//, '').replace(/\?.*$/, '');
-  const leader = lead();
+  patch(document.getElementById('lb-join'), `
+    <div class="qr">${qrSvg(url)}</div>
+    <div class="lb-join-text">
+      <div class="lb-join-title">${n ? 'Join the table' : 'Grab your phone'}</div>
+      <div class="lb-kicker">Scan the code, or go to <span class="url">${esc(shortUrl)}</span> and enter</div>
+      <div class="code">${esc(S.room)}</div>
+    </div>`);
 
   // Every seat: people, bots, then open seats (the first one adds a bot).
+  const now = Date.now();
   const seats = S.players.map((p) => {
+    if (!seenAt.has(p.pid)) seenAt.set(p.pid, now);
+    const fresh = now - seenAt.get(p.pid) < 1500;
     const on = p.bot || links.has(p.pid);
-    const tag = p.bot ? 'Bot' : !on ? 'Reconnecting…' : leader?.pid === p.pid ? 'Picks the game' : 'Ready';
-    const x = p.bot || !on ? `<button class="lb-kick" data-kick="${p.pid}" title="Remove ${esc(p.name)}">×</button>` : '';
-    return `<div class="lb-seat ${on ? '' : 'off'} ${p.bot ? 'bot' : ''}" style="--pc:${colorById(p.color).hex}">
+    const isLead = leader?.pid === p.pid;
+    const tag = p.bot ? 'Bot' : !on ? 'Reconnecting…' : isLead ? 'Picks the game' : S.pick === 'vote' && S.votes?.[p.pid] ? 'Voted' : 'Ready';
+    const x = p.bot || !on ? `<button class="lb-kick" data-kick="${p.pid}" data-k="kick-${p.pid}" title="Remove ${esc(p.name)}">×</button>` : '';
+    return `<div class="lb-seat ${on ? '' : 'off'} ${p.bot ? 'bot' : ''} ${isLead ? 'lead' : ''} ${fresh ? 'fresh' : ''}" style="--pc:${colorById(p.color).hex}">
       ${p.bot ? `<span class="av" style="--pc:${colorById(p.color).hex}">🤖</span>` : avatar(p.name, p.color)}
-      <div class="lb-seat-text"><b>${esc(p.name)}</b><small>${tag}</small></div>${x}
+      <div class="lb-seat-text"><b>${esc(p.name)}</b><small>${isLead ? '<i class="lb-crown">★</i> ' : ''}${tag}</small></div>${x}
     </div>`;
   });
+  for (const pid of seenAt.keys()) if (!S.players.some((p) => p.pid === pid)) seenAt.delete(pid);
   for (let i = S.players.length; i < MAX_SEATS; i++) {
     seats.push(i === S.players.length && n
-      ? '<button class="lb-seat empty add" data-addbot><span class="av">+</span><div class="lb-seat-text"><small>Add a bot</small></div></button>'
+      ? '<button class="lb-seat empty add" data-addbot data-k="addbot"><span class="av">+</span><div class="lb-seat-text"><small>Add a bot</small></div></button>'
       : '<div class="lb-seat empty"><span class="av"></span><div class="lb-seat-text"><small>Open seat</small></div></div>');
   }
+  patch(document.getElementById('lb-table'), `
+    <h3>At the table <span>${S.players.length} / ${MAX_SEATS}</span></h3>
+    <div class="lb-seats">${seats.join('')}</div>`);
+  if (S.players.some((p) => now - seenAt.get(p.pid) < 1500)) setTimeout(() => S.screen !== 'game' && renderTV(), 1600);
 
-  // The catalogue: every game by category, built games first, the ones still
-  // coming dimmed. The phone of the lead player does the picking.
-  const row = (g) => {
-    const why = blockedReason(g);
-    const short = why.replace(/^Too many players \(max (\d+)\)$/, 'max $1').replace(/^Needs (\d+) more$/, '+$1');
-    return `<button class="lb-row ${why ? 'wait' : 'ok'}" data-start="${g.id}" ${why ? 'disabled' : ''} title="${esc(why)}">
-      <span class="lb-i">${iconFor(g.id)}</span><span class="lb-n">${esc(g.name)}</span>
-      ${votesFor(g.id).map((p) => `<i class="lb-vote" style="background:${colorById(p.color).hex}" title="${esc(p.name)}"></i>`).join('')}
-      <small>${why ? esc(short) : g.players[0] === g.players[1] ? g.players[0] : `${g.players[0]}–${g.players[1]}`}</small></button>`;
-  };
-  const soonRow = (name) => `<div class="lb-row soon"><span class="lb-i">${iconFor(name)}</span><span class="lb-n">${esc(name)}</span><small>soon</small></div>`;
-  const sections = CATEGORIES.map((c) => {
-    const built = GAMES.filter((g) => categoryOf(g.id) === c.id);
-    const soon = COMING_SOON.filter((n) => categoryOf(n) === c.id);
-    if (!built.length && !soon.length) return '';
-    return `<section class="lb-cat"><h4>${esc(c.name)}</h4>${built.map(row).join('')}${soon.map(soonRow).join('')}</section>`;
-  }).join('');
-
-  app.innerHTML = `<div class="lb">
-    <header class="tv-head">
-      <div class="brand">Couch<b>Link</b></div>
-      <div class="muted">${n ? `${n} phone${n === 1 ? '' : 's'} linked` : 'Waiting for phones'}</div>
-      <button class="btn ghost" data-demo title="Bots play game after game">▶ Watch a demo</button>
-      <button class="theme-btn" data-sound title="Sound on or off">${soundOn() ? '🔊' : '🔈'}</button>
-      <button class="theme-btn" data-theme-toggle aria-label="Switch day or night mode"></button>
-    </header>
-    <aside class="lb-left">
-      <section class="lb-join">
-        <div class="qr">${qrSvg(url)}</div>
-        <div class="lb-join-text">
-          <div class="lb-kicker">Scan to join, or go to</div>
-          <div class="url">${esc(shortUrl)}</div>
-          <div class="lb-kicker">and enter</div>
-          <div class="code">${esc(S.room)}</div>
-        </div>
-      </section>
-      <section class="lb-table">
-        <h3>At the table <span>${S.players.length} / ${MAX_SEATS}</span></h3>
-        <div class="lb-seats">${seats.join('')}</div>
-      </section>
-    </aside>
-    <section class="lb-games">
-      <h3>${S.pick === 'vote' && n ? `<b>Vote on your phones</b> · ${connected().filter((p) => S.votes?.[p.pid]).length} of ${n} voted`
-        : leader ? `<b>${esc(leader.name)}</b> picks a game on their phone` : 'Games'}</h3>
-      <div class="lb-cats">${sections}</div>
-    </section>
-  </div>
-  ${S.notice ? `<div class="toast">${esc(S.notice.text)}</div>` : ''}`;
+  renderCatalogue();
+  renderHero();
+  patch(document.getElementById('lb-toast'), S.notice ? `<div class="toast">${esc(S.notice.text)}</div>` : '');
 }
+
+/** The games, filtered by the tab and search, as tiles. */
+function catalogueList() {
+  const q = ui.q.trim().toLowerCase();
+  const order = CATEGORIES.map((c) => c.id);
+  const items = [
+    ...GAMES.map((g) => ({ g, id: g.id, name: g.name, cat: categoryOf(g.id) })),
+    ...COMING_SOON.map((name) => ({ soon: true, id: name, name, cat: categoryOf(name) })),
+  ].filter((x) => (ui.tab === 'all' || ui.tab === 'az' || x.cat === ui.tab)
+    && (!q || x.name.toLowerCase().includes(q) || x.g?.blurb.toLowerCase().includes(q)));
+  return items.sort((a, b) => (ui.tab === 'az' ? 0 : order.indexOf(a.cat) - order.indexOf(b.cat))
+    || (a.soon ? 1 : 0) - (b.soon ? 1 : 0) || sortKey(a.name).localeCompare(sortKey(b.name)));
+}
+
+function renderCatalogue() {
+  const tabs = [{ id: 'all', name: 'All' }, { id: 'az', name: 'A–Z' }, ...CATEGORIES.map(({ id, name }) => ({ id, name, cat: true }))];
+  patch(document.getElementById('lb-tabs'), tabs.map((t) => `<button class="lb-tab ${t.cat ? `cat-${t.id}` : ''} ${ui.tab === t.id ? 'on' : ''}" role="tab"
+    aria-selected="${ui.tab === t.id}" data-tab="${t.id}" data-k="tab-${t.id}">${t.cat ? '<i></i>' : ''}${esc(t.name)}</button>`).join(''));
+
+  const list = catalogueList();
+  const tile = (x) => {
+    if (x.soon) {
+      return `<div class="lb-tile soon cat-${x.cat}"><div class="lb-pick"><span class="lb-ic">${iconFor(x.id)}</span>
+        <span class="lb-tt"><b>${esc(x.name)}</b><small>Coming soon</small></span></div></div>`;
+    }
+    const g = x.g;
+    const why = blockedReason(g);
+    const short = why.replace(/^Too many players \(max (\d+)\)$/, 'Too many · max $1');
+    const votes = votesFor(g.id);
+    return `<div class="lb-tile cat-${x.cat} ${why ? 'wait' : 'ok'} ${votes.length ? 'voted' : ''}" data-game="${g.id}">
+      <button class="lb-pick" data-pick="${g.id}" data-k="t-${g.id}" ${why ? `aria-disabled="true" title="${esc(why)}"` : ''}>
+        <span class="lb-ic">${iconFor(g.id)}</span>
+        <span class="lb-tt"><b>${esc(g.name)}</b><small>${why ? esc(short) : range(g)}</small><span class="lb-bl">${esc(g.blurb)}</span></span>
+        ${votes.length ? `<span class="lb-votes">${votes.map((p) => `<i class="lb-vote" style="background:${colorById(p.color).hex}" title="${esc(p.name)}"></i>`).join('')}</span>` : ''}
+      </button>
+      ${botsOk(g.id) ? `<button class="lb-demo" data-demo-id="${g.id}" tabindex="-1" title="Watch bots play ${esc(g.name)}">▶ Demo</button>` : ''}
+    </div>`;
+  };
+  // Fewer games (a category, a search) get bigger cards.
+  const density = list.length > 28 ? 'dense' : list.length > 12 ? 'mid' : 'roomy';
+  const cols = density === 'dense' ? Math.min(8, Math.max(6, Math.ceil(list.length / 9))) : density === 'mid' ? 4 : 3;
+  const grid = document.getElementById('lb-grid');
+  grid.className = `lb-grid ${density}`;
+  grid.style.setProperty('--cols', cols);
+  grid.style.setProperty('--rows', Math.max(1, Math.ceil(list.length / cols)));
+  patch(grid, list.length ? list.map(tile).join('') : `<p class="lb-none">No game matches “${esc(ui.q)}”.</p>`);
+  patch(document.getElementById('lb-keys'), '<span><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> browse</span><span><kbd>Enter</kbd> preview</span><span><kbd>D</kbd> demo</span><span><kbd>/</kbd> search</span>');
+}
+
+/** The game in the preview: the latest pick (main screen, lead phone or
+ *  vote), else a featured game that changes every few seconds. */
+function heroGame() {
+  if (ui.hero && gameById(ui.hero.id)) return { g: gameById(ui.hero.id), ...ui.hero };
+  const top = topVoted();
+  if (top) return { g: gameById(top), kind: 'vote' };
+  const pool = GAMES.filter((g) => playable(g) && (!connected().length || !blockedReason(g)));
+  const list = pool.length ? pool : GAMES;
+  return { g: list[ui.featured % list.length], kind: 'featured' };
+}
+
+function renderHero() {
+  const h = heroGame();
+  if (!h.g || shellKind !== 'lobby' || S.screen === 'game') return;
+  const g = h.g;
+  const cat = categoryOf(g.id);
+  const why = blockedReason(g);
+  const n = connected().length;
+  const votes = votesFor(g.id);
+  const kicker = {
+    sel: 'Selected',
+    peek: `${esc(h.who || 'The lead player')} is looking at`,
+    vote: votes.length ? `Leading the vote · ${votes.length} vote${votes.length === 1 ? '' : 's'}` : 'Selected',
+    featured: 'Featured',
+  }[h.kind];
+  const fit = !n ? `<span class="lb-fit idle">For ${range(g)}</span>`
+    : `<span class="lb-fit ${why ? (why.startsWith('Needs') ? 'need' : 'no') : 'ok'}">${why ? '' : '✓ '}${esc(fitText(g))}</span>`;
+  const shot = gameShot(g.id, () => S.screen !== 'game' && renderHero());
+  patch(document.getElementById('lb-hero'), `<div class="lb-hero-in cat-${cat}" data-hero="${g.id}">
+    <div class="lb-hero-text">
+      <div class="lb-hero-kick">${kicker}</div>
+      <h2><span class="lb-hero-ic">${iconFor(g.id)}</span><span>${esc(g.name)}</span></h2>
+      <p>${esc(g.blurb)}</p>
+      <div class="lb-hero-foot"><div class="lb-hero-meta">${fit}<span class="lb-chip cat-${cat}"><i></i>${esc(catName(cat))}</span>
+        <span class="lb-chip">${range(g)}</span>${botsOk(g.id) ? '<span class="lb-chip">🤖 Bots can play</span>' : ''}
+        ${votes.map((p) => `<span class="lb-chip vote" style="--pc:${colorById(p.color).hex}"><i></i>${esc(p.name)}</span>`).join('')}</div>
+      <div class="lb-hero-act">
+        ${n && botsNeeded(g) ? `<button class="btn primary" data-fillstart="${g.id}" data-k="h-fill">🤖 Fill with ${botsNeeded(g)} bot${botsNeeded(g) === 1 ? '' : 's'} &amp; start</button>`
+    : n ? `<button class="btn primary" data-start="${g.id}" data-k="h-start" ${why ? 'disabled' : ''}>Play now</button>` : ''}
+        ${botsOk(g.id) ? `<button class="btn" data-demo-id="${g.id}" data-k="h-demo">▶ Watch a demo</button>` : ''}
+      </div></div>
+    </div>
+    <div class="lb-shot ${shot ? 'has' : ''}">${shot ? `<img src="${shot}" alt="${esc(g.name)} on the main screen" decoding="async">`
+      : `<span class="lb-shot-ic">${iconFor(g.id)}</span>`}</div>
+  </div>`);
+  const grid = document.getElementById('lb-grid');
+  for (const t of grid.querySelectorAll('.lb-tile[data-game]')) t.classList.toggle('sel', t.dataset.game === g.id && h.kind !== 'featured');
+}
+
+// The featured game moves on every few seconds while nothing is picked.
+setInterval(() => {
+  if (S.screen === 'game' || ui.hero || topVoted() || Date.now() - ui.featuredAt < 9000) return;
+  ui.featured++;
+  ui.featuredAt = Date.now();
+  renderHero();
+}, 1000);
 
 function renderGameTV() {
   const g = gameById(S.gameId);
-  app.innerHTML = `<div class="tv-game">
-    <header class="tv-head slim">
-      <div class="brand">Couch<b>Link</b> <span class="muted">· ${esc(g.name)}</span>${S.demo ? ' <span class="demo-tag">Demo · bots playing</span>' : ''}</div>
+  const d = S.demo;
+  if (shellKind !== 'game') {
+    shellKind = 'game';
+    app.innerHTML = `<div class="tv-game">
+      <header class="tv-head slim" id="g-head"></header>
+      <div id="table"></div>
+      <div id="g-foot"></div>
+    </div>
+    <div id="g-toast"></div>`;
+  }
+  app.querySelector('.tv-game').classList.toggle('is-demo', !!d);
+  const sound = `<button class="theme-btn" data-sound data-k="sound" title="Sound on or off">${soundOn() ? '🔊' : '🔈'}</button>
+    <button class="theme-btn" data-theme-toggle data-k="theme" aria-label="Switch day or night mode"></button>`;
+  if (d) {
+    const loop = d.mode === 'loop';
+    const options = [...demoGames()].sort((a, b) => sortKey(a.name).localeCompare(sortKey(b.name)))
+      .map((x) => `<option value="${x.id}" ${x.id === g.id ? 'selected' : ''}>${iconFor(x.id)}  ${esc(x.name)}</option>`).join('');
+    patch(document.getElementById('g-head'), `
+      <div class="brand">Couch<b>Link</b> <span class="muted">· ${esc(g.name)}</span></div>
+      <span class="demo-tag">Demo · ${loop ? `Loop this game · game ${d.round || 1}` : 'Shuffle'}</span>
+      <div class="demo-modes" role="radiogroup" aria-label="Demo mode">
+        <button class="${loop ? '' : 'on'}" role="radio" aria-checked="${!loop}" data-demo-mode="shuffle" data-k="m-shuffle">⤮ Shuffle</button>
+        <button class="${loop ? 'on' : ''}" role="radio" aria-checked="${loop}" data-demo-mode="loop" data-k="m-loop">↻ Loop</button>
+      </div>
+      <label class="demo-pick" title="Pick a game"><span class="sr">Pick a game</span><select data-demo-pick data-k="pick">${options}</select></label>
+      ${loop ? '<button class="btn ghost" data-demo-replay data-k="replay">↻ Replay</button>' : '<button class="btn ghost" data-demo-next data-k="next">Next game ›</button>'}
+      <button class="btn ghost" data-lobby data-k="stop">■ Stop demo</button>
+      ${sound}`);
+    patch(document.getElementById('g-foot'), `<div class="demo-join"><div class="qr">${qrSvg(joinUrl())}</div>
+      <div><small>Want to play? Scan or enter</small><b>${esc(S.room)}</b></div></div>`);
+  } else {
+    patch(document.getElementById('g-head'), `
+      <div class="brand">Couch<b>Link</b> <span class="muted">· ${esc(g.name)}</span></div>
       <div class="muted">Room ${esc(S.room)}</div>
-      <button class="theme-btn" data-sound title="Sound on or off">${soundOn() ? '🔊' : '🔈'}</button>
-      <button class="theme-btn" data-theme-toggle aria-label="Switch day or night mode"></button>
-      ${S.demo ? '<button class="btn ghost" data-demo>Next game</button>' : ''}
-      <button class="btn ghost" data-lobby>${S.demo ? 'Stop demo' : 'End game'}</button>
-    </header>
-    <div id="table"></div>
-    ${S.demo ? `<div class="demo-join">Join with a phone: room <b>${esc(S.room)}</b></div>` : ''}
-  </div>`;
-  g.renderTV(document.getElementById('table'), logicFor(S.gameId).publicView(S.game), { players: playerMap() });
+      ${sound}
+      <button class="btn ghost" data-lobby data-k="end">End game</button>`);
+    patch(document.getElementById('g-foot'), '');
+  }
+  // The game draws into a fresh table every time, as it always has.
+  const table = document.createElement('div');
+  table.id = 'table';
+  document.getElementById('table').replaceWith(table);
+  g.renderTV(table, logicFor(S.gameId).publicView(S.game), { players: playerMap() });
   const away = humans().filter((p) => !links.has(p.pid) && inGame(p.pid));
+  let toast = '';
   if (away.length) {
     const left = Math.max(0, Math.ceil((GAME_GRACE_MS - (Date.now() - Math.min(...away.map((p) => p.offSince || Date.now())))) / 1000));
     const names = away.map((p) => esc(p.name)).join(', ');
-    app.insertAdjacentHTML('beforeend', `<div class="toast">Waiting for ${names} to reconnect…
+    toast = `<div class="toast">Waiting for ${names} to reconnect…
       ${botsOk(S.gameId) ? `A bot steps in in ${left}s. <button class="btn" data-botnow>Bot now</button>` : ''}
-      <button class="btn" data-lobby>End game</button></div>`);
+      <button class="btn" data-lobby>End game</button></div>`;
   } else if (S.notice) {
-    app.insertAdjacentHTML('beforeend', `<div class="toast">${esc(S.notice.text)}</div>`);
+    toast = `<div class="toast">${esc(S.notice.text)}</div>`;
   }
+  patch(document.getElementById('g-toast'), toast);
 }
 
-// The main screen can also be driven with a mouse or a TV remote's OK button.
+// The main screen can also be driven with a mouse, a keyboard or a TV remote.
+const pickHero = (id) => { if (gameById(id)) { ui.hero = { id, kind: 'sel' }; renderHero(); } };
 onTap(app, '[data-start]', (b) => { startGame(b.dataset.start); update(); });
+onTap(app, '[data-pick]', (b) => pickHero(b.dataset.pick));
+onTap(app, '[data-fillstart]', (b) => { fillAndStart(b.dataset.fillstart); update(); });
+onTap(app, '[data-tab]', (b) => { ui.tab = b.dataset.tab; renderTV(); });
 onTap(app, '[data-lobby]', () => { toLobby(); update(); });
 onTap(app, '[data-addbot]', () => { addBot(); update(); });
-onTap(app, '[data-demo]', () => { startDemo(); update(); });
+onTap(app, '[data-demo]', () => { startDemo(null, 'shuffle'); update(); });
+onTap(app, '[data-demo-id]', (b) => { startDemo(b.dataset.demoId, 'loop'); update(); });
+onTap(app, '[data-demo-next]', () => { startDemo(null, 'shuffle'); update(); });
+onTap(app, '[data-demo-replay]', () => { if (S.demo) startDemo(S.demo.id, 'loop'); update(); });
+onTap(app, '[data-demo-mode]', (b) => { if (S.demo) { S.demo.mode = b.dataset.demoMode; update(); } });
+app.addEventListener('change', (e) => {
+  if (e.target.matches('[data-demo-pick]') && S.demo) { startDemo(e.target.value, S.demo.mode); update(); }
+});
+app.addEventListener('focusin', (e) => {
+  const b = e.target.closest?.('[data-pick]');
+  if (b && ui.hero?.id !== b.dataset.pick) pickHero(b.dataset.pick);
+});
 onTap(app, '[data-sound]', () => { setSound(!soundOn()); renderTV(); });
-// For tests: start a demo of one game.
-window.couchlinkDemo = (id) => { startDemo(id); update(); };
+window.couchlinkTheme?.onChange(() => { if (S.screen !== 'game' && shellKind === 'lobby') renderHero(); });
+
+// For tests and links: a demo of one game (mode 'loop' by default, or 'shuffle'),
+// or a shuffle of all games without an id. A game without bots ends the demo.
+window.couchlinkDemo = (id, mode) => {
+  if (!startDemo(id || null, mode || (id ? 'loop' : 'shuffle')) && S.demo) toLobby();
+  update();
+};
+window.couchlinkDemoState = () => (S.demo ? { ...S.demo } : null);
+window.couchlinkDemoLimits = (idle = DEMO_IDLE_MS, max = DEMO_MAX_MS) => Object.assign(demoLimits, { idle, max });
+
 onTap(app, '[data-botnow]', () => {
   for (const p of humans()) if (!links.has(p.pid) && inGame(p.pid)) Object.assign(p, { bot: true, took: true });
   update();
@@ -563,9 +853,82 @@ onTap(app, '[data-kick]', (b) => {
   update();
 });
 
+// Keyboard and remote: arrows browse the games (and the tabs above them),
+// Enter previews, D starts a demo of the game in focus, / searches.
+function moveIn(list, cur, dir) {
+  const r = cur.getBoundingClientRect();
+  if (dir === 'ArrowLeft' || dir === 'ArrowRight') {
+    const same = list.filter((t) => Math.abs(t.getBoundingClientRect().top - r.top) < r.height / 2);
+    return same[same.indexOf(cur) + (dir === 'ArrowLeft' ? -1 : 1)] || null;
+  }
+  const down = dir === 'ArrowDown';
+  const cx = r.left + r.width / 2;
+  let best = null;
+  let score = Infinity;
+  for (const t of list) {
+    if (t === cur) continue;
+    const q = t.getBoundingClientRect();
+    const dy = down ? q.top - r.bottom : r.top - q.bottom;
+    if (dy < -2) continue;
+    const s = dy * 4 + Math.abs(q.left + q.width / 2 - cx);
+    if (s < score) { score = s; best = t; }
+  }
+  return best;
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  const a = document.activeElement;
+  if (S.screen === 'game') {
+    if (!S.demo || a?.tagName === 'SELECT') return;
+    if (e.key === 'Escape') { toLobby(); update(); }
+    else if (e.key === 'n' || e.key === 'N') { startDemo(null, 'shuffle'); update(); }
+    else if (e.key === 'r' || e.key === 'R') { startDemo(S.demo.id, 'loop'); update(); }
+    return;
+  }
+  const grid = document.getElementById('lb-grid');
+  const search = document.getElementById('lb-q');
+  if (!grid) return;
+  const tiles = [...grid.querySelectorAll('[data-pick]')];
+  const tabs = [...app.querySelectorAll('[data-tab]')];
+  const home = () => (tiles.find((t) => t.dataset.pick === ui.hero?.id) || tiles[0])?.focus();
+  if (a === search) {
+    if (e.key === 'Escape') { search.value = ''; ui.q = ''; renderTV(); search.blur(); }
+    else if (e.key === 'ArrowDown' || e.key === 'Enter') { e.preventDefault(); tiles[0]?.focus(); }
+    return;
+  }
+  if (a?.tagName === 'INPUT' || a?.tagName === 'SELECT') return;
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+    e.preventDefault();
+    if (tabs.includes(a)) {
+      if (e.key === 'ArrowDown') { home(); return; }
+      if (e.key === 'ArrowUp') return;
+      const next = tabs[tabs.indexOf(a) + (e.key === 'ArrowLeft' ? -1 : 1)];
+      if (next) { ui.tab = next.dataset.tab; renderTV(); app.querySelector(`[data-tab="${next.dataset.tab}"]`)?.focus(); }
+      return;
+    }
+    if (!tiles.includes(a)) { home(); return; }
+    const next = moveIn(tiles, a, e.key);
+    if (next) next.focus();
+    else if (e.key === 'ArrowUp') app.querySelector('[data-tab].on')?.focus();
+    return;
+  }
+  if (e.key === 'd' || e.key === 'D') {
+    const id = (tiles.includes(a) && a.dataset.pick) || ui.hero?.id || heroGame().g?.id;
+    if (id && botsOk(id)) { startDemo(id, 'loop'); update(); }
+  } else if (e.key === '/') {
+    e.preventDefault();
+    search?.focus();
+  } else if (e.key === 'Escape' && ui.hero) {
+    ui.hero = null;
+    renderHero();
+  }
+});
+
 // ------------------------------------------------------------------- boot
 
 async function open() {
+  shellKind = null;
   app.innerHTML = '<div class="center-screen"><div class="brand big">Couch<b>Link</b></div><p class="muted">Opening a room…</p></div>';
   await loadAll(GAMES.map((g) => g.id));
   // After a TV refresh every phone has to link again.
@@ -578,12 +941,19 @@ async function open() {
     if (!S.room || attempt > 1 || (attempt === 1 && !saved)) S.room = randomRoomCode();
     try {
       await hostRoom(S.room, { onConnection, onError: (e) => console.warn('[couchlink]', e) });
+      // host.html?demo=<id> loops a demo of that game; ?demo=1 shuffles them all.
+      const demo = new URLSearchParams(location.search).get('demo');
+      if (demo && !connected().length) {
+        const all = demo === '1' || demo === 'shuffle' || demo === 'all';
+        if (!startDemo(all ? null : demo, all ? 'shuffle' : 'loop')) notice(`No demo for “${demo}”: that game has no bots.`);
+      }
       update();
       return;
     } catch (e) {
       // Code taken by another TV (or our own previous tab): try a new one.
       if (e?.type !== 'unavailable-id') {
-        app.innerHTML = `<div class="center-screen"><div class="brand big">Couch<b>Link</b></div>
+        shellKind = null;
+      app.innerHTML = `<div class="center-screen"><div class="brand big">Couch<b>Link</b></div>
           <p>Couldn't reach the link server.</p><p class="muted">${esc(e?.message || e)}</p>
           <button class="btn primary" onclick="location.reload()">Try again</button></div>`;
         return;
