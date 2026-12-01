@@ -276,6 +276,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "couchlink-mahjong"
+version = "0.1.0"
+dependencies = [
+ "couchlink-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "couchlink-mastermind"
 version = "0.1.0"
 dependencies = [
@@ -412,6 +421,15 @@ dependencies = [
 
 [[package]]
 name = "couchlink-snakes-ladders"
+version = "0.1.0"
+dependencies = [
+ "couchlink-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "couchlink-solitaire"
 version = "0.1.0"
 dependencies = [
  "couchlink-core",

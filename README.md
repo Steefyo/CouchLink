@@ -54,6 +54,7 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | 🤥 | **[Liar's Dice](docs/games/liars-dice/README.md)** | 2–8 | <img src="docs/games/liars-dice/tv-night.png" width="220" alt="Liar's Dice on the main screen"> |
 | 🟩 | **[Lingo](docs/games/lingo/README.md)** | 1–8 | <img src="docs/games/lingo/tv-night.png" width="220" alt="Lingo on the main screen"> |
 | 🏠 | **[Ludo](docs/games/ludo/README.md)** | 2–4 | <img src="docs/games/ludo/tv-night.png" width="220" alt="Ludo on the main screen"> |
+| 🀅 | **[Mahjong](docs/games/mahjong/README.md)** | 4 | <img src="docs/games/mahjong/tv-night.png" width="220" alt="Mahjong on the main screen"> |
 | 🧠 | **[Mastermind](docs/games/mastermind/README.md)** | 1–8 | <img src="docs/games/mastermind/tv-night.png" width="220" alt="Mastermind on the main screen"> |
 | 🎩 | **[Monopoly](docs/games/monopoly/README.md)** | 2–6 | <img src="docs/games/monopoly/tv-night.png" width="220" alt="Monopoly on the main screen"> |
 | 👵 | **[Old Maid](docs/games/old-maid/README.md)** | 2–8 | <img src="docs/games/old-maid/tv-night.png" width="220" alt="Old Maid on the main screen"> |
@@ -69,6 +70,7 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | ☗ | **[Shogi](docs/games/shogi/README.md)** | 2 | <img src="docs/games/shogi/tv-night.png" width="220" alt="Shogi on the main screen"> |
 | 🔢 | **[Skip-Bo](docs/games/skip-bo/README.md)** | 2–6 | <img src="docs/games/skip-bo/tv-night.png" width="220" alt="Skip-Bo on the main screen"> |
 | 🐍 | **[Snakes & Ladders](docs/games/snakes-ladders/README.md)** | 2–6 | <img src="docs/games/snakes-ladders/tv-night.png" width="220" alt="Snakes & Ladders on the main screen"> |
+| 🂮 | **[Solitaire](docs/games/solitaire/README.md)** | 1–10 | <img src="docs/games/solitaire/tv-night.png" width="220" alt="Solitaire on the main screen"> |
 | 🪄 | **[Spell Duel](docs/games/spell-duel/README.md)** | 2 | <img src="docs/games/spell-duel/tv-night.png" width="220" alt="Spell Duel on the main screen"> |
 | 🎖️ | **[Stratego](docs/games/stratego/README.md)** | 2 | <img src="docs/games/stratego/tv-night.png" width="220" alt="Stratego on the main screen"> |
 | ♠️ | **[Texas Hold'em](docs/games/texas-holdem/README.md)** | 2–8 | <img src="docs/games/texas-holdem/tv-night.png" width="220" alt="Texas Hold'em on the main screen"> |
@@ -81,7 +83,6 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | 🔠 | **[Wordle](docs/games/wordle/README.md)** | 1–8 | <img src="docs/games/wordle/tv-night.png" width="220" alt="Wordle on the main screen"> |
 | 帥 | **[Xiangqi](docs/games/xiangqi/README.md)** | 2 | <img src="docs/games/xiangqi/tv-night.png" width="220" alt="Xiangqi on the main screen"> |
 | 🎲 | **[Yahtzee](docs/games/yahtzee/README.md)** | 1–8 | <img src="docs/games/yahtzee/tv-night.png" width="220" alt="Yahtzee on the main screen"> |
-| | Mahjong, Solitaire | | Coming soon |
 <!-- /games -->
 
 ## Hosting on GitHub Pages
