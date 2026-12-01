@@ -42,6 +42,15 @@ Write everything yourself: no text from commercial games or quiz books. Facts mu
 
 Each prompt has exactly `pick` blanks, written as three underscores `___`; `pick` is 1 or 2. Answers read well in the middle of a sentence, so start them in lower case unless they begin with a name. Keep the humour cheeky and absurd, never hateful, and never about real private people.
 
+### thirty-seconds
+
+```json
+"lang": "en",
+"categories": [{ "name": "Animals", "words": ["Cat", "Polar bear"] }]
+```
+
+`lang` is the language code of the words (`en`, `nl`). Words are what a player describes against the clock: names, things and places, capitalised as on a card, at most 40 characters. No word twice within a pack; a word in two packs is dealt once.
+
 ### trivia
 
 ```json

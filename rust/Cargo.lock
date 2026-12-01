@@ -465,6 +465,7 @@ dependencies = [
 name = "couchlink-thirty-seconds"
 version = "0.1.0"
 dependencies = [
+ "couchlink-content",
  "couchlink-core",
  "serde",
  "serde_json",
