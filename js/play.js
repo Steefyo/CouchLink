@@ -246,7 +246,7 @@ function renderLobby() {
         <span class="pl-icon">${g.icon || '🎲'}</span>
         <span class="pl-game-text"><b>${esc(g.name)}${voting && g.votes ? ` <i class="pl-votes">${g.votes} ✓</i>` : ''}</b>
           <span>${esc(g.blurb)}</span>
-          <em class="pl-fit ${fitClass(g)}">${g.ok ? '✓ ' : ''}${esc(g.fit || g.why || '')}${g.ok ? '' : ` · ${rangeText(g)}`}${g.bots ? ' · 🤖' : ''}</em></span>
+          <em class="pl-fit ${fitClass(g)}">${g.ok ? '✓ ' : ''}${esc(g.fit || g.why || '')}${g.ok || /^Too many/.test(g.why) ? '' : ` · ${rangeText(g)}`}${g.bots ? ' · 🤖' : ''}</em></span>
       </button>
       ${voting
     ? `<button class="pl-play" data-vote="${g.id}" ${g.ok ? '' : 'disabled'}>${L.myVote === g.id ? '✓ Voted' : 'Vote'}</button>`
@@ -452,6 +452,9 @@ function openMenu() {
   });
   sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.remove(); });
 }
+
+// The game previews follow Day / Night.
+window.couchlinkTheme?.onChange(() => { if (last && last.screen !== 'game') render(); });
 
 // ------------------------------------------------------------------- boot
 

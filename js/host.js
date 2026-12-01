@@ -663,7 +663,7 @@ function catalogueList() {
 function renderCatalogue() {
   const tabs = [{ id: 'all', name: 'All' }, { id: 'az', name: 'A–Z' }, ...CATEGORIES.map(({ id, name }) => ({ id, name, cat: true }))];
   patch(document.getElementById('lb-tabs'), tabs.map((t) => `<button class="lb-tab ${t.cat ? `cat-${t.id}` : ''} ${ui.tab === t.id ? 'on' : ''}" role="tab"
-    aria-selected="${ui.tab === t.id}" data-tab="${t.id}" data-k="tab-${t.id}">${t.cat ? '<i></i>' : ''}${esc(t.name)}</button>`).join(''));
+    aria-selected="${ui.tab === t.id}" data-tab="${t.id}" data-k="tab-${t.id}">${t.cat ? '<i></i>' : ''}${esc(t.name.replace(/^Card games$/, 'Cards').replace(/ games$/, ''))}</button>`).join(''));
 
   const list = catalogueList();
   const tile = (x) => {
@@ -672,8 +672,9 @@ function renderCatalogue() {
         <span class="lb-tt"><b>${esc(x.name)}</b><small>Coming soon</small></span></div></div>`;
     }
     const g = x.g;
-    const why = blockedReason(g);
-    const short = why.replace(/^Too many players \(max (\d+)\)$/, 'Too many · max $1');
+    // Nobody at the table yet: only a game that can't load is greyed out.
+    const why = connected().length || !playable(g) ? blockedReason(g) : '';
+    const short = why.replace(/^Too many players \(max (\d+)\)$/, 'Max $1 players');
     const votes = votesFor(g.id);
     return `<div class="lb-tile cat-${x.cat} ${why ? 'wait' : 'ok'} ${votes.length ? 'voted' : ''}" data-game="${g.id}">
       <button class="lb-pick" data-pick="${g.id}" data-k="t-${g.id}" ${why ? `aria-disabled="true" title="${esc(why)}"` : ''}>
@@ -686,7 +687,7 @@ function renderCatalogue() {
   };
   // Fewer games (a category, a search) get bigger cards.
   const density = list.length > 28 ? 'dense' : list.length > 12 ? 'mid' : 'roomy';
-  const cols = density === 'dense' ? Math.min(8, Math.max(6, Math.ceil(list.length / 9))) : density === 'mid' ? 4 : 3;
+  const cols = density === 'dense' ? Math.min(8, Math.max(6, Math.ceil(list.length / 10))) : density === 'mid' ? 4 : 3;
   const grid = document.getElementById('lb-grid');
   grid.className = `lb-grid ${density}`;
   grid.style.setProperty('--cols', cols);
@@ -723,19 +724,18 @@ function renderHero() {
   const fit = !n ? `<span class="lb-fit idle">For ${range(g)}</span>`
     : `<span class="lb-fit ${why ? (why.startsWith('Needs') ? 'need' : 'no') : 'ok'}">${why ? '' : '✓ '}${esc(fitText(g))}</span>`;
   const shot = gameShot(g.id, () => S.screen !== 'game' && renderHero());
+  const act = `${n && botsNeeded(g) ? `<button class="btn primary" data-fillstart="${g.id}" data-k="h-fill">🤖 Fill with ${botsNeeded(g)} bot${botsNeeded(g) === 1 ? '' : 's'} &amp; start</button>`
+    : n ? `<button class="btn primary" data-start="${g.id}" data-k="h-start" ${why ? 'disabled' : ''}>Play now</button>` : ''}
+    ${botsOk(g.id) ? `<button class="btn" data-demo-id="${g.id}" data-k="h-demo">▶ Watch a demo</button>` : ''}`;
   patch(document.getElementById('lb-hero'), `<div class="lb-hero-in cat-${cat}" data-hero="${g.id}">
     <div class="lb-hero-text">
-      <div class="lb-hero-kick">${kicker}</div>
-      <h2><span class="lb-hero-ic">${iconFor(g.id)}</span><span>${esc(g.name)}</span></h2>
+      <div class="lb-hero-top"><div class="lb-hero-name"><div class="lb-hero-kick">${kicker}</div>
+        <h2><span class="lb-hero-ic">${iconFor(g.id)}</span><span>${esc(g.name)}</span></h2></div>
+        <div class="lb-hero-act">${act}</div></div>
       <p>${esc(g.blurb)}</p>
-      <div class="lb-hero-foot"><div class="lb-hero-meta">${fit}<span class="lb-chip cat-${cat}"><i></i>${esc(catName(cat))}</span>
+      <div class="lb-hero-meta">${fit}<span class="lb-chip cat-${cat}"><i></i>${esc(catName(cat))}</span>
         <span class="lb-chip">${range(g)}</span>${botsOk(g.id) ? '<span class="lb-chip">🤖 Bots can play</span>' : ''}
         ${votes.map((p) => `<span class="lb-chip vote" style="--pc:${colorById(p.color).hex}"><i></i>${esc(p.name)}</span>`).join('')}</div>
-      <div class="lb-hero-act">
-        ${n && botsNeeded(g) ? `<button class="btn primary" data-fillstart="${g.id}" data-k="h-fill">🤖 Fill with ${botsNeeded(g)} bot${botsNeeded(g) === 1 ? '' : 's'} &amp; start</button>`
-    : n ? `<button class="btn primary" data-start="${g.id}" data-k="h-start" ${why ? 'disabled' : ''}>Play now</button>` : ''}
-        ${botsOk(g.id) ? `<button class="btn" data-demo-id="${g.id}" data-k="h-demo">▶ Watch a demo</button>` : ''}
-      </div></div>
     </div>
     <div class="lb-shot ${shot ? 'has' : ''}">${shot ? `<img src="${shot}" alt="${esc(g.name)} on the main screen" decoding="async">`
       : `<span class="lb-shot-ic">${iconFor(g.id)}</span>`}</div>
