@@ -57,6 +57,8 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html host.html play.html icon.svg .nojekyll css js vendor pkg _site/
+          # The lobby previews each game with its main-screen screenshots.
+          for f in docs/games/*/tv-day.png docs/games/*/tv-night.png; do mkdir -p "_site/$(dirname "$f")" && cp "$f" "_site/$f"; done
 
       - uses: actions/configure-pages@v5
 
