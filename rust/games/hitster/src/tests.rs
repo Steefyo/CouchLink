@@ -29,9 +29,9 @@ fn bots(n: usize) -> Vec<Player> {
 /// A built-in card of this year that nobody holds.
 fn song_of(s: &State, year: u16) -> Card {
     let used: Vec<Card> = s.lines.values().flatten().copied().chain(s.cur).collect();
-    (0..SONGS.len() as u16)
+    (0..songs().len() as u16)
         .map(|id| Card { own: false, id })
-        .find(|c| SONGS[c.id as usize].2 == year && !used.contains(c))
+        .find(|c| songs()[c.id as usize].year == year && !used.contains(c))
         .expect("a song of that year")
 }
 
@@ -56,12 +56,12 @@ fn years(s: &State, p: &str) -> Vec<u16> {
 
 #[test]
 fn songs_are_sane() {
-    assert!(SONGS.len() >= 400, "only {} songs", SONGS.len());
+    assert!(songs().len() >= 400, "only {} songs", songs().len());
     let mut seen = BTreeSet::new();
     let mut decades = BTreeMap::new();
-    for (i, (t, a, y)) in SONGS.iter().enumerate() {
+    for (i, Song { title: t, artist: a, year: y }) in songs().iter().enumerate() {
         assert!(!t.trim().is_empty() && !a.trim().is_empty(), "#{i} empty");
-        assert_eq!(t.trim(), *t);
+        assert_eq!(t.trim(), t);
         assert!(t.chars().count() <= custom::MAX_TITLE && a.chars().count() <= custom::MAX_ARTIST, "#{i} {t} too long");
         assert!((1950..=2024).contains(y), "#{i} {t} {y}");
         assert!(seen.insert(format!("{}|{}", t.to_lowercase(), a.to_lowercase())), "duplicate {t} by {a}");
@@ -111,7 +111,7 @@ fn setup_config_and_start() {
         assert_eq!(s.tokens[p], START_TOKENS);
     }
     assert!(s.cur.is_some());
-    assert_eq!(s.deck.len(), SONGS.len() - 4);
+    assert_eq!(s.deck.len(), songs().len() - 4);
     // Setup actions are over.
     act(&mut s, "a", json!({"type": "config", "target": 8}));
     assert_eq!(s.target, 5);
@@ -693,4 +693,95 @@ fn bots_guess_own_cards_from_the_years_they_have_seen() {
     assert!((m - t.year(c) as f64).abs() <= 2.5 * sd + 1e-9);
     assert_eq!(belief(&t, "a", c), belief(&t, "a", c), "a steady memory");
     let _ = &mut t;
+}
+
+// ------------------------------------------------------------------ packs
+
+fn ids(v: &[&str]) -> Vec<String> {
+    v.iter().map(|s| s.to_string()).collect()
+}
+
+#[test]
+fn every_pack_parses_with_no_duplicates() {
+    let files = couchlink_content::pack_list(packs::PACKS_JSON).unwrap();
+    assert_eq!(files, packs::PACK_FILES.iter().map(|f| f.0).collect::<Vec<_>>());
+    let all: Vec<packs::Pack> = couchlink_content::parse_all(packs::PACK_FILES).unwrap();
+    assert_eq!(all.len(), packs().len(), "every pack loads");
+    for p in &all {
+        assert!(p.songs.len() >= MIN_MINE, "{} is big enough to play on its own", p.id);
+        assert!(p.default, "{}: every decade is on by default", p.id);
+        let dup = couchlink_content::duplicates(p.songs.iter().map(|s| format!("{}|{}", s.title, s.artist)));
+        assert!(dup.is_empty(), "{}: duplicates {dup:?}", p.id);
+        let decade: u16 = p.id[..4].parse().unwrap();
+        assert!(p.songs.iter().all(|s| s.year / 10 * 10 == decade), "{}: a song from another decade", p.id);
+    }
+    let dup = couchlink_content::duplicates(songs().iter().map(|s| format!("{}|{}", s.title, s.artist)));
+    assert!(dup.is_empty(), "across packs: {dup:?}");
+}
+
+/// The songs as they were before they moved to content/hitster: the
+/// default packs deal exactly the same cards in the same order.
+#[test]
+fn default_packs_are_the_old_list() {
+    let counts: Vec<(String, usize)> = packs().iter().map(|p| (p.id.clone(), p.songs.len())).collect();
+    let want = [("1950s", 67), ("1960s", 81), ("1970s", 81), ("1980s", 84), ("1990s", 74), ("2000s", 79), ("2010s", 72), ("2020s", 56)];
+    assert_eq!(counts, want.iter().map(|(i, n)| (i.to_string(), *n)).collect::<Vec<_>>());
+    assert_eq!(songs().len(), 594);
+    assert_eq!(packs::pool(&packs::default_packs()), (0..594).collect::<Vec<u16>>());
+    assert_eq!(songs()[0], Song { title: "Mona Lisa".into(), artist: "Nat King Cole".into(), year: 1950 });
+    assert_eq!(fresh(3).packs, packs::default_packs());
+}
+
+#[test]
+fn host_toggles_packs() {
+    let mut s = fresh(3);
+    let all = packs::default_packs();
+    act(&mut s, "b", json!({"type": "packs", "ids": ["1980s"]}));
+    assert_eq!(s.packs, all, "only the host picks packs");
+    act(&mut s, "a", json!({"type": "packs", "ids": []}));
+    assert_eq!(s.packs, all, "at least one pack stays on");
+    act(&mut s, "a", json!({"type": "packs", "ids": ["nope"]}));
+    assert_eq!(s.packs, all, "unknown packs change nothing");
+    act(&mut s, "a", json!({"type": "packs", "ids": ["1990s", "1980s", "nope", "1980s"]}));
+    assert_eq!(s.packs, ids(&["1980s", "1990s"]), "display order, known packs once");
+    let v = Hitster::public_view(&s);
+    assert_eq!(v.list.size, 84 + 74);
+    assert_eq!(v.packs.iter().filter(|p| p.on).map(|p| p.id.as_str()).collect::<Vec<_>>(), vec!["1980s", "1990s"]);
+    act(&mut s, "a", json!({"type": "start"}));
+    assert_eq!(s.deck.len(), 84 + 74 - 4);
+    let dealt: Vec<Card> = s.deck.iter().copied().chain(s.cur).chain(s.lines.values().flatten().copied()).collect();
+    assert!(dealt.iter().all(|&c| (1980..2000).contains(&s.year(c))), "only songs from the packs on");
+    act(&mut s, "a", json!({"type": "packs", "ids": ["1950s"]}));
+    assert_eq!(s.packs, ids(&["1980s", "1990s"]), "only during setup");
+}
+
+#[test]
+fn packs_combine_with_own_cards() {
+    let mut s = fresh(2);
+    act(&mut s, "a", json!({"type": "packs", "ids": ["2020s"]}));
+    act(&mut s, "b", json!({"type": "custom", "mode": "mix", "text": "Song A | Band | 1975
+Song B | Band | 1976"}));
+    assert_eq!(Hitster::public_view(&s).list.size, 56 + 2);
+    act(&mut s, "a", json!({"type": "start"}));
+    let dealt: Vec<Card> = s.deck.iter().copied().chain(s.cur).chain(s.lines.values().flatten().copied()).collect();
+    assert_eq!(dealt.len(), 58);
+    assert!(dealt.iter().all(|&c| c.own || s.year(c) >= 2020));
+    // Mine only ignores the packs.
+    let mut s = fresh(2);
+    act(&mut s, "a", json!({"type": "packs", "ids": ["2020s"]}));
+    let text: String = (0..MIN_MINE).map(|i| format!("Song {i} | Band | {}
+", 1960 + i)).collect();
+    act(&mut s, "a", json!({"type": "custom", "mode": "mine", "text": text}));
+    assert_eq!(Hitster::public_view(&s).list.size, MIN_MINE);
+}
+
+#[test]
+fn bots_play_with_one_pack() {
+    let ps = bots(3);
+    let pids: Vec<String> = ps.iter().map(|p| p.pid.clone()).collect();
+    let mut s = Hitster::setup(&ps, 9);
+    act(&mut s, "a", json!({"type": "packs", "ids": ["1960s"]}));
+    bot_playout::<Hitster>(&mut s, &pids, 20_000);
+    assert_eq!(s.phase, Phase::Over);
+    assert_eq!(s.packs, ids(&["1960s"]));
 }

@@ -16,19 +16,20 @@
 //!
 //! Hard modes hide the title or the artist of the card until the reveal.
 //!
-//! The host seat (`order[0]`) sets the target and the clue mode and starts
-//! the game. Before that, anyone may bring the room's own cards (see
+//! The host seat (`order[0]`) sets the target and the clue mode, picks the
+//! song packs (one per decade, content/hitster) and starts the game. Before that, anyone may bring the room's own cards (see
 //! [`custom`]). The rules never read a clock: challenges end when every
 //! player who could challenge has challenged or passed, or when the active
 //! player or the host reveals.
 
 pub mod custom;
-mod songs;
+pub mod packs;
 
 use std::collections::BTreeMap;
 
 pub use custom::{parse_cards, ListMode, OwnCard, Skip, MAX_ENTRIES, MAX_TEXT, MIN_MINE, YEAR_MAX, YEAR_MIN};
-pub use songs::SONGS;
+pub use couchlink_content::PackInfo;
+pub use packs::{packs, songs, Song};
 use couchlink_core::{export_game, Game, Player, Rng};
 use serde::{Deserialize, Serialize};
 
@@ -129,6 +130,9 @@ pub struct State {
     pub list_by: Option<String>,
     #[serde(default)]
     pub skipped: u32,
+    /// Ids of the song packs switched on, in display order (at least one).
+    #[serde(default = "packs::default_packs")]
+    pub packs: Vec<String>,
     /// Cards drawn this game: numbers each turn, so late taps for an older
     /// card change nothing.
     pub draws: u32,
@@ -164,8 +168,8 @@ impl State {
             let o = &self.own[c.id as usize];
             Facts { title: &o.title, artist: &o.artist, year: o.year }
         } else {
-            let (title, artist, year) = SONGS[c.id as usize];
-            Facts { title, artist, year }
+            let s = &songs()[c.id as usize];
+            Facts { title: &s.title, artist: &s.artist, year: s.year }
         }
     }
 
@@ -220,7 +224,7 @@ pub fn fits(years: &[u16], slot: usize, year: u16) -> bool {
 /// Shuffles a fresh deck for the room's list: built-in songs, the room's
 /// own, or every other card one of the room's own.
 fn build_deck(state: &mut State) {
-    let mut built: Vec<Card> = (0..SONGS.len() as u16).map(|id| Card { own: false, id }).collect();
+    let mut built: Vec<Card> = packs::pool(&state.packs).into_iter().map(|id| Card { own: false, id }).collect();
     let mut own: Vec<Card> = (0..state.own.len() as u16).map(|id| Card { own: true, id }).collect();
     state.rng.shuffle(&mut built);
     state.rng.shuffle(&mut own);
@@ -326,6 +330,16 @@ fn resolve(state: &mut State) {
     state.phase = Phase::Reveal;
 }
 
+/// Switches song packs on: at least one, and enough songs for a game.
+fn set_packs(state: &mut State, ids: &[String]) {
+    let on = couchlink_content::select(packs(), ids);
+    if on.is_empty() || packs::pool(&on).len() < MIN_MINE {
+        return;
+    }
+    state.packs = on;
+    state.seq += 1;
+}
+
 /// Sets the room's list, or changes nothing if it is too short for `mode`.
 fn set_list(state: &mut State, pid: &str, mode: ListMode, text: &str) {
     let (own, bad) = if mode == ListMode::Builtin { (vec![], vec![]) } else { parse_cards(text) };
@@ -354,6 +368,8 @@ pub enum Action {
         #[serde(default)]
         clue: Option<Clue>,
     },
+    /// Host, during setup: the song packs switched on (at least one).
+    Packs { ids: Vec<String> },
     /// Host, during setup.
     Start,
     /// Anyone, during setup: the room's own cards. Mine needs
@@ -433,6 +449,7 @@ impl Game for Hitster {
             mode: ListMode::Builtin,
             list_by: None,
             skipped: 0,
+            packs: packs::default_packs(),
             draws: 0,
             game: 0,
             seq: 0,
@@ -459,6 +476,7 @@ impl Game for Hitster {
                     state.clue = c;
                 }
             }
+            (Phase::Setup, Action::Packs { ids }) if host => return set_packs(state, &ids),
             (Phase::Setup, Action::Start) if host => start(state),
             (Phase::Setup, Action::Custom { mode, text }) => return set_list(state, pid, mode, &text),
             (Phase::Place, Action::Place { slot, year, turn }) if active && now(turn, state.draws) => {
@@ -608,6 +626,7 @@ impl Game for Hitster {
             exact: o.exact,
         });
         let playing = !matches!(state.phase, Phase::Setup);
+        let built = packs::pool(&state.packs).len();
         Public {
             phase: state.phase,
             order: state.order.clone(),
@@ -631,12 +650,13 @@ impl Game for Hitster {
             deck: state.deck.len(),
             start_tokens: START_TOKENS,
             max_tokens: MAX_TOKENS,
+            packs: couchlink_content::infos(packs(), &state.packs, |p| p.songs.len()),
             list: ListInfo {
                 mode: state.mode,
                 size: match state.mode {
-                    ListMode::Builtin => SONGS.len(),
+                    ListMode::Builtin => built,
                     ListMode::Mine => state.own.len(),
-                    ListMode::Mix => SONGS.len() + state.own.len(),
+                    ListMode::Mix => built + state.own.len(),
                 },
                 custom: state.own.len(),
                 by: state.list_by.clone(),
@@ -805,6 +825,8 @@ pub struct Public {
     pub deck: usize,
     pub start_tokens: u32,
     pub max_tokens: u32,
+    /// The song packs (names and counts only), and which are on.
+    pub packs: Vec<PackInfo>,
     pub list: ListInfo,
 }
 
