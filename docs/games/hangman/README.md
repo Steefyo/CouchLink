@@ -31,6 +31,10 @@ The puzzle as tiles: blanks, and every letter found so far, flipping in where it
 - A wrong letter or a wrong solve adds a stroke. After 7 the balloon floats away and the setter scores 100.
 - The host picks how many words each player sets (1 to 3; with one player, 5 to 15 words). Most points at the end wins.
 
+## Card packs
+
+The built-in words (602 words and short phrases in twelve categories) are the "Base set" pack in [content/hangman](../../../content/hangman) (see [content/README.md](../../../content/README.md)). When there is more than one pack, the host's phone gets a toggle per pack in the setup (at least one stays on) and the main screen lists the packs that are on; random words come only from those, and **Mix** adds your own words to them.
+
 ## Your own words
 
 Before the first round any phone can tap **Your own words** and paste a list, one entry per line:
@@ -59,7 +63,7 @@ A bot setter takes a random word. A bot guesser only uses what the main screen s
 | Part | Where |
 | --- | --- |
 | Rules (Rust → wasm) | [rust/games/hangman](../../../rust/games/hangman/src/lib.rs) |
-| Word list | [rust/games/hangman/src/words.rs](../../../rust/games/hangman/src/words.rs) |
+| Word list (packs) | [content/hangman](../../../content/hangman) |
 | TV and phone renderers | [js/games/hangman.js](../../../js/games/hangman.js) |
 | Play-through | [tests/e2e/hangman.mjs](../../../tests/e2e/hangman.mjs) |
 

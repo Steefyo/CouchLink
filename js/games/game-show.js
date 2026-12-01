@@ -8,6 +8,7 @@
 // kept in localStorage); the main screen only shows whose and how many.
 
 import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
+import { packToggles, bindPackToggles, packChips } from '../packs.js';
 
 const L = ['A', 'B', 'C', 'D'];
 const fmt = (n) => (n < 0 ? '−' : '') + Math.abs(n).toLocaleString('en-US');
@@ -239,7 +240,7 @@ function renderTV(el, v, ctx) {
     if (v.can_custom) {
       const ed = v.editing.map(name);
       const note = ed.length ? `${list(ed)} ${ed.length > 1 ? 'are' : 'is'} adding their own clues…` : 'Bring your own: <b>Your own clues</b> on any phone';
-      stage = `<div class="gs-setup">${stage}<div class="gs-listbar"><span class="gs-listinfo">${listLine(v.list, (p) => `${name(p)}'s`)}</span><span class="gs-listnote">${note}</span></div></div>`;
+      stage = `<div class="gs-setup">${stage}<div class="gs-listbar"><span class="gs-listinfo">${listLine(v.list, (p) => `${name(p)}'s`)}${v.list.mode === 'mine' ? '' : ` ${packChips(v.packs)}`}</span><span class="gs-listnote">${note}</span></div></div>`;
     }
   } else if (v.phase === 'wager') {
     stage = `<div class="gs-card jackpot" style="${dv(tCard)}">
@@ -378,18 +379,23 @@ function renderPhone(el, v, ctx) {
   const ownRow = v.can_custom
     ? `<div class="gs-ownrow"><span>${listLine(v.list, (p) => (p === v.me ? 'Your' : `${name(p)}'s`))}</span><button class="btn" data-a="own">Your own clues</button></div>`
     : '';
+  // The built-in packs: the host or the player in control switches them
+  // before the first clue (nothing to show with a single pack).
+  const packRow = v.can_custom && (v.in_control || v.is_host)
+    ? packToggles(v.packs, { unit: 'clue', off: v.list.mode === 'mine', note: 'not used with “Mine only”' })
+    : '';
 
   if (v.phase === 'pick') {
     if (v.can_pick) {
       title = 'Pick a clue';
-      body = lastCard() + pickBoard() + ownRow;
+      body = lastCard() + pickBoard() + ownRow + packRow;
       if (v.can_rule) {
         body += `<div class="gs-rule"><span><b>House rule:</b> second round, double values</span>
           <span class="gs-seg"><button class="${v.rounds === 2 ? '' : 'on'}" data-rule="0">Off</button><button class="${v.rounds === 2 ? 'on' : ''}" data-rule="1">On</button></span></div>`;
       }
     } else {
       title = `${name(v.control)} is picking`;
-      body = lastCard() + `<p class="muted center">Get your thumb ready for the buzzer.</p>` + ownRow;
+      body = lastCard() + `<p class="muted center">Get your thumb ready for the buzzer.</p>` + ownRow + packRow;
       if (v.host_pick) {
         body += ui.hostOpen ? pickBoard(v.control) : '';
         foot = `<button class="btn ghost gs-wide" data-a="hostpick">${ui.hostOpen ? 'Hide the board' : `Host: pick for ${name(v.control)}`}</button>`;
@@ -476,6 +482,7 @@ function renderPhone(el, v, ctx) {
   });
   onTap(el, '[data-opt]', (b) => { if (!b.disabled) { b.classList.add('sel'); send({ type: 'answer', opt: +b.dataset.opt }); } });
   onTap(el, '[data-rule]', (b) => send({ type: 'rule', second: b.dataset.rule === '1' }));
+  bindPackToggles(el, v.packs, send);
   onTap(el, '[data-w]', (b) => { if (!b.disabled) { ui.amount += +b.dataset.w; rerender(); } });
   onTap(el, '[data-wset]', (b) => { ui.amount = +b.dataset.wset; rerender(); });
   // Buzz on touch-down, the quickest a finger can be.

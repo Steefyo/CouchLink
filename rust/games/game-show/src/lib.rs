@@ -35,9 +35,10 @@ use std::collections::BTreeMap;
 use couchlink_core::{export_game, Game, Player, Rng};
 use serde::{Deserialize, Serialize};
 
-pub mod clues;
 pub mod custom;
-use clues::{Clue, BANK, FINALS};
+pub mod packs;
+pub use couchlink_content::PackInfo;
+use packs::{bank, finals, packs, Clue};
 pub use custom::{ListMode, OwnCat, OwnClue, OwnFinal};
 
 pub const COLS: usize = 6;
@@ -108,7 +109,7 @@ pub struct Q {
 
 impl From<&Clue> for Q {
     fn from(c: &Clue) -> Self {
-        Q { q: c.q.into(), a: c.a.into(), w: c.w.iter().map(|x| x.to_string()).collect() }
+        Q { q: c.q.clone(), a: c.a.clone(), w: c.w.clone() }
     }
 }
 
@@ -281,7 +282,16 @@ pub struct State {
     /// first pick for them (a while).
     #[serde(default)]
     pub editing: Vec<String>,
+    /// Ids of the built-in clue packs switched on, in display order (at
+    /// least one, with enough categories for a board and a final).
+    #[serde(default = "default_packs")]
+    pub packs: Vec<String>,
     pub rng: Rng,
+}
+
+/// The built-in clue packs switched on (content/game-show).
+fn default_packs() -> Vec<String> {
+    packs::default_packs()
 }
 
 /// Bot steps a bot controller holds the first pick while someone edits.
@@ -310,13 +320,13 @@ impl State {
     }
     pub fn clue_of(&self, col: usize, row: usize) -> Q {
         match self.board.cats[col] {
-            Cat::Bank(k) => (&BANK[k].clues[row]).into(),
+            Cat::Bank(k) => (&bank()[k].clues[row]).into(),
             Cat::Own { own } => (&self.own[own].clues[row]).into(),
         }
     }
     fn cat_name(&self, col: usize) -> String {
         match self.board.cats[col] {
-            Cat::Bank(k) => BANK[k].name.to_string(),
+            Cat::Bank(k) => bank()[k].name.clone(),
             Cat::Own { own } => self.own[own].name.clone(),
         }
     }
@@ -329,7 +339,7 @@ impl State {
             let o = &self.own_finals[f.clue];
             (o.cat.clone(), (&o.clue).into())
         } else {
-            (FINALS[f.clue].cat.to_string(), (&FINALS[f.clue].clue).into())
+            (finals()[f.clue].cat.clone(), (&finals()[f.clue].clue).into())
         }
     }
     /// Before the first clue: rules and the room's own clues may change.
@@ -456,7 +466,9 @@ impl State {
 
     fn start_final(&mut self) {
         let own = self.mode != ListMode::Builtin && !self.own_finals.is_empty();
-        let k = self.rng.below(if own { self.own_finals.len() } else { FINALS.len() });
+        let pool = packs::pool_finals(&self.packs);
+        let k = self.rng.below(if own { self.own_finals.len() } else { pool.len() });
+        let k = if own { k } else { pool[k] };
         let f = Final { clue: k, own, opts: vec![], correct: 0, wagers: BTreeMap::new(), picks: BTreeMap::new() };
         let (_, q) = self.final_clue(&f);
         let (opts, correct) = shuffled(&q, &mut self.rng);
@@ -502,13 +514,18 @@ impl State {
     /// six a board, fewer columns if short), or the room's first with
     /// built-in ones filling up.
     fn deal(&mut self) {
-        let mut bank: Vec<Cat> = (0..BANK.len()).map(Cat::Bank).collect();
+        let mut bank: Vec<Cat> = packs::pool_cats(&self.packs).into_iter().map(Cat::Bank).collect();
         self.rng.shuffle(&mut bank);
         let mut own: Vec<Cat> = (0..self.own.len()).map(|own| Cat::Own { own }).collect();
         self.rng.shuffle(&mut own);
         let mode = if self.mode == ListMode::Mine && own.len() < custom::MIN_MINE { ListMode::Builtin } else { self.mode };
         let (mut one, mut two) = match mode {
-            ListMode::Builtin => (bank[..COLS].to_vec(), bank[COLS..2 * COLS].to_vec()),
+            ListMode::Builtin => {
+                let n = bank.len().min(COLS);
+                // Round two only with a full second board.
+                let two = if bank.len() >= 2 * COLS { bank[COLS..2 * COLS].to_vec() } else { vec![] };
+                (bank[..n].to_vec(), two)
+            }
             ListMode::Mine => {
                 let n = own.len().min(COLS);
                 let m = (own.len() - n).min(COLS);
@@ -523,7 +540,7 @@ impl State {
                 let mut two = own[n..n + m].to_vec();
                 // No built-in category named like one of the room's.
                 let taken: Vec<String> = self.own.iter().map(|c| c.name.to_lowercase()).collect();
-                let mut fill = bank.into_iter().filter(|c| matches!(c, Cat::Bank(k) if !taken.contains(&BANK[*k].name.to_lowercase())));
+                let mut fill = bank.into_iter().filter(|c| matches!(c, Cat::Bank(k) if !taken.contains(&packs::bank()[*k].name.to_lowercase())));
                 one.extend(fill.by_ref().take(COLS - n));
                 two.extend(fill.take(COLS - m));
                 (one, two)
@@ -568,6 +585,10 @@ pub enum Action {
         #[serde(default)]
         text: String,
     },
+    /// Before the first clue, the host or the player in control: the
+    /// built-in packs switched on (at least one, with enough categories
+    /// for a board and a final clue).
+    Packs { ids: Vec<String> },
     /// "Your own clues" opened or closed on a phone.
     Edit { on: bool },
     /// A bot thinking: advances the clock. Phones never send it.
@@ -621,6 +642,7 @@ impl Game for GameShow {
             list_by: None,
             skipped: 0,
             editing: vec![],
+            packs: default_packs(),
             rng,
         };
         s.deal();
@@ -663,6 +685,20 @@ impl Game for GameShow {
                 state.own_finals = p.finals;
                 state.mode = mode;
                 state.editing.retain(|p| p != pid);
+                state.deal();
+                if !state.has_round_two() {
+                    state.rounds = 1;
+                }
+            }
+            (Phase::Pick, Action::Packs { ids }) => {
+                if !state.setup_open() || !(state.is_host(pid) || state.controller() == pid) {
+                    return;
+                }
+                let on = couchlink_content::select(packs(), &ids);
+                if on.is_empty() || packs::pool_cats(&on).len() < COLS || packs::pool_finals(&on).is_empty() {
+                    return;
+                }
+                state.packs = on;
                 state.deal();
                 if !state.has_round_two() {
                     state.rounds = 1;
@@ -992,7 +1028,9 @@ impl Game for GameShow {
             can_rule: state.setup_open() && state.has_round_two(),
             can_custom: state.setup_open(),
             editing: if state.setup_open() { state.editing.clone() } else { vec![] },
+            packs: couchlink_content::infos(packs(), &state.packs, |p| p.categories.iter().map(|c| c.clues.len()).sum()),
             list: ListInfo {
+                builtin: packs::pool_cats(&state.packs).len() * ROWS,
                 mode: state.mode,
                 cats: state.own.len(),
                 clues: state.own.len() * ROWS,
@@ -1127,6 +1165,8 @@ pub struct Public {
     pub can_custom: bool,
     /// Who has "Your own clues" open.
     pub editing: Vec<String>,
+    /// The built-in clue packs (names and clue counts only), and which are on.
+    pub packs: Vec<PackInfo>,
     pub list: ListInfo,
 }
 
@@ -1134,6 +1174,8 @@ pub struct Public {
 #[derive(Clone, Debug, Serialize)]
 pub struct ListInfo {
     pub mode: ListMode,
+    /// Clues in the built-in packs switched on.
+    pub builtin: usize,
     /// The room's full categories, their clues and final clues.
     pub cats: usize,
     pub clues: usize,

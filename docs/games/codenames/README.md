@@ -31,13 +31,17 @@ The 25 words, with flipped cards in their colour. Above them, the current clue i
 - The first team to find all its words wins. The team that finds the assassin loses at once.
 - **Rematch** deals new words, the next player in each team becomes spymaster and the other team starts. **Change teams** goes back to picking teams.
 
+## Card packs
+
+The built-in words come as packs in [content/codenames](../../../content/codenames) (see [content/README.md](../../../content/README.md)): today one, the **Base set** of 553 everyday words, each with a few associations the bots use. When there is more than one pack, the setup on every phone gets a switch per pack (at least one stays on, and the packs on must hold 25 words); the main screen lists the packs that are on next to the word count. **Mix** deals your words alongside the packs that are on; **Mine only** ignores the packs.
+
 ## Word lists
 
 Before a round, on the team screen, any phone can tap **Word list** and paste its own words:
 
 - Separate words with commas, spaces or new lines. When the text has commas, semicolons or new lines, each piece between them is one entry and may be a short phrase (`ice cream, hot dog`); text without any of those is split on spaces.
 - Each entry is trimmed and lower-cased, with 2 to 20 characters: letters (any alphabet, accents too), with single spaces or hyphens between them (`t-rex`). Anything else is skipped, and the phone says how many and which. Duplicates are dropped, ignoring case. At most 400 words are kept.
-- Choose **Built-in only** (the game's own list; this forgets the pasted words), **Mine only** (deal only from your words; needs at least 25) or **Mix** (up to 13 of your words, the rest built-in). Then tap **Use this list**.
+- Choose **Built-in only** (the game's own words, from the packs that are on; this forgets the pasted words), **Mine only** (deal only from your words; needs at least 25) or **Mix** (up to 13 of your words, the rest built-in). Then tap **Use this list**.
 - The main screen shows which list is in use and how many words it has, never the words themselves; nor do the other phones. Words appear only when they are dealt.
 - The room keeps the list for **Rematch** and **Change teams**. Your phone remembers what you last pasted, so you can send it again in the next game.
 - After a rematch the deal prefers words from the list that were not on the last board; a list of exactly 25 deals the same words again in new places.
@@ -56,7 +60,7 @@ Bots can fill any seat, so one or two people can play with bots. Every word in t
 | Part | Where |
 | --- | --- |
 | Rules (Rust → wasm) | [rust/games/codenames](../../../rust/games/codenames/src/lib.rs) |
-| Word list and associations | [rust/games/codenames/src/words.txt](../../../rust/games/codenames/src/words.txt) |
+| Word list and associations | [content/codenames](../../../content/codenames) |
 | TV and phone renderers | [js/games/codenames.js](../../../js/games/codenames.js) |
 | Play-through, including a pasted list | [tests/e2e/codenames.mjs](../../../tests/e2e/codenames.mjs) |
 

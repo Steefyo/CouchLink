@@ -12,6 +12,7 @@
 // it is and how many cards it has.
 
 import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
+import { packToggles, bindPackToggles, packChips } from '../packs.js';
 
 const YEAR_MIN = 1900;
 const YEAR_MAX = 2030;
@@ -288,7 +289,7 @@ function renderTV(el, v, ctx) {
         <div class="hs-opt"><small>The card shows</small><b>${CLUES[v.clue].name}</b></div>
         <div class="hs-opt"><small>Tokens</small><b>${v.start_tokens} each</b></div>
       </div>
-      <div class="hs-list">Cards: ${listLine(v.list, W)}</div>
+      <div class="hs-list">Cards: ${listLine(v.list, W)}${v.list.mode === 'mine' ? '' : ` ${packChips(v.packs)}`}</div>
       <ol class="hs-how">
         <li><b>1</b><span>A song comes up on the main screen: title and artist, but not the year.</span></li>
         <li><b>2</b><span>On your turn, slot it into your timeline on your phone. Right keeps it, wrong burns it.</span></li>
@@ -422,12 +423,14 @@ function renderPhone(el, v, ctx) {
         <div class="hs-field"><small>The card shows</small><div class="hs-seg three">${Object.entries(CLUES).map(([k, c]) =>
           `<button class="${k === v.clue ? 'on' : ''}" data-clue="${k}">${c.name}</button>`).join('')}</div>
           <p class="muted small">${v.clue === 'both' ? 'Title and artist are shown; only the year is hidden.' : `Hard mode: the ${v.clue === 'artist' ? 'title' : 'artist'} stays hidden until the reveal too.`}</p></div>
+        ${packToggles(v.packs, { unit: 'song', off: v.list.mode === 'mine', note: 'not used with “Mine only”' })}
         </div>
         ${listRow}
         <button class="btn primary big hs-go" data-a="start">Start the game</button>`;
     } else {
       body = `<div class="hs-pcard"><h2>Get ready</h2><p class="muted"><b>${W.name(v.host)}</b> is setting up: first to ${v.target} cards, ${CLUES[v.clue].name.toLowerCase()} on the card.</p>
-        <p class="muted small">You get one starting card and ${v.start_tokens} tokens. Place songs in your timeline by year; challenge others with a token.</p></div>
+        <p class="muted small">You get one starting card and ${v.start_tokens} tokens. Place songs in your timeline by year; challenge others with a token.</p>
+        ${v.list.mode === 'mine' ? '' : packChips(v.packs)}</div>
         ${listRow}`;
     }
   } else if (v.phase === 'place' && v.can_place) {
@@ -521,6 +524,7 @@ function renderPhone(el, v, ctx) {
   root.innerHTML = `<div class="hs-phone">${head}${body}</div>`;
 
   onTap(root, '[data-target]', (b) => send({ type: 'config', target: +b.dataset.target }));
+  bindPackToggles(root, v.packs, send);
   onTap(root, '[data-clue]', (b) => send({ type: 'config', clue: b.dataset.clue }));
   onTap(root, '[data-slot]', (b) => {
     const i = +b.dataset.slot;

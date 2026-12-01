@@ -101,6 +101,9 @@ fn every_pack_parses_and_is_consistent() {
         }
     }
     assert_eq!(packs().len(), PACK_FILES.len(), "every pack loads");
+    assert_eq!(couchlink_content::pack_list(PACKS_JSON).unwrap(), files);
+    let all: Vec<content::Pack> = couchlink_content::parse_all(PACK_FILES).unwrap();
+    assert_eq!(all.len(), PACK_FILES.len());
 }
 
 #[test]

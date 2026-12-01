@@ -127,6 +127,8 @@ scripts/build-docker.sh     # the same, inside a Rust container
 python3 -m http.server 8000
 ```
 
+A game's built-in content (cards, questions, words, songs) lives as JSON packs in `content/<id>/`, listed in `content/<id>/packs.json`, and is embedded into the crate at build time; edit or add a pack there without touching Rust, and the host's phone shows a toggle per pack in the setup. See [content/README.md](content/README.md).
+
 Add `?local=1` to the URL (e.g. `http://localhost:8000/host.html?local=1`) to link tabs of one browser through `BroadcastChannel` instead of the network. Each tab is then its own phone, so a main-screen tab and several phone tabs side by side make a full table.
 
 Tests:
@@ -150,6 +152,9 @@ js/play.js            phone shell: join, reconnect, lobby, menu
 js/games/index.js     game registry
 js/games/<id>.js      a game's main-screen and phone renderers
 rust/core             the Game trait, JSON bridge, wasm export macro, seeded RNG
+rust/content          content packs: embeds content/<id>/*.json into a game crate, shared pack type
+content/<id>/         a game's built-in cards, questions or words as JSON packs (see content/README.md)
+js/packs.js           the setup's pack toggles (host's phone) and pack chips (main screen)
 rust/games/<id>       a game's rules, one crate per game, with cargo tests
 scripts/              wasm build
 tests/e2e/            headless browser harness and play-throughs

@@ -44,16 +44,16 @@ fn bots(n: usize) -> Vec<Player> {
 fn word_list_is_sane() {
     assert!(total() >= 600, "only {} words", total());
     let mut seen = BTreeSet::new();
-    for c in LIST {
+    for c in categories() {
         assert!(c.words.len() >= 45, "{} has only {} words", c.name, c.words.len());
-        for w in c.words {
+        for w in &c.words {
             let n = normalize(w).unwrap_or_else(|e| panic!("{w:?}: {e}"));
             assert_eq!(n, w.to_uppercase(), "{w:?} is not clean (lower case, single spaces)");
             assert!(seen.insert(n.clone()), "duplicate {w:?}");
         }
     }
     let (c, w) = entry(total() - 1);
-    assert_eq!((c, w), (LIST.len() - 1, *LIST.last().unwrap().words.last().unwrap()));
+    assert_eq!((c, w), (categories().len() - 1, categories().last().unwrap().words.last().unwrap().as_str()));
 }
 
 #[test]
@@ -114,9 +114,9 @@ fn random_words_come_from_the_list_with_their_category() {
     act(&mut s, "a", json!({"type": "random"}));
     let sec = s.secret.clone().unwrap();
     let cat = sec.cat.unwrap();
-    assert!(LIST[cat].words.iter().any(|w| w.to_uppercase() == sec.text));
+    assert!(categories()[cat].words.iter().any(|w| w.to_uppercase() == sec.text));
     let v = Hangman::public_view(&s);
-    assert_eq!(v.hint.as_deref(), Some(LIST[cat].name));
+    assert_eq!(v.hint.as_deref(), Some(categories()[cat].name.as_str()));
     assert!(!v.custom);
 }
 
@@ -674,5 +674,93 @@ fn bots_play_whole_games_on_own_words() {
             let steps = bot_playout::<Hangman>(&mut s, &pids, 20_000);
             assert_eq!(s.phase, Phase::Over, "{n} bots on {mode}, seed {seed}: stuck after {steps} steps");
         }
+    }
+}
+
+// ------------------------------------------------------------------ packs
+
+fn ids(v: &[&str]) -> Vec<String> {
+    v.iter().map(|s| s.to_string()).collect()
+}
+
+#[test]
+fn every_pack_parses_with_no_duplicates() {
+    let files = couchlink_content::pack_list(packs::PACKS_JSON).unwrap();
+    assert_eq!(files, packs::PACK_FILES.iter().map(|f| f.0).collect::<Vec<_>>());
+    let all: Vec<packs::Pack> = couchlink_content::parse_all(packs::PACK_FILES).unwrap();
+    assert_eq!(all.len(), packs().len(), "every pack loads");
+    for p in &all {
+        assert!(packs::count(p) >= MIN_MINE, "{} is big enough to play on its own", p.id);
+        let dup = couchlink_content::duplicates(p.categories.iter().map(|c| &c.name));
+        assert!(dup.is_empty(), "{}: categories twice {dup:?}", p.id);
+        let dup = couchlink_content::duplicates(p.categories.iter().flat_map(|c| &c.words));
+        assert!(dup.is_empty(), "{}: duplicates {dup:?}", p.id);
+        for c in &p.categories {
+            assert!(!c.name.trim().is_empty() && !c.words.is_empty(), "{}: empty category", p.id);
+            for w in &c.words {
+                let n = normalize(w).unwrap_or_else(|e| panic!("{}: {w:?}: {e}", p.id));
+                assert_eq!(n, w.to_uppercase(), "{}: {w:?} is not clean (lower case, single spaces)", p.id);
+            }
+        }
+    }
+    assert!(packs().iter().any(|p| p.default));
+}
+
+/// The words as they were before they moved to content/hangman: the
+/// default packs deal from exactly the same list in the same order.
+#[test]
+fn default_packs_are_the_old_list() {
+    let counts: Vec<(String, usize)> = packs().iter().map(|p| (p.id.clone(), packs::count(p))).collect();
+    assert_eq!(counts, vec![("base".to_string(), 602)]);
+    assert_eq!(categories().len(), 12);
+    assert_eq!(total(), 602);
+    assert_eq!(packs::pool(&packs::default_packs()), (0..602).collect::<Vec<usize>>());
+    assert_eq!(entry(0), (0, "elephant"));
+    assert_eq!(categories()[0].name, "Animals");
+    assert_eq!(fresh(3).packs, packs::default_packs());
+}
+
+#[test]
+fn host_toggles_packs() {
+    let mut s = fresh(3);
+    let all = packs::default_packs();
+    let seq = s.seq;
+    act(&mut s, "b", json!({"type": "packs", "ids": ["base"]}));
+    assert_eq!((s.packs.clone(), s.seq), (all.clone(), seq), "only the host picks packs");
+    act(&mut s, "a", json!({"type": "packs", "ids": []}));
+    assert_eq!(s.packs, all, "at least one pack stays on");
+    act(&mut s, "a", json!({"type": "packs", "ids": ["nope"]}));
+    assert_eq!((s.packs.clone(), s.seq), (all.clone(), seq), "unknown packs change nothing");
+    act(&mut s, "a", json!({"type": "packs", "ids": ["nope", "base", "base"]}));
+    assert_eq!(s.packs, ids(&["base"]), "known packs once");
+    let v = Hangman::public_view(&s);
+    assert_eq!(v.packs.len(), packs().len());
+    assert!(v.packs.iter().all(|p| p.on == s.packs.contains(&p.id)));
+    assert_eq!(v.packs[0].count, 602);
+    assert_eq!(v.list.size, packs::pool(&s.packs).len());
+    act(&mut s, "a", json!({"type": "start"}));
+    act(&mut s, "a", json!({"type": "packs", "ids": []}));
+    assert_eq!(s.packs, ids(&["base"]), "only during setup");
+}
+
+#[test]
+fn mine_ignores_packs_and_mix_adds_to_them() {
+    let mut s = fresh(2);
+    act(&mut s, "b", json!({"type": "custom", "mode": "mine", "text": OWN}));
+    let v = Hangman::public_view(&s);
+    assert_eq!(v.list.size, 6, "Mine only: just the room's words");
+    act(&mut s, "b", json!({"type": "custom", "mode": "mix", "text": OWN}));
+    assert_eq!(Hangman::public_view(&s).list.size, packs::pool(&s.packs).len() + 6);
+}
+
+#[test]
+fn random_words_come_from_the_packs_on() {
+    let mut s = Hangman::setup(&players(1), 5);
+    act(&mut s, "a", json!({"type": "start"}));
+    let pool = packs::pool(&s.packs);
+    for _ in 0..30 {
+        let id = *s.used.last().unwrap();
+        assert!(pool.contains(&id));
+        random_secret(&mut s);
     }
 }

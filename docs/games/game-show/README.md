@@ -36,6 +36,10 @@ The studio board: six categories with five values each, emptying as clues are pl
 - **Final clue:** everyone wagers 0 up to their score in secret, then answers in secret. Right adds the wager, wrong (or no answer) takes it away. The highest score wins; ties share the win. A rematch deals a new board.
 - Answers are multiple choice because typed answers can't be judged reliably, and buzz order is the order the actions arrive, as the rules never read a clock.
 
+## Card packs
+
+The built-in clues live in [content/game-show](../../../content/game-show) as JSON packs (see [content/README.md](../../../content/README.md)). Today there is one, the **Base set**: 18 categories of five clues and 8 final clues. When more packs are added, the host or the player in control gets a toggle per pack on their phone before the first clue; at least one stays on, and the packs on must hold six categories and a final clue. The main screen then lists the packs that are on. **Mix** fills the board from your categories first and the packs on after; **Mine only** ignores the packs.
+
 ## Your own clues
 
 Before the first clue is picked, any phone can tap **Your own clues** and paste a board:
@@ -69,7 +73,7 @@ Final | Planets | The planet closest to the Sun. | Mercury | Venus | Mars | Eart
 | Part | Where |
 | --- | --- |
 | Rules (Rust → wasm) | [rust/games/game-show](../../../rust/games/game-show/src/lib.rs) |
-| Clue bank | [rust/games/game-show/src/clues.rs](../../../rust/games/game-show/src/clues.rs) |
+| Clue bank (packs) | [content/game-show](../../../content/game-show) |
 | Your own clues (parsing) | [rust/games/game-show/src/custom.rs](../../../rust/games/game-show/src/custom.rs) |
 | TV and phone renderers | [js/games/game-show.js](../../../js/games/game-show.js) |
 | Play-through | [tests/e2e/game-show.mjs](../../../tests/e2e/game-show.mjs) |

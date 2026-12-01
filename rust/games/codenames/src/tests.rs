@@ -736,3 +736,67 @@ fn bots_finish_games_with_custom_lists() {
     assert!(assassins * 3 < games, "bots mostly avoid the assassin even with custom words ({assassins}/{games})");
 }
 
+
+// ------------------------------------------------------------------ packs
+
+#[test]
+fn every_pack_parses_with_no_duplicates() {
+    let files = couchlink_content::pack_list(PACKS_JSON).unwrap();
+    assert_eq!(files, PACK_FILES.iter().map(|f| f.0).collect::<Vec<_>>());
+    let all: Vec<Pack> = couchlink_content::parse_all(PACK_FILES).unwrap();
+    assert_eq!(all.len(), packs().len(), "every pack loads");
+    for p in &all {
+        assert!(p.words.len() >= CARDS, "{} deals a board on its own", p.id);
+        let dup = couchlink_content::duplicates(p.words.iter().map(|w| w.word.as_str()));
+        assert!(dup.is_empty(), "{}: duplicates {dup:?}", p.id);
+        for w in &p.words {
+            assert!(!w.word.is_empty() && w.word.chars().all(|c| c.is_ascii_lowercase()), "{}: {:?}", p.id, w.word);
+            assert!((2..=4).contains(&w.tags.len()), "{}: {} has {} tags", p.id, w.word, w.tags.len());
+        }
+    }
+}
+
+/// The word list as it was before it moved to content/codenames: the
+/// default packs deal from exactly the same words in the same order.
+#[test]
+fn default_packs_are_the_old_list() {
+    let counts: Vec<(&str, usize)> = packs().iter().map(|p| (p.id.as_str(), p.words.len())).collect();
+    assert_eq!(counts, vec![("base", 553)]);
+    assert_eq!(default_packs(), vec!["base".to_string()]);
+    let all: Vec<&str> = words().iter().map(|e| e.word).collect();
+    assert_eq!(pool(&default_packs()), all);
+    assert_eq!((words()[0].word, words()[0].tags.clone()), ("dog", vec!["pet", "animal", "bone"]));
+    let s = Codenames::setup(&players(4), 1);
+    assert_eq!(s.packs, default_packs());
+    assert_eq!(s.list_size(), 553);
+}
+
+#[test]
+fn pack_toggles() {
+    let mut s = Codenames::setup(&players(4), 3);
+    let base = default_packs();
+    act!(&mut s, "b", json!({"type": "packs", "ids": []}));
+    assert_eq!(s.packs, base, "at least one pack stays on");
+    act!(&mut s, "b", json!({"type": "packs", "ids": ["nope"]}));
+    assert_eq!(s.packs, base, "unknown packs change nothing");
+    act!(&mut s, "zz", json!({"type": "packs", "ids": ["base"]}));
+    act!(&mut s, "c", json!({"type": "packs", "ids": ["nope", "base", "base"]}));
+    assert_eq!(s.packs, base, "known packs once, in display order");
+    let v = Codenames::public_view(&s);
+    assert_eq!(v.packs.len(), packs().len());
+    assert!(v.packs.iter().all(|p| p.on == base.contains(&p.id) && p.count > 0));
+    // Mix: the packs on plus the room's words; Mine ignores the packs.
+    act!(&mut s, "a", json!({"type": "words", "mode": "mix", "text": "pikachu"}));
+    assert_eq!(s.list_size(), pool(&s.packs).len() + 1);
+    let thirty: Vec<String> = (0..30).map(|i| format!("word{}", "abcdefghijklmnopqrstuvwxyz".chars().nth(i % 26).unwrap()).repeat(1 + i / 26)).collect();
+    act!(&mut s, "a", json!({"type": "words", "mode": "mine", "text": thirty.join(", ")}));
+    assert_eq!(s.mode, ListMode::Mine);
+    assert_eq!(s.list_size(), s.custom.len());
+    // Only before the round.
+    act!(&mut s, "a", json!({"type": "start"}));
+    assert_eq!(s.phase, Phase::Clue);
+    let seq = s.packs.clone();
+    act!(&mut s, "a", json!({"type": "packs", "ids": []}));
+    assert_eq!(s.packs, seq);
+    assert!(serde_json::to_string(&Codenames::public_view(&s)).unwrap().contains("\"packs\""));
+}

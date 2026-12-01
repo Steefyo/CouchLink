@@ -1,0 +1,144 @@
+{
+  "id": "base",
+  "name": "Base set",
+  "default": true,
+  "description": "18 categories of five clues each, easiest first, and Final questions.",
+  "categories": [
+    {"name": "Space", "clues": [
+      {"clue": "Earth travels around this star once a year.", "answer": "The Sun", "wrong": ["Polaris", "Sirius", "Betelgeuse"]},
+      {"clue": "This planet is famous for its bright, wide rings.", "answer": "Saturn", "wrong": ["Mars", "Mercury", "Venus"]},
+      {"clue": "The largest planet in our solar system.", "answer": "Jupiter", "wrong": ["Saturn", "Neptune", "Uranus"]},
+      {"clue": "Olympus Mons, the tallest volcano known in the solar system, rises on this planet.", "answer": "Mars", "wrong": ["Venus", "Mercury", "Earth"]},
+      {"clue": "In 1969 this mission carried the first people to walk on the Moon.", "answer": "Apollo 11", "wrong": ["Apollo 13", "Gemini 4", "Vostok 1"]}
+    ]},
+    {"name": "Animal Kingdom", "clues": [
+      {"clue": "The largest animal known to have ever lived.", "answer": "Blue whale", "wrong": ["African elephant", "Whale shark", "Giraffe"]},
+      {"clue": "A group of lions is called this.", "answer": "A pride", "wrong": ["A pack", "A herd", "A school"]},
+      {"clue": "The only mammals capable of true powered flight.", "answer": "Bats", "wrong": ["Flying squirrels", "Sugar gliders", "Flying lemurs"]},
+      {"clue": "This fish's skeleton is made of cartilage instead of bone.", "answer": "Shark", "wrong": ["Salmon", "Tuna", "Goldfish"]},
+      {"clue": "This sea animal has three hearts and blue blood.", "answer": "Octopus", "wrong": ["Jellyfish", "Starfish", "Sea turtle"]}
+    ]},
+    {"name": "Food & Drink", "clues": [
+      {"clue": "Guacamole is made mostly from this fruit.", "answer": "Avocado", "wrong": ["Lime", "Tomato", "Green pepper"]},
+      {"clue": "Sushi rice is traditionally seasoned with this.", "answer": "Rice vinegar", "wrong": ["Soy sauce", "Lemon juice", "Coconut milk"]},
+      {"clue": "Picked by hand from crocus flowers, this is the most expensive spice by weight.", "answer": "Saffron", "wrong": ["Vanilla", "Cardamom", "Turmeric"]},
+      {"clue": "Traditional Parmesan cheese is made from this animal's milk.", "answer": "Cow", "wrong": ["Goat", "Sheep", "Buffalo"]},
+      {"clue": "Tofu is made by curdling the milk of this bean.", "answer": "Soybean", "wrong": ["Chickpea", "Lentil", "Mung bean"]}
+    ]},
+    {"name": "World Geography", "clues": [
+      {"clue": "The largest ocean on Earth.", "answer": "Pacific", "wrong": ["Atlantic", "Indian", "Arctic"]},
+      {"clue": "On a map, this country looks like a boot.", "answer": "Italy", "wrong": ["Greece", "Spain", "Portugal"]},
+      {"clue": "The capital city of Australia.", "answer": "Canberra", "wrong": ["Sydney", "Melbourne", "Perth"]},
+      {"clue": "The largest hot desert in the world.", "answer": "Sahara", "wrong": ["Gobi", "Kalahari", "Atacama"]},
+      {"clue": "Mount Everest sits on the border between Nepal and this country.", "answer": "China", "wrong": ["India", "Bhutan", "Pakistan"]}
+    ]},
+    {"name": "Human Body", "clues": [
+      {"clue": "This organ pumps blood around your body.", "answer": "Heart", "wrong": ["Lungs", "Liver", "Kidneys"]},
+      {"clue": "A full set of adult teeth, wisdom teeth included, has this many.", "answer": "32", "wrong": ["28", "24", "36"]},
+      {"clue": "The largest organ of the human body.", "answer": "Skin", "wrong": ["Liver", "Brain", "Lungs"]},
+      {"clue": "The smallest bone in the human body is found here.", "answer": "In the ear", "wrong": ["In the toe", "In the nose", "In the finger"]},
+      {"clue": "These blood cells carry oxygen from the lungs around the body.", "answer": "Red blood cells", "wrong": ["White blood cells", "Platelets", "Nerve cells"]}
+    ]},
+    {"name": "Music", "clues": [
+      {"clue": "A standard modern one of these has 88 keys.", "answer": "Piano", "wrong": ["Harp", "Accordion", "Xylophone"]},
+      {"clue": "A standard guitar has this many strings.", "answer": "6", "wrong": ["4", "5", "8"]},
+      {"clue": "This composer kept writing music after losing his hearing, including his Ninth Symphony.", "answer": "Beethoven", "wrong": ["Mozart", "Bach", "Chopin"]},
+      {"clue": "In sheet music, 'forte' tells you to play this way.", "answer": "Loudly", "wrong": ["Softly", "Quickly", "Slowly"]},
+      {"clue": "Flutes, oboes and clarinets belong to this section of the orchestra.", "answer": "Woodwinds", "wrong": ["Brass", "Strings", "Percussion"]}
+    ]},
+    {"name": "Sports", "clues": [
+      {"clue": "A soccer team has this many players on the field.", "answer": "11", "wrong": ["9", "10", "12"]},
+      {"clue": "In tennis, a score of zero is called this.", "answer": "Love", "wrong": ["Nil", "Duck", "Blank"]},
+      {"clue": "The Olympic Games began in ancient times in this country.", "answer": "Greece", "wrong": ["Italy", "Egypt", "Turkey"]},
+      {"clue": "In golf, finishing a hole one stroke under par is called this.", "answer": "A birdie", "wrong": ["An eagle", "A bogey", "An albatross"]},
+      {"clue": "A perfect game in ten-pin bowling scores this many points.", "answer": "300", "wrong": ["200", "250", "100"]}
+    ]},
+    {"name": "Inventions", "clues": [
+      {"clue": "Alexander Graham Bell patented this device in 1876.", "answer": "Telephone", "wrong": ["Light bulb", "Radio", "Television"]},
+      {"clue": "The Wright brothers made the first powered airplane flight in this country.", "answer": "United States", "wrong": ["France", "England", "Germany"]},
+      {"clue": "Around 1450, Johannes Gutenberg built this machine in Germany.", "answer": "Printing press", "wrong": ["Steam engine", "Telescope", "Pendulum clock"]},
+      {"clue": "He discovered penicillin in 1928.", "answer": "Alexander Fleming", "wrong": ["Louis Pasteur", "Joseph Lister", "Edward Jenner"]},
+      {"clue": "This Scottish engineer's improved steam engine helped power the Industrial Revolution.", "answer": "James Watt", "wrong": ["George Stephenson", "Robert Fulton", "Isambard Brunel"]}
+    ]},
+    {"name": "Words", "clues": [
+      {"clue": "The opposite of 'ancient'.", "answer": "Modern", "wrong": ["Antique", "Elderly", "Classic"]},
+      {"clue": "A word that means the same as another word.", "answer": "Synonym", "wrong": ["Antonym", "Homonym", "Acronym"]},
+      {"clue": "The English alphabet has this many letters.", "answer": "26", "wrong": ["24", "28", "25"]},
+      {"clue": "More people speak this as their first language than any other.", "answer": "Mandarin Chinese", "wrong": ["English", "Spanish", "Hindi"]},
+      {"clue": "A word that reads the same backwards, like 'level' or 'kayak'.", "answer": "Palindrome", "wrong": ["Anagram", "Homophone", "Oxymoron"]}
+    ]},
+    {"name": "Ancient World", "clues": [
+      {"clue": "The ancient Egyptians built these huge stone tombs at Giza.", "answer": "Pyramids", "wrong": ["Ziggurats", "Pagodas", "Obelisks"]},
+      {"clue": "The everyday language of ancient Rome.", "answer": "Latin", "wrong": ["Greek", "Etruscan", "Aramaic"]},
+      {"clue": "This Roman town was buried by the eruption of Mount Vesuvius in 79 AD.", "answer": "Pompeii", "wrong": ["Carthage", "Troy", "Sparta"]},
+      {"clue": "By tradition, this Greek poet composed the Iliad and the Odyssey.", "answer": "Homer", "wrong": ["Plato", "Aristotle", "Sophocles"]},
+      {"clue": "The Rosetta Stone helped scholars learn to read these.", "answer": "Egyptian hieroglyphs", "wrong": ["Mayan glyphs", "Babylonian cuneiform", "Norse runes"]}
+    ]},
+    {"name": "Oceans", "clues": [
+      {"clue": "The Great Barrier Reef is built mostly by these tiny animals.", "answer": "Corals", "wrong": ["Sponges", "Oysters", "Sea urchins"]},
+      {"clue": "The largest fish in the sea.", "answer": "Whale shark", "wrong": ["Great white shark", "Blue whale", "Manta ray"]},
+      {"clue": "The deepest known point in the ocean lies in this trench.", "answer": "Mariana Trench", "wrong": ["Puerto Rico Trench", "Java Trench", "Tonga Trench"]},
+      {"clue": "The daily rise and fall of the tides is caused mostly by the pull of this.", "answer": "The Moon", "wrong": ["The Sun", "The wind", "Earth's spin"]},
+      {"clue": "This warm current flows from the Gulf of Mexico up the Atlantic towards Europe.", "answer": "Gulf Stream", "wrong": ["Humboldt Current", "Kuroshio Current", "Benguela Current"]}
+    ]},
+    {"name": "Numbers", "clues": [
+      {"clue": "A hexagon has this many sides.", "answer": "6", "wrong": ["5", "7", "8"]},
+      {"clue": "12 times 12.", "answer": "144", "wrong": ["124", "132", "156"]},
+      {"clue": "The Roman numeral C stands for this number.", "answer": "100", "wrong": ["50", "500", "1,000"]},
+      {"clue": "The only even prime number.", "answer": "2", "wrong": ["4", "0", "6"]},
+      {"clue": "Pi, rounded to two decimal places.", "answer": "3.14", "wrong": ["3.41", "3.16", "3.12"]}
+    ]},
+    {"name": "Art", "clues": [
+      {"clue": "Mixing blue and yellow paint makes this colour.", "answer": "Green", "wrong": ["Purple", "Orange", "Brown"]},
+      {"clue": "Leonardo da Vinci's famous portrait that hangs in the Louvre.", "answer": "Mona Lisa", "wrong": ["The Starry Night", "The Scream", "The Birth of Venus"]},
+      {"clue": "Vincent van Gogh was born in this country.", "answer": "Netherlands", "wrong": ["France", "Belgium", "Germany"]},
+      {"clue": "He painted the ceiling of the Sistine Chapel.", "answer": "Michelangelo", "wrong": ["Raphael", "Donatello", "Botticelli"]},
+      {"clue": "Pablo Picasso helped found this art style built from geometric shapes.", "answer": "Cubism", "wrong": ["Impressionism", "Surrealism", "Pop art"]}
+    ]},
+    {"name": "Plants", "clues": [
+      {"clue": "Plants take in this gas from the air to make their food.", "answer": "Carbon dioxide", "wrong": ["Oxygen", "Nitrogen", "Helium"]},
+      {"clue": "The process plants use to turn sunlight into food.", "answer": "Photosynthesis", "wrong": ["Respiration", "Pollination", "Germination"]},
+      {"clue": "The world's tallest living trees grow along the coast of California.", "answer": "Redwoods", "wrong": ["Oaks", "Baobabs", "Palms"]},
+      {"clue": "The green pigment in leaves.", "answer": "Chlorophyll", "wrong": ["Carotene", "Melanin", "Keratin"]},
+      {"clue": "Vanilla comes from the seed pods of this kind of plant.", "answer": "Orchid", "wrong": ["Lily", "Palm", "Bamboo"]}
+    ]},
+    {"name": "Weather", "clues": [
+      {"clue": "This instrument measures temperature.", "answer": "Thermometer", "wrong": ["Barometer", "Anemometer", "Hygrometer"]},
+      {"clue": "A rainbow appears when sunlight shines through these.", "answer": "Raindrops", "wrong": ["Snowflakes", "Hailstones", "Dust clouds"]},
+      {"clue": "Called a hurricane in the Atlantic, this storm has another name in the western Pacific.", "answer": "Typhoon", "wrong": ["Tornado", "Monsoon", "Blizzard"]},
+      {"clue": "This scale rates tornadoes from EF0 to EF5.", "answer": "Enhanced Fujita", "wrong": ["Richter", "Beaufort", "Saffir-Simpson"]},
+      {"clue": "The lowest layer of the atmosphere, where nearly all weather happens.", "answer": "Troposphere", "wrong": ["Stratosphere", "Mesosphere", "Thermosphere"]}
+    ]},
+    {"name": "Storybook", "clues": [
+      {"clue": "In the fairy tale, she leaves a glass slipper behind at the ball.", "answer": "Cinderella", "wrong": ["Snow White", "Rapunzel", "Sleeping Beauty"]},
+      {"clue": "In the tale, this girl wanders into the home of three bears.", "answer": "Goldilocks", "wrong": ["Little Red Riding Hood", "Gretel", "Thumbelina"]},
+      {"clue": "In Lewis Carroll's story, Alice follows this animal down a hole.", "answer": "White Rabbit", "wrong": ["Cheshire Cat", "March Hare", "Dormouse"]},
+      {"clue": "He wrote the play Romeo and Juliet.", "answer": "William Shakespeare", "wrong": ["Charles Dickens", "Christopher Marlowe", "Geoffrey Chaucer"]},
+      {"clue": "In Jules Verne's novel, Captain Nemo commands this submarine.", "answer": "Nautilus", "wrong": ["Neptune", "Leviathan", "Poseidon"]}
+    ]},
+    {"name": "Science Lab", "clues": [
+      {"clue": "Pure water freezes at this temperature in degrees Celsius.", "answer": "0", "wrong": ["32", "10", "-10"]},
+      {"clue": "H2O is the chemical formula for this.", "answer": "Water", "wrong": ["Hydrogen peroxide", "Table salt", "Ozone"]},
+      {"clue": "The chemical symbol Au stands for this metal.", "answer": "Gold", "wrong": ["Silver", "Aluminium", "Copper"]},
+      {"clue": "The most common gas in Earth's atmosphere.", "answer": "Nitrogen", "wrong": ["Oxygen", "Carbon dioxide", "Argon"]},
+      {"clue": "This scientist developed the theory of relativity.", "answer": "Albert Einstein", "wrong": ["Isaac Newton", "Niels Bohr", "Galileo Galilei"]}
+    ]},
+    {"name": "Flags & Capitals", "clues": [
+      {"clue": "The capital city of France.", "answer": "Paris", "wrong": ["Lyon", "Marseille", "Nice"]},
+      {"clue": "This country's flag is a red circle on a white background.", "answer": "Japan", "wrong": ["China", "Bangladesh", "South Korea"]},
+      {"clue": "The capital city of Canada.", "answer": "Ottawa", "wrong": ["Toronto", "Vancouver", "Montreal"]},
+      {"clue": "The flag of this Nordic country is a white cross on red.", "answer": "Denmark", "wrong": ["Norway", "Sweden", "Finland"]},
+      {"clue": "The capital city of Brazil.", "answer": "Brasilia", "wrong": ["Rio de Janeiro", "Sao Paulo", "Salvador"]}
+    ]}
+  ],
+  "finals": [
+    {"category": "Planets", "clue": "This planet spins on its side, its axis tipped over by about 98 degrees.", "answer": "Uranus", "wrong": ["Neptune", "Saturn", "Venus"]},
+    {"category": "Continents", "clue": "The only continent with no permanent human residents.", "answer": "Antarctica", "wrong": ["Australia", "Europe", "South America"]},
+    {"category": "Fast Animals", "clue": "The fastest land animal on Earth.", "answer": "Cheetah", "wrong": ["Pronghorn", "Lion", "Greyhound"]},
+    {"category": "Famous Ships", "clue": "This ocean liner sank on its first voyage in 1912 after hitting an iceberg.", "answer": "Titanic", "wrong": ["Lusitania", "Britannic", "Mayflower"]},
+    {"category": "Skeletons", "clue": "The number of bones in a typical adult human body.", "answer": "206", "wrong": ["186", "212", "230"]},
+    {"category": "Latin", "clue": "The Latin word 'aqua' means this.", "answer": "Water", "wrong": ["Air", "Blue", "Light"]},
+    {"category": "Speed of Light", "clue": "Light travels about this many kilometres every second.", "answer": "300,000", "wrong": ["30,000", "3,000,000", "150,000"]},
+    {"category": "Nobel Prizes", "clue": "She was the first person to win Nobel Prizes in two different sciences.", "answer": "Marie Curie", "wrong": ["Ada Lovelace", "Rosalind Franklin", "Lise Meitner"]}
+  ]
+}

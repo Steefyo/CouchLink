@@ -65,9 +65,9 @@ fn changed(before: &State, after: &State) -> bool {
 
 #[test]
 fn bank_is_big_and_sane() {
-    assert!(BANK.len() >= 300, "only {} questions", BANK.len());
+    assert!(bank().len() >= 300, "only {} questions", bank().len());
     let mut texts = BTreeSet::new();
-    for (i, q) in BANK.iter().enumerate() {
+    for (i, q) in bank().iter().enumerate() {
         assert!((1..=15).contains(&q.lv), "#{i} bad level");
         assert!(q.q.ends_with('?'), "#{i} {:?} is not a question", q.q);
         assert!(texts.insert(q.q.to_lowercase()), "duplicate question {:?}", q.q);
@@ -77,7 +77,7 @@ fn bank_is_big_and_sane() {
         assert!(q.q.chars().count() <= 110, "#{i} {:?} is too long for the main screen", q.q);
     }
     for lv in 1..=15 {
-        let n = BANK.iter().filter(|q| q.lv as usize == lv).count();
+        let n = bank().iter().filter(|q| q.lv as usize == lv).count();
         assert!(n >= 20, "level {lv} has only {n} questions");
     }
 }
@@ -104,8 +104,8 @@ fn questions_climb_in_difficulty_and_answers_are_shuffled() {
         act(&mut s, "a", json!({"type": "begin"}));
         for lv in 1..=3 {
             let cur = s.cur.clone().unwrap();
-            assert_eq!(BANK[cur.id].lv as usize, lv);
-            assert_eq!(cur.answers[cur.correct as usize], BANK[cur.id].a[0]);
+            assert_eq!(bank()[cur.id].lv as usize, lv);
+            assert_eq!(cur.answers[cur.correct as usize], bank()[cur.id].a[0]);
             seen[cur.correct as usize] = true;
             answer_right_and_next(&mut s);
         }
@@ -928,4 +928,74 @@ fn bots_finish_games_with_own_questions() {
         }
     }
     assert!(own_chance("x", 1) < knows_chance("x", 1), "bots know their own bank better");
+}
+
+
+// ------------------------------------------------------------------ packs
+
+fn ids(v: &[&str]) -> Vec<String> {
+    v.iter().map(|s| s.to_string()).collect()
+}
+
+#[test]
+fn every_pack_parses_with_no_duplicates() {
+    let files = couchlink_content::pack_list(packs::PACKS_JSON).unwrap();
+    assert_eq!(files, packs::PACK_FILES.iter().map(|f| f.0).collect::<Vec<_>>());
+    let all: Vec<packs::Pack> = couchlink_content::parse_all(packs::PACK_FILES).unwrap();
+    assert_eq!(all.len(), packs().len(), "every pack loads");
+    assert!(all.iter().any(|p| p.default), "a pack is on by default");
+    for p in &all {
+        assert!(p.questions.iter().all(|q| (1..=15).contains(&q.level)), "{}: levels are 1 to 15", p.id);
+        let dup = couchlink_content::duplicates(p.questions.iter().map(|q| &q.question));
+        assert!(dup.is_empty(), "{}: duplicates {dup:?}", p.id);
+    }
+    let dup = couchlink_content::duplicates(bank().iter().map(|q| &q.q));
+    assert!(dup.is_empty(), "across packs: {dup:?}");
+    assert!(packs::covers_ladder(&packs::default_packs()), "the default packs fill every rung");
+}
+
+/// The questions as they were before they moved to content/millionaire:
+/// the default packs ask exactly the same bank.
+#[test]
+fn default_packs_are_the_old_bank() {
+    let counts: Vec<(String, usize)> = packs().iter().map(|p| (p.id.clone(), p.questions.len())).collect();
+    assert_eq!(counts, vec![("base".to_string(), 332)]);
+    assert_eq!(bank().len(), 332);
+    assert_eq!(packs::pool(&packs::default_packs()), (0..332).collect::<Vec<_>>());
+    let per_level: Vec<usize> = (1..=15).map(|lv| bank().iter().filter(|q| q.lv == lv).count()).collect();
+    assert_eq!(per_level, vec![23, 23, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22]);
+    assert_eq!(bank()[0].q, "How many legs does a spider have?");
+    assert_eq!(bank()[331].q, "Which scientist first saw the four largest moons of Jupiter, in 1610?");
+    assert_eq!(fresh(3).packs, packs::default_packs());
+    assert_eq!(packs::default_packs(), ids(&["base"]));
+}
+
+#[test]
+fn host_toggles_packs() {
+    let mut s = fresh(3);
+    let all = packs::default_packs();
+    let seq = s.seq;
+    act(&mut s, "b", json!({"type": "packs", "ids": ["base"]}));
+    act(&mut s, "a", json!({"type": "packs", "ids": []}));
+    act(&mut s, "a", json!({"type": "packs", "ids": ["nope"]}));
+    act(&mut s, "a", json!({"type": "packs", "ids": ["base", "nope", "base"]}));
+    assert_eq!((s.packs.clone(), s.seq), (all, seq), "not the host, no pack left, unknown or unchanged: nothing changes");
+    assert!(!packs::covers_ladder(&[]), "no packs, no ladder");
+    let v = Millionaire::public_view(&s);
+    assert_eq!(v.packs.len(), packs().len());
+    assert!(v.packs.iter().all(|p| p.on == s.packs.contains(&p.id)));
+    assert_eq!((v.packs[0].count, v.list.size), (332, 332));
+    act(&mut s, "a", json!({"type": "start"}));
+    let before = s.clone();
+    act(&mut s, "a", json!({"type": "packs", "ids": ["base"]}));
+    assert!(!changed(&before, &s), "only during setup");
+}
+
+#[test]
+fn packs_combine_with_own_questions() {
+    let mut s = fresh(2);
+    act(&mut s, "b", json!({"type": "custom", "mode": "mix", "text": own_text(3)}));
+    assert_eq!(Millionaire::public_view(&s).list.size, packs::pool(&s.packs).len() + 3);
+    act(&mut s, "b", json!({"type": "custom", "mode": "mine", "text": own_text(15)}));
+    assert_eq!(Millionaire::public_view(&s).list.size, 15, "Mine only ignores the packs");
 }

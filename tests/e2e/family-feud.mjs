@@ -13,15 +13,13 @@ const errorsIn = (s) => s.logs().split('\n').filter((l) => /\[(exception|error)\
 const stateOf = (s) => s.tv.eval(`JSON.parse(sessionStorage.getItem('couchlink-host')).game`);
 const pidsOf = (s) => s.tv.eval(`Object.fromEntries(JSON.parse(sessionStorage.getItem('couchlink-host')).players.map((p) => [p.name, p.pid]))`);
 
-// The survey bank, read the way the rules read it, so the test knows the answers.
+// The survey bank, read from the packs in the order the rules flatten
+// them, so the test knows the answers.
 const BANK = (() => {
+  const dir = new URL('../../content/family-feud/', import.meta.url);
   const out = [];
-  for (const raw of readFileSync(new URL('../../rust/games/family-feud/src/survey.txt', import.meta.url), 'utf8').split('\n')) {
-    const line = raw.split('#')[0].trim();
-    if (!line) continue;
-    const m = line.match(/^(\d+)\s+(.*)$/);
-    if (m) out[out.length - 1].answers.push(m[2].split('|')[0].trim());
-    else out.push({ q: line, answers: [] });
+  for (const file of JSON.parse(readFileSync(new URL('packs.json', dir), 'utf8')).packs) {
+    for (const q of JSON.parse(readFileSync(new URL(file, dir), 'utf8')).surveys) out.push({ q: q.question, answers: q.answers.map((a) => a.text) });
   }
   return out;
 })();

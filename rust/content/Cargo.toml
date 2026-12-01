@@ -1,0 +1,10 @@
+[package]
+name = "couchlink-content"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+description = "Content packs (content/<id>/*.json): embedding at build time, the shared pack type and selection helpers."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

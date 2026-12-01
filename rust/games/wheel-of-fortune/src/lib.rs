@@ -24,15 +24,17 @@
 //! in a sealed envelope. The highest bank wins.
 //!
 //! Before the game any seated player can send the room's own puzzles (see
-//! [`parse_puzzles`]): built-in only, theirs only, or a mix of both.
+//! [`parse_puzzles`]): built-in only, theirs only, or a mix of both. The
+//! host picks which puzzle packs (content/wheel-of-fortune) are dealt.
 
-mod puzzles;
+pub mod packs;
 
 use std::collections::BTreeMap;
 
 use couchlink_core::{export_game, Game, Player, Rng};
 use serde::{Deserialize, Serialize};
-pub use puzzles::{entry, total, Category, LIST};
+pub use couchlink_content::PackInfo;
+pub use packs::{categories, entry, packs, total, Category};
 
 pub const COLS: usize = 14;
 pub const ROWS: usize = 4;
@@ -242,7 +244,8 @@ pub struct State {
     pub bonus_on: bool,
     /// Current round, from 0.
     pub round: u32,
-    /// Index into the built-in list, or `total() + i` for the room's own
+    /// Index into the built-in list (all packs, see [`packs::entry`]), or
+    /// `total() + i` for the room's own
     /// puzzle `i`; never in a view.
     pub puzzle: Option<usize>,
     pub called: Vec<char>,
@@ -270,6 +273,9 @@ pub struct State {
     /// Lines skipped from the last list sent.
     #[serde(default)]
     pub skipped: u32,
+    /// Ids of the puzzle packs switched on, in display order (at least one).
+    #[serde(default = "packs::default_packs")]
+    pub packs: Vec<String>,
     pub game: u32,
     pub seq: u32,
     pub rng: Rng,
@@ -289,7 +295,7 @@ impl State {
     }
 
     pub fn category(&self) -> Option<&str> {
-        self.puzzle.map(|id| if id < total() { LIST[entry(id).0].name } else { self.custom[id - total()].category.as_str() })
+        self.puzzle.map(|id| if id < total() { categories()[entry(id).0].name.as_str() } else { self.custom[id - total()].category.as_str() })
     }
 
     fn text_of(&self, id: usize) -> &str {
@@ -304,9 +310,9 @@ impl State {
     /// How many puzzles the list in use can deal.
     pub fn list_size(&self) -> usize {
         match self.mode {
-            ListMode::Builtin => total(),
+            ListMode::Builtin => packs::pool(&self.packs).len(),
             ListMode::Mine => self.custom.len(),
-            ListMode::Mix => total() + self.custom.len(),
+            ListMode::Mix => packs::pool(&self.packs).len() + self.custom.len(),
         }
     }
 
@@ -477,8 +483,8 @@ pub fn parse_puzzles(text: &str) -> (Vec<CustomPuzzle>, Vec<Skipped>) {
 
 /// A random puzzle from `ids` that passes `ok`, preferring ones not played
 /// yet (a short list starts over once it runs out), or `None`.
-fn pick_from(state: &mut State, ids: std::ops::Range<usize>, ok: &impl Fn(&str) -> bool) -> Option<usize> {
-    let fits: Vec<usize> = ids.filter(|i| ok(state.text_of(*i))).collect();
+fn pick_from(state: &mut State, ids: impl IntoIterator<Item = usize>, ok: &impl Fn(&str) -> bool) -> Option<usize> {
+    let fits: Vec<usize> = ids.into_iter().filter(|i| ok(state.text_of(*i))).collect();
     if fits.is_empty() {
         return None;
     }
@@ -494,7 +500,8 @@ fn pick_from(state: &mut State, ids: std::ops::Range<usize>, ok: &impl Fn(&str) 
 
 /// The next puzzle from the list in use. Mine only deals the room's own
 /// (built-in if none of them fits, e.g. for the bonus round); Mix deals
-/// theirs half the time while there are unplayed ones.
+/// theirs half the time while there are unplayed ones. Built-in puzzles
+/// come from the packs switched on.
 fn pick_puzzle(state: &mut State, ok: impl Fn(&str) -> bool) -> usize {
     let n = total();
     let mine = n..n + state.custom.len();
@@ -508,7 +515,8 @@ fn pick_puzzle(state: &mut State, ok: impl Fn(&str) -> bool) -> usize {
             return id;
         }
     }
-    pick_from(state, 0..n, &ok).or_else(|| pick_from(state, 0..n, &|_: &str| true)).unwrap_or(0)
+    let pool = packs::pool(&state.packs);
+    pick_from(state, pool.clone(), &ok).or_else(|| pick_from(state, pool, &|_: &str| true)).unwrap_or(0)
 }
 
 fn event(state: &State, pid: &str, kind: Kind) -> Event {
@@ -730,6 +738,8 @@ pub enum Action {
         #[serde(default)]
         bonus: Option<bool>,
     },
+    /// Host, during setup: the puzzle packs switched on (at least one).
+    Packs { ids: Vec<String> },
     Start,
     /// On turn. `power` (0 to 1) is how hard the flick was: it only changes
     /// how long the wheel turns, not where it lands.
@@ -795,6 +805,7 @@ impl Game for WheelOfFortune {
             mode: ListMode::Builtin,
             list_by: None,
             skipped: 0,
+            packs: packs::default_packs(),
             game: 0,
             seq: 0,
             rng: Rng::new(seed),
@@ -820,6 +831,13 @@ impl Game for WheelOfFortune {
                     None if rounds.is_none() => return,
                     None => {}
                 }
+            }
+            (Phase::Setup, Action::Packs { ids }) if host => {
+                let on = couchlink_content::select(packs(), &ids);
+                if on.is_empty() || packs::pool(&on).len() < MIN_MINE {
+                    return;
+                }
+                state.packs = on;
             }
             (Phase::Setup, Action::Start) if host => start(state),
             (Phase::Setup, Action::Custom { mode, text }) => {
@@ -971,6 +989,7 @@ impl Game for WheelOfFortune {
             results: state.results.clone(),
             bonus,
             given: GIVEN.to_string(),
+            packs: couchlink_content::infos(packs(), &state.packs, packs::count),
             list: ListInfo {
                 mode: state.mode,
                 size: state.list_size(),
@@ -1041,10 +1060,13 @@ pub fn insight(pid: &str) -> f64 {
 /// the shown letters in place, no called letter in a hidden place, and not
 /// a wrong solve already tried. Only the ones `pid` knows, when given.
 pub fn candidates(v: &Public, pid: Option<&str>) -> Vec<&'static str> {
-    let Some(cat) = LIST.iter().find(|c| Some(c.name) == v.category.as_deref()) else { return vec![] };
-    cat.puzzles
-        .iter()
-        .copied()
+    let Some(name) = v.category.as_deref() else { return vec![] };
+    let on: Vec<String> = v.packs.iter().filter(|p| p.on).map(|p| p.id.clone()).collect();
+    packs::categories_on(&on)
+        .into_iter()
+        .map(|c| &categories()[c])
+        .filter(|c| c.name == name)
+        .flat_map(|c| c.puzzles.iter().map(String::as_str))
         .filter(|t| pid.map_or(true, |p| knows(p, t)))
         .filter(|t| !v.attempts.iter().any(|a| letters(&a.text) == letters(t)))
         .filter(|t| {
@@ -1255,6 +1277,8 @@ pub struct Public {
     pub results: Vec<RoundResult>,
     pub bonus: Option<BonusView>,
     pub given: String,
+    /// The puzzle packs (names and counts only), and which are on.
+    pub packs: Vec<PackInfo>,
     /// Which puzzle list is in use, without its puzzles.
     pub list: ListInfo,
     pub winners: Vec<String>,

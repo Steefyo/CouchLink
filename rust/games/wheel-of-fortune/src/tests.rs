@@ -63,9 +63,9 @@ fn bots(n: usize) -> Vec<Player> {
 fn puzzle_list_is_sane() {
     assert!(total() >= 300, "only {} puzzles", total());
     let mut seen = BTreeSet::new();
-    for c in LIST {
+    for c in categories() {
         assert!(c.puzzles.len() >= 10, "{} has only {}", c.name, c.puzzles.len());
-        for p in c.puzzles {
+        for p in &c.puzzles {
             assert!(p.chars().all(|ch| ch.is_ascii_uppercase() || " '-&".contains(ch)), "{p:?} has odd characters");
             assert_eq!(p.split_whitespace().collect::<Vec<_>>().join(" "), *p, "{p:?} spacing");
             assert!(letters(p).len() >= 5, "{p:?} is too short");
@@ -833,4 +833,79 @@ fn bots_finish_games_with_the_rooms_own_puzzles() {
             }
         }
     }
+}
+
+// ------------------------------------------------------------------ packs
+
+fn ids(v: &[&str]) -> Vec<String> {
+    v.iter().map(|s| s.to_string()).collect()
+}
+
+#[test]
+fn every_pack_parses_with_no_duplicates() {
+    let files = couchlink_content::pack_list(packs::PACKS_JSON).unwrap();
+    assert_eq!(files, packs::PACK_FILES.iter().map(|f| f.0).collect::<Vec<_>>());
+    let all: Vec<packs::Pack> = couchlink_content::parse_all(packs::PACK_FILES).unwrap();
+    assert_eq!(all.len(), packs().len(), "every pack loads");
+    for p in &all {
+        assert!(packs::count(p) >= MIN_MINE, "{} is big enough to play on its own", p.id);
+        let dup = couchlink_content::duplicates(p.categories.iter().map(|c| &c.name));
+        assert!(dup.is_empty(), "{}: categories twice {dup:?}", p.id);
+        let dup = couchlink_content::duplicates(p.categories.iter().flat_map(|c| c.puzzles.iter().map(|t| letters(t))));
+        assert!(dup.is_empty(), "{}: duplicates {dup:?}", p.id);
+        for c in &p.categories {
+            assert!(!c.name.trim().is_empty() && !c.puzzles.is_empty(), "{}: empty category", p.id);
+            for t in &c.puzzles {
+                assert!(t.chars().all(|ch| ch.is_ascii_uppercase() || " '-&".contains(ch)), "{}: {t:?} has odd characters", p.id);
+                assert!(layout(t).is_some(), "{}: {t:?} doesn't fit the board", p.id);
+            }
+        }
+    }
+    assert!(packs().iter().any(|p| p.default));
+}
+
+/// The puzzles as they were before they moved to content/wheel-of-fortune:
+/// the default packs deal from exactly the same list in the same order.
+#[test]
+fn default_packs_are_the_old_list() {
+    let counts: Vec<(String, usize)> = packs().iter().map(|p| (p.id.clone(), packs::count(p))).collect();
+    assert_eq!(counts, vec![("base".to_string(), 363)]);
+    assert_eq!(categories().len(), 15);
+    assert_eq!(total(), 363);
+    assert_eq!(packs::pool(&packs::default_packs()), (0..363).collect::<Vec<usize>>());
+    assert_eq!(entry(0), (0, "A PENNY FOR YOUR THOUGHTS"));
+    assert_eq!(categories()[0].name, "Phrase");
+    assert_eq!(fresh(3).packs, packs::default_packs());
+}
+
+#[test]
+fn host_toggles_packs() {
+    let mut s = fresh(3);
+    let all = packs::default_packs();
+    act(&mut s, "b", json!({"type": "packs", "ids": ["base"]}));
+    assert_eq!(s.packs, all, "only the host picks packs");
+    act(&mut s, "a", json!({"type": "packs", "ids": []}));
+    assert_eq!(s.packs, all, "at least one pack stays on");
+    act(&mut s, "a", json!({"type": "packs", "ids": ["nope"]}));
+    assert_eq!(s.packs, all, "unknown packs change nothing");
+    act(&mut s, "a", json!({"type": "packs", "ids": ["nope", "base", "base"]}));
+    assert_eq!(s.packs, ids(&["base"]), "known packs once");
+    let v = G::public_view(&s);
+    assert_eq!(v.packs.len(), packs().len());
+    assert!(v.packs.iter().all(|p| p.on == s.packs.contains(&p.id)));
+    assert_eq!(v.packs[0].count, 363);
+    assert_eq!(v.list.size, packs::pool(&s.packs).len());
+    act(&mut s, "a", json!({"type": "start"}));
+    assert!(packs::pool(&s.packs).contains(&s.puzzle.unwrap()), "dealt from the packs on");
+    act(&mut s, "a", json!({"type": "packs", "ids": []}));
+    assert_eq!(s.packs, ids(&["base"]), "only during setup");
+}
+
+#[test]
+fn mine_ignores_packs_and_mix_adds_to_them() {
+    let mut s = fresh(2);
+    act(&mut s, "b", json!({"type": "custom", "mode": "mine", "text": MINE}));
+    assert_eq!(G::public_view(&s).list.size, 7, "Mine only: just the room's puzzles");
+    act(&mut s, "b", json!({"type": "custom", "mode": "mix", "text": MINE}));
+    assert_eq!(G::public_view(&s).list.size, packs::pool(&s.packs).len() + 7);
 }

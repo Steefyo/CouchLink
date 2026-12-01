@@ -15,9 +15,9 @@ const errorsIn = (s) => s.logs().split('\n').filter((l) => /\[(exception|error)\
 
 // The test knows the built-in years (the phones don't), so it can play well.
 const SONGS = new Map();
-for (const line of readFileSync(new URL('../../rust/games/hitster/src/songs.rs', import.meta.url), 'utf8').split('\n')) {
-  const m = line.match(/^\s*\("(.*)", "(.*)", (\d+)\),$/);
-  if (m) SONGS.set(`${m[1]}|${m[2]}`, +m[3]);
+const dir = new URL('../../content/hitster/', import.meta.url);
+for (const file of JSON.parse(readFileSync(new URL('packs.json', dir), 'utf8')).packs) {
+  for (const s of JSON.parse(readFileSync(new URL(file, dir), 'utf8')).songs) SONGS.set(`${s.title}|${s.artist}`, s.year);
 }
 
 async function shot(tab, file) {

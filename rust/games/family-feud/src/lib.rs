@@ -34,7 +34,8 @@ use serde::{Deserialize, Serialize};
 
 pub mod matcher;
 pub mod survey;
-use survey::{bank, parse_survey, Question};
+pub use couchlink_content::PackInfo;
+use survey::{bank, packs, parse_survey, Question};
 
 pub const MULTS: [u32; 4] = [1, 1, 2, 3];
 pub const ROUNDS: usize = MULTS.len();
@@ -44,6 +45,8 @@ pub const FAST_TARGET: u32 = 100;
 pub const MAX_LEN: usize = 40;
 /// "Mine only" needs a question for every round.
 pub const MIN_MINE: usize = ROUNDS;
+/// The built-in packs switched on must hold every round and Fast Money.
+pub const MIN_PACKS: usize = ROUNDS + FAST_QS;
 /// How likely a bot is to come up with an answer on a survey it has never seen.
 pub const BOT_CUSTOM_KNOW: f64 = 0.4;
 
@@ -240,6 +243,10 @@ pub struct State {
     pub list_by: Option<String>,
     #[serde(default)]
     pub skipped: u32,
+    /// Ids of the built-in survey packs switched on, in display order (at
+    /// least one, with at least [`MIN_PACKS`] surveys).
+    #[serde(default = "survey::default_packs")]
+    pub packs: Vec<String>,
     /// The shuffled question ids and how far into them we are.
     pub deck: Vec<usize>,
     pub deck_pos: usize,
@@ -306,7 +313,7 @@ impl State {
     /// The question ids of the current list, shuffled.
     fn fresh_deck(&mut self) -> Vec<usize> {
         let n = bank().len();
-        let mut built: Vec<usize> = (0..n).collect();
+        let mut built: Vec<usize> = survey::pool(&self.packs);
         self.rng.shuffle(&mut built);
         let mut mine: Vec<usize> = (n..n + self.custom.len()).collect();
         self.rng.shuffle(&mut mine);
@@ -330,9 +337,9 @@ impl State {
     /// How many questions the current list holds.
     pub fn list_size(&self) -> usize {
         match self.mode {
-            ListMode::Builtin => bank().len(),
+            ListMode::Builtin => survey::pool(&self.packs).len(),
             ListMode::Mine => self.custom.len(),
-            ListMode::Mix => bank().len() + self.custom.len(),
+            ListMode::Mix => survey::pool(&self.packs).len() + self.custom.len(),
         }
     }
 
@@ -651,6 +658,9 @@ pub enum Action {
     Move { pid: String, team: u8 },
     /// Teams, the host: the Fast Money house rule.
     Rule { fast: bool },
+    /// Teams, the host: the built-in packs switched on (at least one, with
+    /// at least [`MIN_PACKS`] surveys).
+    Packs { ids: Vec<String> },
     /// Teams, anyone: your own survey (`text`, see `survey::parse_survey`).
     Custom { mode: ListMode, text: String },
     Start,
@@ -722,6 +732,7 @@ impl Game for FamilyFeud {
             custom: vec![],
             list_by: None,
             skipped: 0,
+            packs: survey::default_packs(),
             deck: vec![],
             deck_pos: 0,
             round: 0,
@@ -768,6 +779,16 @@ impl Game for FamilyFeud {
                 if host {
                     state.fast_rule = fast;
                 }
+            }
+            (Phase::Teams, Action::Packs { ids }) => {
+                let on = couchlink_content::select(packs(), &ids);
+                if !host || on.is_empty() || survey::pool(&on).len() < MIN_PACKS || on == state.packs {
+                    return;
+                }
+                state.packs = on;
+                // New packs: deal from them from now on.
+                state.deck.clear();
+                state.deck_pos = 0;
             }
             (Phase::Teams, Action::Custom { mode, text }) => {
                 let (custom, bad) = if mode == ListMode::Builtin { (vec![], vec![]) } else { parse_survey(&text) };
@@ -958,6 +979,7 @@ impl Game for FamilyFeud {
             fast,
             winner: state.winner,
             fast_rule: state.fast_rule,
+            packs: couchlink_content::infos(packs(), &state.packs, |p| p.surveys.len()),
             list: PubList {
                 mode: state.mode,
                 count: state.custom.len(),
@@ -1134,6 +1156,8 @@ pub struct Public {
     pub winner: Option<u8>,
     pub fast_rule: bool,
     /// Which questions are in use, and how many (never what they are).
+    /// The built-in survey packs (names and counts only), and which are on.
+    pub packs: Vec<PackInfo>,
     pub list: PubList,
     pub can_start: bool,
     pub seq: u32,

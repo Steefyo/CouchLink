@@ -6,7 +6,7 @@ use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
 
-include!(concat!(env!("OUT_DIR"), "/packs.rs"));
+couchlink_content::include_packs!();
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Category {
@@ -14,25 +14,22 @@ pub struct Category {
     pub words: Vec<String>,
 }
 
+/// A pack's words (next to the shared header in the JSON).
 #[derive(Clone, Debug, Deserialize)]
-pub struct Pack {
-    pub id: String,
-    pub name: String,
-    #[serde(default)]
-    pub default: bool,
+pub struct Words {
     /// Language code of the words ("en", "nl").
     #[serde(default)]
     pub lang: String,
-    #[serde(default)]
-    pub description: String,
     pub categories: Vec<Category>,
 }
 
-impl Pack {
+impl Words {
     pub fn size(&self) -> usize {
         self.categories.iter().map(|c| c.words.len()).sum()
     }
 }
+
+pub type Pack = couchlink_content::Pack<Words>;
 
 /// One word on a card, with the category it came from ("" for the room's own).
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -43,14 +40,13 @@ pub struct Word {
 }
 
 pub fn parse_pack(json: &str) -> Result<Pack, String> {
-    serde_json::from_str(json).map_err(|e| e.to_string())
+    couchlink_content::parse_pack(json)
 }
 
-/// Every pack, in display order. A pack file that does not parse is a
-/// build-time mistake the tests catch; here it is left out.
+/// Every pack, in display order.
 pub fn packs() -> &'static [Pack] {
     static PACKS: OnceLock<Vec<Pack>> = OnceLock::new();
-    PACKS.get_or_init(|| PACK_FILES.iter().filter_map(|(_, json)| parse_pack(json).ok()).collect())
+    PACKS.get_or_init(|| couchlink_content::load(PACK_FILES))
 }
 
 pub fn pack(id: &str) -> Option<&'static Pack> {
@@ -58,11 +54,7 @@ pub fn pack(id: &str) -> Option<&'static Pack> {
 }
 
 pub fn default_packs() -> Vec<String> {
-    let mut ids: Vec<String> = packs().iter().filter(|p| p.default).map(|p| p.id.clone()).collect();
-    if ids.is_empty() {
-        ids.extend(packs().first().map(|p| p.id.clone()));
-    }
-    ids
+    couchlink_content::default_ids(packs())
 }
 
 // ------------------------------------------------------------ own words

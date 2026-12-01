@@ -37,6 +37,10 @@ The reveal is the big moment: the year flips over on the sleeve, then the card d
 - The first to reach the target (10 by default, the starting card included) wins. Burned and skipped cards are out of the game; if the cards run out, the longest timeline wins (ties share). In a rematch the next seat starts.
 - The built-in deck has 594 well-known songs from 1950 to 2024, across pop, rock, soul, disco, hip-hop, country, dance and Latin, by the year the original recording first came out. Songs whose year is open to debate (an album one year and the single the next, re-recordings) are left out. There are no lyrics and no audio.
 
+## Card packs
+
+The built-in songs come in eight packs, one per decade from the 1950s to the 2020s, all switched on by default. The host's phone has a toggle for each pack in the setup ("Packs", with the number of songs); at least one stays on. The main screen lists the packs that are on and the number of songs. With **Mix** your own songs are dealt alongside the packs that are on; **Mine only** ignores the packs. The packs live in [content/hitster](../../../content/hitster) (see [content/README.md](../../../content/README.md)).
+
 ## Your own songs
 
 Before the game any phone can tap **Your own songs** and paste a list, one card per line:
@@ -49,9 +53,9 @@ Grandad's Favourite | The Village Choir | 1962
 
 Each line is the title, the artist and the year (four digits, 1900–2030), separated by `|`. Lines starting with `#` are comments. The phone counts the good cards as you type and lists skipped lines with the reason (a missing field, a bad year, a repeat, too long). Up to 500 cards are kept. Then pick:
 
-- **Built-in only:** the game's own songs.
+- **Built-in only:** the game's own songs, from the packs that are on.
 - **Mine only:** only your cards (at least 20). A short list may run out before anyone reaches the target; then the longest timeline wins.
-- **Mix:** every other card dealt is one of yours.
+- **Mix:** every other card dealt is one of yours, the rest come from the packs that are on.
 
 Your cards are marked ✍️ on the main screen when they come up. Before the game the main screen only shows "Ann's songs · 40", never the cards. Your phone remembers the text and the mode for next time, and a rematch keeps the room's list.
 
@@ -64,7 +68,7 @@ Bot seats have a fuzzy memory: each bot "remembers" a song's year as the true ye
 | Part | Where |
 | --- | --- |
 | Rules (Rust → wasm) | [rust/games/hitster](../../../rust/games/hitster/src/lib.rs) |
-| Built-in songs | [rust/games/hitster/src/songs.rs](../../../rust/games/hitster/src/songs.rs) |
+| Built-in songs (one pack per decade) | [content/hitster](../../../content/hitster) |
 | TV and phone renderers | [js/games/hitster.js](../../../js/games/hitster.js) |
 | Play-through | [tests/e2e/hitster.mjs](../../../tests/e2e/hitster.mjs) |
 

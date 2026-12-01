@@ -36,6 +36,10 @@ Final answer turns the chosen plate amber; a few seconds later the right answer 
 - Most money over all climbs wins; play-along points break ties. The host seat can move the show along if the hot seat stalls (start a climb, close the vote, hang up, reveal, next).
 - The right answer is only sent to the main screen and the phones at the reveal (or when the climber walks away). The countdowns on screen are only for pace: the rules never read a clock.
 
+## Card packs
+
+The built-in questions live in [content/millionaire](../../../content/millionaire) as JSON packs (see [content/README.md](../../../content/README.md)); today there is one, the **Base set** of 332 questions across the fifteen levels. When there is more than one pack, the host's phone gets a toggle for each in the setup; at least one stays on, and the packs that are on must have a question for every rung of the ladder. The main screen then lists the packs that are on. With **Mix** your own questions are asked alongside the packs that are on; **Mine only** ignores the packs.
+
 ## Your own questions
 
 Before the show starts, any player can tap **Your own questions** on their phone and paste or type questions, one per line:
@@ -63,7 +67,7 @@ A bot knows each answer with a chance that falls with difficulty, from about 98%
 | Part | Where |
 | --- | --- |
 | Rules (Rust → wasm) | [rust/games/millionaire](../../../rust/games/millionaire/src/lib.rs) |
-| Question bank | [rust/games/millionaire/src/bank.rs](../../../rust/games/millionaire/src/bank.rs) |
+| Question bank (packs) | [content/millionaire](../../../content/millionaire) |
 | Main screen and phone renderers | [js/games/millionaire.js](../../../js/games/millionaire.js) |
 | Play-through | [tests/e2e/millionaire.mjs](../../../tests/e2e/millionaire.mjs) |
 

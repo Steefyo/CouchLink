@@ -4,6 +4,7 @@
 // Before a round any phone can paste its own word list (kept in localStorage).
 
 import { esc, onTap, vibrate, colorById, useGameCss } from '../ui.js';
+import { packToggles, bindPackToggles, packChips } from '../packs.js';
 
 const TEAM = ['Blue', 'Orange'];
 const TEAM_ID = ['blue', 'orange'];
@@ -102,7 +103,7 @@ function renderTV(el, v, { players }) {
     el.innerHTML = `<div class="ws-tv ws-setup">
       <div class="ws-setup-head"><h2>Codenames</h2><p>Pick your team on your phone. Each team needs a spymaster and at least one guesser.</p></div>
       <div class="ws-setup-teams">${[0, 1].map((t) => teamPanel(v, t, players, true)).join('')}</div>
-      <div class="ws-setup-foot"><div class="ws-list">Word list: ${listLine(v.list, players)}</div>${v.can_start ? 'Ready: start on any phone' : 'Each team needs at least two players'}</div>
+      <div class="ws-setup-foot"><div class="ws-list">Word list: ${listLine(v.list, players)}${v.list.mode === 'mine' ? '' : ` ${packChips(v.packs)}`}</div>${v.can_start ? 'Ready: start on any phone' : 'Each team needs at least two players'}</div>
     </div>`;
     return;
   }
@@ -396,12 +397,14 @@ function phoneTeams(root, v, { send, players }, me, rerender) {
     <h2 class="ws-ph-title">Pick teams</h2>
     <p class="muted ws-ph-sub">Spymasters see the secret key and give the clues. Everyone else guesses.</p>
     ${team(0)}${team(1)}
+    ${packToggles(v.packs, { unit: 'word', off: v.list.mode === 'mine', note: 'not used with “Mine only”' })}
     <div class="ws-plist"><span>${listLine(v.list, players)}</span><button class="btn" data-a="list">Word list</button></div>
     <div class="ws-foot">
       ${v.role === 'spymaster' ? '<div class="pill">You are the spymaster</div>' : '<button class="btn" data-a="spy">Be our spymaster</button>'}
       <button class="btn primary" data-a="start" ${v.can_start ? '' : 'disabled'}>${v.can_start ? 'Start' : 'Each team needs two players'}</button>
     </div></div>`;
   onTap(root, '[data-team]', (b) => send({ type: 'team', team: +b.dataset.team }));
+  bindPackToggles(root, v.packs, send);
   onTap(root, '[data-a]', (b) => {
     if (b.dataset.a === 'spy') send({ type: 'spymaster' });
     if (b.dataset.a === 'start') send({ type: 'start' });

@@ -6,6 +6,7 @@
 // your turn to answer, the host's accept / reject, play or pass.
 
 import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
+import { packToggles, bindPackToggles, packChips } from '../packs.js';
 
 const MULT_NAME = { 1: 'Single points', 2: 'Double points', 3: 'Triple points' };
 const list = (xs) => xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
@@ -196,7 +197,7 @@ function renderTV(el, v, ctx) {
     stage = `<div class="ff-teams"><div class="ff-logo">Family Feud</div>
       <div class="ff-team-cols">${col(0)}<div class="ff-vs">vs</div>${col(1)}</div>
       <p class="ff-sub">Switch families on your phone. ${v.fast_rule ? 'Four rounds, then Fast Money for the winners.' : 'Four rounds: single, single, double and triple points.'}</p>
-      <div class="ff-listline">${listLine(v.list, name)}</div></div>`;
+      <div class="ff-listline">${listLine(v.list, name)}${v.list.mode === 'mine' ? '' : ` ${packChips(v.packs)}`}</div></div>`;
     status = v.can_start ? 'Start the game from any phone' : 'Both families need at least one player';
   } else if (v.stage === 'fast' || (P === 'over' && v.fast)) {
     const F = v.fast;
@@ -397,7 +398,10 @@ function renderPhone(el, v, ctx) {
     if (v.is_host) {
       body += `<div class="ff-rule"><span><b>Fast Money</b> after the last round</span>
         <span class="ff-seg"><button class="${v.fast_rule ? '' : 'on'}" data-rule="0">Off</button><button class="${v.fast_rule ? 'on' : ''}" data-rule="1">On</button></span></div>
+        ${packToggles(v.packs, { unit: 'survey', off: v.list.mode === 'mine', note: 'not used with “Mine only”' })}
         <p class="ff-ph-hint">You host: you can move players with ⇄, and you judge answers the board doesn't recognise.</p>`;
+    } else if (v.list.mode !== 'mine') {
+      body += packChips(v.packs);
     }
     foot = `<button class="btn primary ff-wide" data-a="start" ${v.can_start ? '' : 'disabled'}>${v.can_start ? 'Start the game' : 'Each family needs a player'}</button>`;
   } else if (P === 'buzz') {
@@ -500,6 +504,7 @@ function renderPhone(el, v, ctx) {
   onTap(root, '[data-team]', (b) => send({ type: 'team', team: +b.dataset.team }));
   onTap(root, '[data-move]', (b) => send({ type: 'move', pid: b.dataset.move, team: +b.dataset.to }));
   onTap(root, '[data-rule]', (b) => send({ type: 'rule', fast: b.dataset.rule === '1' }));
+  bindPackToggles(root, v.packs, send);
   onTap(root, '[data-a]', (b) => {
     if (b.disabled) return;
     const a = b.dataset.a;

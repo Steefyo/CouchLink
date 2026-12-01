@@ -452,7 +452,7 @@ impl Game for ThirtySeconds {
                 s.teams[team].members.push(pid.to_string());
             }
             (Phase::Setup, Action::Packs { ids }) if host => {
-                let on: Vec<String> = packs().iter().filter(|p| ids.contains(&p.id)).map(|p| p.id.clone()).collect();
+                let on = couchlink_content::select(packs(), &ids);
                 if !on.is_empty() {
                     s.packs = on;
                 }

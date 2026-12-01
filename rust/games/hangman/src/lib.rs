@@ -16,16 +16,18 @@
 //! Before the first round any seated player can bring the room's own words
 //! (see [`custom`]): random words then come from that list only, or from
 //! both lists. The main screen only shows whose list it is and how long.
+//! The host picks which word packs (content/hangman) random words come from.
 
 pub mod custom;
-mod words;
+pub mod packs;
 
 use std::collections::BTreeMap;
 
 use couchlink_core::{export_game, Game, Player, Rng};
 use serde::{Deserialize, Serialize};
 pub use custom::{parse_words, ListMode, OwnWord, Skip, MAX_ENTRIES, MAX_TEXT, MIN_MINE};
-pub use words::{entry, total, Category, LIST};
+pub use couchlink_content::PackInfo;
+pub use packs::{categories, entry, packs, total, Category};
 
 /// Wrong guesses until the drawing is complete.
 pub const LIVES: u8 = 7;
@@ -91,7 +93,7 @@ impl Secret {
     /// The category shown as a hint, from either list.
     pub fn hint(&self) -> Option<String> {
         match self.cat {
-            Some(c) => Some(LIST[c].name.to_string()),
+            Some(c) => categories().get(c).map(|c| c.name.clone()),
             None => self.label.clone(),
         }
     }
@@ -187,6 +189,9 @@ pub struct State {
     /// Own-list indices already played.
     #[serde(default)]
     pub used_own: Vec<usize>,
+    /// Ids of the word packs switched on, in display order (at least one).
+    #[serde(default = "packs::default_packs")]
+    pub packs: Vec<String>,
     /// Bumped by every start.
     pub game: u32,
     /// Bumped by every change.
@@ -263,11 +268,11 @@ fn random_secret(state: &mut State) {
     if own {
         return own_secret(state);
     }
-    let n = total();
-    if state.used.len() >= n {
+    let pool = packs::pool(&state.packs);
+    if pool.iter().all(|i| state.used.contains(i)) {
         state.used.clear();
     }
-    let open: Vec<usize> = (0..n).filter(|i| !state.used.contains(i)).collect();
+    let open: Vec<usize> = pool.into_iter().filter(|i| !state.used.contains(i)).collect();
     let id = open[state.rng.below(open.len())];
     state.used.push(id);
     let (cat, word) = entry(id);
@@ -286,6 +291,16 @@ fn own_secret(state: &mut State) {
     let w = &state.own[id];
     state.secret = Some(Secret { text: w.text.clone(), cat: None, own: true, label: w.cat.clone() });
     state.phase = Phase::Guess;
+}
+
+/// Switches word packs on: at least one, with enough words.
+fn set_packs(state: &mut State, ids: &[String]) {
+    let on = couchlink_content::select(packs(), ids);
+    if on.is_empty() || packs::pool(&on).len() < MIN_MINE {
+        return;
+    }
+    state.packs = on;
+    state.seq += 1;
 }
 
 /// Sets the room's list, or changes nothing if it is too short for `mode`.
@@ -410,6 +425,8 @@ fn guess_solve(state: &mut State, pid: &str, text: String) {
 pub enum Action {
     /// Host, during setup.
     Config { laps: u32 },
+    /// Host, during setup: the word packs switched on (at least one).
+    Packs { ids: Vec<String> },
     /// Host, during setup.
     Start,
     /// Anyone, during setup: the room's own words. `text` is the pasted
@@ -468,6 +485,7 @@ impl Game for Hangman {
             list_by: None,
             skipped: 0,
             used_own: vec![],
+            packs: packs::default_packs(),
             game: 0,
             seq: 0,
             rng: Rng::new(seed),
@@ -482,6 +500,7 @@ impl Game for Hangman {
         let setter = state.setter.as_deref() == Some(pid);
         match (state.phase, a) {
             (Phase::Setup, Action::Config { laps }) if host && LAPS.contains(&laps) => state.laps = laps,
+            (Phase::Setup, Action::Packs { ids }) if host => return set_packs(state, &ids),
             (Phase::Setup, Action::Start) if host => start(state),
             (Phase::Setup, Action::Custom { mode, text }) => return set_list(state, pid, mode, &text),
             (Phase::Set, Action::Set { text }) if setter => {
@@ -562,6 +581,7 @@ impl Game for Hangman {
         let secret = state.secret.as_ref();
         let hits: Vec<char> = state.guessed.iter().copied().filter(|l| secret.is_some_and(|s| s.text.contains(*l))).collect();
         let misses: Vec<char> = state.guessed.iter().copied().filter(|l| !hits.contains(l)).collect();
+        let built = packs::pool(&state.packs).len();
         Public {
             phase: state.phase,
             order: state.order.clone(),
@@ -590,12 +610,13 @@ impl Game for Hangman {
             outcome: state.outcome.clone(),
             last: state.last.clone(),
             winners: state.winners(),
+            packs: couchlink_content::infos(packs(), &state.packs, packs::count),
             list: ListInfo {
                 mode: state.mode,
                 size: match state.mode {
-                    ListMode::Builtin => total(),
+                    ListMode::Builtin => built,
                     ListMode::Mine => state.own.len(),
-                    ListMode::Mix => total() + state.own.len(),
+                    ListMode::Mix => built + state.own.len(),
                 },
                 custom: state.own.len(),
                 by: state.list_by.clone(),
@@ -650,13 +671,14 @@ pub const BOT_VOCABULARY: u64 = 65;
 /// letters tried and the wrong solves; within the hinted category when
 /// `use_hint` is set; only the words `pid` knows, when given.
 pub fn candidates(v: &Public, use_hint: bool, pid: Option<&str>) -> Vec<String> {
+    let on: Vec<String> = v.packs.iter().filter(|p| p.on).map(|p| p.id.clone()).collect();
     let cats: Vec<usize> = match (&v.hint, use_hint) {
-        (Some(h), true) => LIST.iter().position(|c| c.name == h).into_iter().collect(),
-        _ => (0..LIST.len()).collect(),
+        (Some(h), true) => packs::categories_on(&on).into_iter().filter(|&c| categories()[c].name == *h).collect(),
+        _ => packs::categories_on(&on),
     };
     let mut out = vec![];
     for ci in cats {
-        for w in LIST[ci].words {
+        for w in &categories()[ci].words {
             if w.len() != v.slots.len() || pid.is_some_and(|p| !knows(p, w)) {
                 continue;
             }
@@ -738,6 +760,8 @@ pub struct Public {
     pub outcome: Option<Outcome>,
     pub last: Option<Event>,
     pub winners: Vec<String>,
+    /// The word packs (names and counts only), and which are on.
+    pub packs: Vec<PackInfo>,
     pub list: ListInfo,
 }
 

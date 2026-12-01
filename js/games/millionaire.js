@@ -15,6 +15,7 @@
 // climber's phone reveals by itself a few seconds after Final answer.
 
 import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
+import { packToggles, bindPackToggles, packChips } from '../packs.js';
 
 const L = ['A', 'B', 'C', 'D'];
 const CALL_SECS = 30;
@@ -284,6 +285,7 @@ function renderTV(el, v, ctx) {
         <div><small>Questions from</small><b class="mm-src">${listLine(v.list, players)}</b></div>
         <div><small>Lifelines</small><b class="mm-mini">${lifelineRow({ lifelines: { fifty: false, audience: false, phone: false, can_call: v.order.length > 1 } })}</b></div>
       </div>
+      ${v.list.mode === 'mine' || !packChips(v.packs) ? '' : `<div class="mm-packs">${packChips(v.packs)}</div>`}
       <div class="mm-chips">${seats}</div>
       <p class="mm-note">Take turns in the hot seat. Everyone else plays along on their phone for points.</p>
     </div>`;
@@ -493,12 +495,14 @@ function renderPhone(el, v, ctx) {
       body = `<div class="mm-card"><h2>Set up the show</h2>
         <div class="mm-field"><small>Climbs per player</small><div class="mm-seg">${v.rounds_options.map((n) =>
           `<button class="${n === v.rounds ? 'on' : ''}" data-rounds="${n}">${n}</button>`).join('')}</div></div>
-        <p class="muted small">Each climb is up to 15 questions, from ${cash(v.ladder[0])} to ${cash(v.ladder[14])}. Safe havens at ${cash(v.ladder[4])} and ${cash(v.ladder[9])}.</p></div>
+        <p class="muted small">Each climb is up to 15 questions, from ${cash(v.ladder[0])} to ${cash(v.ladder[14])}. Safe havens at ${cash(v.ladder[4])} and ${cash(v.ladder[9])}.</p>
+        ${packToggles(v.packs, { unit: 'question', off: v.list.mode === 'mine', note: 'not used with “Mine only”' })}</div>
         <div class="mm-plist"><span>${listLine(v.list, players)}</span><button class="btn" data-a="own">Your own questions</button></div>
         <button class="btn primary big mm-go" data-a="start">Start the show</button>`;
     } else {
       body = `<div class="mm-card"><h2>Get ready</h2><p class="muted"><b>${W.name(v.host)}</b> is setting up: ${v.rounds} climb${v.rounds > 1 ? 's' : ''} each.</p>
-        <p class="muted small">When it's your turn in the hot seat, your phone holds the answers and the lifelines. The rest of the time, play along for points.</p></div>
+        <p class="muted small">When it's your turn in the hot seat, your phone holds the answers and the lifelines. The rest of the time, play along for points.</p>
+        ${v.list.mode === 'mine' ? '' : packChips(v.packs)}</div>
         <div class="mm-plist"><span>${listLine(v.list, players)}</span><button class="btn" data-a="own">Your own questions</button></div>`;
     }
   } else if (v.phase === 'seat') {
@@ -617,6 +621,7 @@ function renderPhone(el, v, ctx) {
     send({ type: 'advise', choice: c === 'none' ? null : +c, q });
   });
   onTap(root, '[data-rounds]', (b) => send({ type: 'config', rounds: +b.dataset.rounds }));
+  bindPackToggles(root, v.packs, send);
   onTap(root, '[data-friend]', (b) => { ph.menu = null; send({ type: 'phone', friend: b.dataset.friend, q }); });
   onTap(root, '[data-a]', (b) => {
     const a = b.dataset.a;

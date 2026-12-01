@@ -77,31 +77,34 @@ fn clear_board(s: &mut State) {
 
 #[test]
 fn clue_bank_is_sane() {
-    assert!(BANK.len() >= 2 * COLS, "enough categories for two boards");
+    let (bank, finals) = (packs::bank(), packs::finals());
+    assert!(bank.len() >= 2 * COLS, "enough categories for two boards");
     let mut names = HashSet::new();
     let mut texts = HashSet::new();
-    for cat in BANK {
-        assert!(names.insert(cat.name), "duplicate category {}", cat.name);
+    for cat in bank {
+        assert!(names.insert(cat.name.as_str()), "duplicate category {}", cat.name);
         assert_eq!(cat.clues.len(), ROWS);
         for cl in &cat.clues {
-            assert!(texts.insert(cl.q), "duplicate clue {}", cl.q);
+            assert!(texts.insert(cl.q.as_str()), "duplicate clue {}", cl.q);
             assert!(!cl.q.trim().is_empty() && !cl.a.trim().is_empty());
-            let opts: HashSet<String> = std::iter::once(cl.a).chain(cl.w).map(|x| x.trim().to_lowercase()).collect();
+            assert_eq!(cl.w.len(), 3);
+            let opts: HashSet<String> = std::iter::once(&cl.a).chain(&cl.w).map(|x| x.trim().to_lowercase()).collect();
             assert_eq!(opts.len(), 4, "four distinct options for {}", cl.q);
             assert!(cl.w.iter().all(|w| !w.trim().is_empty()));
             assert!(cl.q.len() < 120, "clue fits the main screen: {}", cl.q);
-            for o in std::iter::once(cl.a).chain(cl.w) {
+            for o in std::iter::once(&cl.a).chain(&cl.w) {
                 assert!(o.len() <= 24, "option fits a phone button: {o}");
             }
         }
     }
-    assert!(FINALS.len() >= 4);
-    for f in FINALS {
-        assert!(texts.insert(f.clue.q));
-        let opts: HashSet<&str> = std::iter::once(f.clue.a).chain(f.clue.w).collect();
+    assert!(finals.len() >= 4);
+    for f in finals {
+        assert!(texts.insert(f.clue.q.as_str()));
+        assert!(!f.cat.trim().is_empty());
+        let opts: HashSet<&str> = std::iter::once(&f.clue.a).chain(&f.clue.w).map(|x| x.as_str()).collect();
         assert_eq!(opts.len(), 4);
     }
-    assert!(BANK.len() * ROWS >= 60);
+    assert!(bank.len() * ROWS >= 60);
 }
 
 #[test]
@@ -867,7 +870,7 @@ fn mix_fills_the_board_with_built_in_categories() {
         custom(&mut s, "a", ListMode::Mix, &own_text(2, 0).replace("Cat0", "numbers"));
         for c in s.board.cats.iter().chain(&s.next_cats) {
             if let Cat::Bank(k) = c {
-                assert_ne!(BANK[*k].name, "Numbers");
+                assert_ne!(packs::bank()[*k].name, "Numbers");
             }
         }
     }
@@ -1089,4 +1092,79 @@ fn check_own_hidden(s: &State, pids: &[String]) {
             assert!(!v.contains(h.as_str()), "{:?}: view shows {h}", s.phase);
         }
     }
+}
+
+// ------------------------------------------------------------------ packs
+
+fn ids(v: &[&str]) -> Vec<String> {
+    v.iter().map(|s| s.to_string()).collect()
+}
+
+#[test]
+fn every_pack_parses_with_no_duplicates() {
+    let files = couchlink_content::pack_list(packs::PACKS_JSON).unwrap();
+    assert_eq!(files, packs::PACK_FILES.iter().map(|f| f.0).collect::<Vec<_>>());
+    let all: Vec<packs::Pack> = couchlink_content::parse_all(packs::PACK_FILES).unwrap();
+    assert_eq!(all.len(), packs::packs().len(), "every pack loads");
+    for p in &all {
+        assert!(p.categories.iter().all(|c| c.clues.len() == ROWS), "{}: five clues a category", p.id);
+        let dup = couchlink_content::duplicates(p.categories.iter().map(|c| &c.name));
+        assert!(dup.is_empty(), "{}: duplicate categories {dup:?}", p.id);
+        let clues = p.categories.iter().flat_map(|c| c.clues.iter().map(|q| &q.q)).chain(p.finals.iter().map(|f| &f.clue.q));
+        let dup = couchlink_content::duplicates(clues);
+        assert!(dup.is_empty(), "{}: duplicate clues {dup:?}", p.id);
+    }
+    assert!(all.iter().any(|p| p.default));
+}
+
+/// The clues as they were before they moved to content/game-show: the
+/// default packs deal exactly the same boards.
+#[test]
+fn default_packs_are_the_old_bank() {
+    assert_eq!(packs::packs().iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), vec!["base"]);
+    assert_eq!((packs::bank().len(), packs::finals().len()), (18, 8));
+    assert_eq!(packs::bank()[0].name, "Space");
+    assert_eq!(packs::bank()[0].clues[0].a, "The Sun");
+    assert_eq!(packs::finals()[0].cat, "Planets");
+    let on = packs::default_packs();
+    assert_eq!(packs::pool_cats(&on), (0..18).collect::<Vec<_>>());
+    assert_eq!(packs::pool_finals(&on), (0..8).collect::<Vec<_>>());
+    let s = new(3, 5);
+    assert_eq!(s.packs, on);
+    let v = G::public_view(&s);
+    assert_eq!(v.list.builtin, 90);
+    assert_eq!((v.packs.len(), v.packs[0].count, v.packs[0].on), (1, 90, true));
+}
+
+#[test]
+fn packs_toggle_before_the_first_clue_only() {
+    let mut s = new(3, 11);
+    let host = s.host.clone();
+    let other = s.order.iter().find(|p| **p != host && **p != ctrl(&s)).unwrap().clone();
+    illegal(&mut s, &other, Action::Packs { ids: ids(&["base"]) });
+    illegal(&mut s, &host, Action::Packs { ids: vec![] });
+    illegal(&mut s, &host, Action::Packs { ids: ids(&["nope"]) });
+    // Choosing again re-deals from the packs on.
+    act(&mut s, &host, Action::Packs { ids: ids(&["base", "nope"]) });
+    assert_eq!(s.packs, ids(&["base"]));
+    assert_eq!(s.board.cats.len(), COLS);
+    assert!(s.board.cats.iter().chain(&s.next_cats).all(|c| matches!(c, Cat::Bank(k) if *k < packs::bank().len())));
+    let c = ctrl(&s);
+    act(&mut s, &c, Action::Packs { ids: ids(&["base"]) });
+    pick(&mut s, false);
+    illegal(&mut s, &host, Action::Packs { ids: ids(&["base"]) });
+}
+
+#[test]
+fn packs_combine_with_own_clues() {
+    let mut s = new(2, 31);
+    let host = s.host.clone();
+    act(&mut s, &host, Action::Packs { ids: ids(&["base"]) });
+    custom(&mut s, "a", ListMode::Mix, &own_text(2, 0));
+    let v = G::public_view(&s);
+    assert_eq!((v.list.cats, v.list.builtin), (2, 90));
+    assert!(s.board.cats.iter().any(|c| matches!(c, Cat::Bank(_))), "Mix fills up from the packs");
+    custom(&mut s, "a", ListMode::Mine, &own_text(2, 0));
+    assert!(s.board.cats.iter().all(|c| matches!(c, Cat::Own { .. })), "Mine only ignores the packs");
+    assert_eq!(s.packs, ids(&["base"]));
 }

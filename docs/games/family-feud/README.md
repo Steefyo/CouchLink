@@ -28,6 +28,10 @@ Both families with their members and scores, the round with its multiplier, and 
 - **Won the face-off:** **Play** or **Pass**.
 - After a round anyone taps **Next round**; at the end, **Rematch** goes back to picking families.
 
+## Card packs
+
+The built-in surveys live in [content/family-feud](../../../content/family-feud) as JSON packs (see [content/README.md](../../../content/README.md)). Today there is one, the **Base set** with 144 surveys. When more packs are added, the host's phone gets a toggle per pack while families are picked; at least one stays on, and the packs on must hold enough surveys for four rounds and Fast Money. The main screen then lists the packs that are on and the number of questions. **Mix** deals your questions alongside the packs on; **Mine only** ignores the packs.
+
 ## Your own questions
 
 Before the start, any player can tap **Your own questions** and paste a survey, one question per line:
@@ -63,7 +67,7 @@ The main screen and the other phones only show whose list is in use and how many
 | --- | --- |
 | Rules (Rust → wasm) | [rust/games/family-feud](../../../rust/games/family-feud/src/lib.rs) |
 | Answer matching | [rust/games/family-feud/src/matcher.rs](../../../rust/games/family-feud/src/matcher.rs) |
-| Survey bank | [rust/games/family-feud/src/survey.txt](../../../rust/games/family-feud/src/survey.txt) |
+| Survey bank (packs) | [content/family-feud](../../../content/family-feud) |
 | Main screen and phone renderers | [js/games/family-feud.js](../../../js/games/family-feud.js) |
 | Play-through | [tests/e2e/family-feud.mjs](../../../tests/e2e/family-feud.mjs) |
 
