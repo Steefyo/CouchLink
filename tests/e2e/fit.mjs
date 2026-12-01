@@ -2,6 +2,7 @@
 // sizes, reports anything cut off (outside the window, or clipped by a box
 // with overflow) and writes screenshots to tests/e2e/out/fit/.
 //   node tests/e2e/fit.mjs [ids...] [--sizes=1280x720,1920x1080] [--night]
+// A box that crops on purpose (a log dropping old lines) can opt out with data-fit-ok.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { startSession } from './harness.mjs';
 
@@ -27,6 +28,8 @@ const MEASURE = `(() => {
     if (r.width < 6 || r.height < 6) continue;
     const cs = getComputedStyle(el);
     if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity === 0) continue;
+    // A box that crops on purpose (a log that drops old lines) carries data-fit-ok.
+    if (el.closest('[data-fit-ok]')) continue;
     // Spinning things (a roulette wheel) have a larger box than they look; skip them.
     let p = el, skip = false;
     for (; p && p !== root; p = p.parentElement) {
