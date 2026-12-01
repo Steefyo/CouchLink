@@ -15,10 +15,9 @@ const log = (...a) => console.log('  ', ...a);
 const errorsIn = (s) => s.logs().split('\n').filter((l) => /\[(exception|error)\]/.test(l));
 
 // The test knows the bank, so it can find the right answer by itself.
-const STR = '"((?:[^"\\\\]|\\\\.)*)"';
 const RIGHT = new Map();
-for (const m of readFileSync('rust/games/millionaire/src/bank.rs', 'utf8').matchAll(new RegExp(`q!\\((\\d+), ${STR}, ${STR}`, 'g'))) {
-  RIGHT.set(m[2].replace(/\\"/g, '"'), m[3].replace(/\\"/g, '"'));
+for (const file of JSON.parse(readFileSync('content/millionaire/packs.json', 'utf8')).packs) {
+  for (const q of JSON.parse(readFileSync(`content/millionaire/${file}`, 'utf8')).questions) RIGHT.set(q.question, q.answer);
 }
 assert.ok(RIGHT.size >= 300, `bank parsed: ${RIGHT.size}`);
 

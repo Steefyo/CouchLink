@@ -11,15 +11,18 @@
 //! locks in and it is revealed (or walks away). Play-along picks stay secret
 //! until the reveal; the audience chart only shows counts.
 //!
-//! The rules never read a clock. The host seat (`order[0]`) can push the
-//! show along when a climber stalls (reveal, next, close the vote, hang up).
+//! The rules never read a clock. The host seat (`order[0]`) sets up the show
+//! (rounds, and which question packs from content/millionaire are on) and
+//! can push it along when a climber stalls (reveal, next, close the vote,
+//! hang up).
 
-mod bank;
 mod own;
+pub mod packs;
 
 use std::collections::BTreeMap;
 
-pub use bank::{Q, BANK};
+pub use couchlink_content::PackInfo;
+pub use packs::{bank, packs, Q};
 pub use own::{parse_questions, Own, Skip, MAX_CUSTOM, MAX_TEXT};
 use couchlink_core::{export_game, Game, Player, Rng};
 use serde::{Deserialize, Serialize};
@@ -107,7 +110,7 @@ impl Outcome {
 /// The question being asked, with its answers in the shuffled order.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Asked {
-    /// Index in [`BANK`], or in the room's own questions when `own`.
+    /// Index in [`bank`], or in the room's own questions when `own`.
     pub id: usize,
     #[serde(default)]
     pub own: bool,
@@ -196,6 +199,10 @@ pub struct State {
     /// Own questions already asked.
     #[serde(default)]
     pub used_own: Vec<usize>,
+    /// Ids of the question packs switched on, in display order (at least
+    /// one, with a question for every rung).
+    #[serde(default = "packs::default_packs")]
+    pub packs: Vec<String>,
     pub rng: Rng,
 }
 
@@ -242,9 +249,9 @@ impl State {
     /// How many different questions the current list can ask.
     pub fn list_size(&self) -> usize {
         match self.mode {
-            ListMode::Builtin => BANK.len(),
+            ListMode::Builtin => packs::pool(&self.packs).len(),
             ListMode::Mine => self.custom.len(),
-            ListMode::Mix => BANK.len() + self.custom.len(),
+            ListMode::Mix => packs::pool(&self.packs).len() + self.custom.len(),
         }
     }
 
@@ -265,9 +272,9 @@ impl State {
 
 // ------------------------------------------------------------------ rules
 
-/// Bank ids of one difficulty level.
-fn ids_of(lv: usize) -> impl Iterator<Item = usize> {
-    BANK.iter().enumerate().filter(move |(_, q)| q.lv as usize == lv).map(|(i, _)| i)
+/// Bank ids of one difficulty level, in the packs switched on.
+fn ids_of(state: &State, lv: usize) -> Vec<usize> {
+    packs::pool(&state.packs).into_iter().filter(|&i| bank()[i].lv as usize == lv).collect()
 }
 
 fn reset_question(state: &mut State) {
@@ -301,14 +308,15 @@ fn ask(state: &mut State) {
             (i, state.custom[i].q.clone(), state.custom[i].a.clone())
         }
         None => {
-            let mut open: Vec<usize> = ids_of(lv).filter(|i| !state.used.contains(i)).collect();
+            let all = ids_of(state, lv);
+            let mut open: Vec<usize> = all.iter().copied().filter(|i| !state.used.contains(i)).collect();
             if open.is_empty() {
-                state.used.retain(|i| BANK[*i].lv as usize != lv);
-                open = ids_of(lv).collect();
+                state.used.retain(|i| bank()[*i].lv as usize != lv);
+                open = all;
             }
             let id = open[state.rng.below(open.len())];
             state.used.push(id);
-            (id, BANK[id].q.to_string(), BANK[id].a.iter().map(|a| a.to_string()).collect())
+            (id, bank()[id].q.to_string(), bank()[id].a.iter().map(|a| a.to_string()).collect())
         }
     };
     let mut perm: Vec<usize> = (0..raw.len()).collect();
@@ -448,6 +456,9 @@ fn start(state: &mut State) {
 pub enum Action {
     /// Host, during setup.
     Config { rounds: u32 },
+    /// Host, during setup: the question packs switched on (at least one,
+    /// with a question for every rung).
+    Packs { ids: Vec<String> },
     /// Host, during setup.
     Start,
     /// Anyone seated, during setup: the room's own questions.
@@ -567,6 +578,7 @@ impl Game for Millionaire {
             list_by: None,
             skipped: 0,
             used_own: vec![],
+            packs: packs::default_packs(),
             rng: Rng::new(seed),
         }
     }
@@ -585,6 +597,13 @@ impl Game for Millionaire {
                     return;
                 }
                 state.rounds = rounds;
+            }
+            (Phase::Setup, Action::Packs { ids }) if host => {
+                let on = couchlink_content::select(packs(), &ids);
+                if on.is_empty() || on == state.packs || !packs::covers_ladder(&on) {
+                    return;
+                }
+                state.packs = on;
             }
             (Phase::Setup, Action::Start) if host => start(state),
             (Phase::Setup, Action::Custom { mode, text }) => {
@@ -767,6 +786,7 @@ impl Game for Millionaire {
             winners: state.winners(),
             game: state.game,
             seq: state.seq,
+            packs: couchlink_content::infos(packs(), &state.packs, |p| p.questions.len()),
             list: ListInfo {
                 mode: state.mode,
                 size: state.list_size(),
@@ -1091,6 +1111,8 @@ pub struct Public {
     pub winners: Vec<String>,
     pub game: u32,
     pub seq: u32,
+    /// The question packs (names and counts only), and which are on.
+    pub packs: Vec<PackInfo>,
     pub list: ListInfo,
 }
 
