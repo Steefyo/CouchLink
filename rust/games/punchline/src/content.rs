@@ -6,7 +6,7 @@ use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
 
-include!(concat!(env!("OUT_DIR"), "/packs.rs"));
+couchlink_content::include_packs!();
 
 /// The blank in a prompt.
 pub const BLANK: &str = "___";
@@ -18,17 +18,14 @@ pub struct Prompt {
     pub pick: u8,
 }
 
+/// A pack's cards.
 #[derive(Clone, Debug, Deserialize)]
-pub struct Pack {
-    pub id: String,
-    pub name: String,
-    #[serde(default)]
-    pub default: bool,
-    #[serde(default)]
-    pub description: String,
+pub struct Cards {
     pub prompts: Vec<Prompt>,
     pub answers: Vec<String>,
 }
+
+pub type Pack = couchlink_content::Pack<Cards>;
 
 /// How many blanks a prompt has.
 pub fn blanks(text: &str) -> usize {
@@ -37,14 +34,13 @@ pub fn blanks(text: &str) -> usize {
 
 /// Parses one pack file.
 pub fn parse_pack(json: &str) -> Result<Pack, String> {
-    serde_json::from_str(json).map_err(|e| e.to_string())
+    couchlink_content::parse_pack(json)
 }
 
-/// Every pack, in display order. A pack file that does not parse is a
-/// build-time mistake the tests catch; here it is left out.
+/// Every pack, in display order.
 pub fn packs() -> &'static [Pack] {
     static PACKS: OnceLock<Vec<Pack>> = OnceLock::new();
-    PACKS.get_or_init(|| PACK_FILES.iter().filter_map(|(_, json)| parse_pack(json).ok()).collect())
+    PACKS.get_or_init(|| couchlink_content::load(PACK_FILES))
 }
 
 pub fn pack(id: &str) -> Option<&'static Pack> {
@@ -52,11 +48,7 @@ pub fn pack(id: &str) -> Option<&'static Pack> {
 }
 
 pub fn default_packs() -> Vec<String> {
-    let mut ids: Vec<String> = packs().iter().filter(|p| p.default).map(|p| p.id.clone()).collect();
-    if ids.is_empty() {
-        ids.extend(packs().first().map(|p| p.id.clone()));
-    }
-    ids
+    couchlink_content::default_ids(packs())
 }
 
 // ----------------------------------------------------------- own cards

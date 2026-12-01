@@ -117,6 +117,7 @@ dependencies = [
 name = "couchlink-codenames"
 version = "0.1.0"
 dependencies = [
+ "couchlink-content",
  "couchlink-core",
  "serde",
  "serde_json",
@@ -127,6 +128,14 @@ name = "couchlink-connect-four"
 version = "0.1.0"
 dependencies = [
  "couchlink-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "couchlink-content"
+version = "0.1.0"
+dependencies = [
  "serde",
  "serde_json",
 ]
@@ -162,6 +171,7 @@ dependencies = [
 name = "couchlink-family-feud"
 version = "0.1.0"
 dependencies = [
+ "couchlink-content",
  "couchlink-core",
  "serde",
  "serde_json",
@@ -180,6 +190,7 @@ dependencies = [
 name = "couchlink-game-show"
 version = "0.1.0"
 dependencies = [
+ "couchlink-content",
  "couchlink-core",
  "serde",
  "serde_json",
@@ -216,6 +227,7 @@ dependencies = [
 name = "couchlink-hangman"
 version = "0.1.0"
 dependencies = [
+ "couchlink-content",
  "couchlink-core",
  "serde",
  "serde_json",
@@ -225,6 +237,7 @@ dependencies = [
 name = "couchlink-hitster"
 version = "0.1.0"
 dependencies = [
+ "couchlink-content",
  "couchlink-core",
  "serde",
  "serde_json",
@@ -288,6 +301,7 @@ dependencies = [
 name = "couchlink-millionaire"
 version = "0.1.0"
 dependencies = [
+ "couchlink-content",
  "couchlink-core",
  "serde",
  "serde_json",
@@ -324,6 +338,7 @@ dependencies = [
 name = "couchlink-punchline"
 version = "0.1.0"
 dependencies = [
+ "couchlink-content",
  "couchlink-core",
  "serde",
  "serde_json",
@@ -450,6 +465,7 @@ dependencies = [
 name = "couchlink-trivia"
 version = "0.1.0"
 dependencies = [
+ "couchlink-content",
  "couchlink-core",
  "serde",
  "serde_json",
@@ -477,6 +493,7 @@ dependencies = [
 name = "couchlink-wheel-of-fortune"
 version = "0.1.0"
 dependencies = [
+ "couchlink-content",
  "couchlink-core",
  "serde",
  "serde_json",
