@@ -60,7 +60,7 @@
 
 /* ------------------------------------------------------------------- TV */
 
-.mo-tv { height: 100%; display: flex; gap: 2.2vw; padding: 1.6vh 2.2vw; align-items: stretch; }
+.mo-tv { height: 100%; display: flex; gap: 1.75rem; padding: .7rem 1.75rem; align-items: stretch; }
 .mo-board-wrap { height: 100%; aspect-ratio: 1 / 1; flex: none; max-width: 62vw; }
 .mo-board {
   position: relative; width: 100%; height: 100%; container-type: size;
@@ -73,8 +73,8 @@
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3cqw; text-align: center;
   padding: .4cqw .3cqw; line-height: 1.08;
 }
-.mo-nm { font-size: 1.32cqw; font-weight: 600; hyphens: manual; overflow-wrap: anywhere; max-width: 100%; }
-.mo-pr { font-size: 1.2cqw; color: var(--mo-sq-muted); font-weight: 600; }
+.mo-nm { font-size: 1.45cqw; font-weight: 600; hyphens: manual; overflow-wrap: anywhere; max-width: 100%; }
+.mo-pr { font-size: 1.3cqw; color: var(--mo-sq-muted); font-weight: 600; }
 .mo-ico { width: 3cqw; height: 3cqw; color: var(--mo-sq-ink); opacity: .85; }
 .mo-ico svg { width: 100%; height: 100%; display: block; }
 .mo-sq[data-sq="7"] .mo-ico, .mo-sq[data-sq="22"] .mo-ico, .mo-sq[data-sq="36"] .mo-ico { color: var(--mo-chance); opacity: 1; }
@@ -230,14 +230,14 @@
 .mo-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .8rem; padding: .4rem 0; overflow: hidden; }
 .mo-pls { display: flex; flex-direction: column; gap: .5rem; }
 .mo-pl {
-  display: flex; align-items: center; gap: .8rem; background: var(--surface); border-radius: 14px; padding: .6rem .9rem;
-  border-left: 6px solid transparent; box-shadow: var(--shadow);
+  display: flex; align-items: center; gap: .8rem; background: var(--surface); border-radius: .875rem; padding: .6rem .9rem;
+  border-left: .375rem solid transparent; box-shadow: var(--shadow);
 }
 .mo-pl.cur { border-left-color: var(--pc); background: color-mix(in srgb, var(--pc) 10%, var(--surface)); }
 .mo-pl.out { opacity: .4; }
 .mo-dot {
   width: 2rem; height: 2rem; border-radius: 50%; background: var(--pc); color: #fff; flex: none; font-family: var(--display);
-  font-weight: 700; display: flex; align-items: center; justify-content: center; border: 2px solid var(--mo-tok-ring);
+  font-weight: 700; display: flex; align-items: center; justify-content: center; border: .125rem solid var(--mo-tok-ring);
 }
 .mo-pl-n { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .mo-pl-n b { font-size: 1.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -250,7 +250,7 @@
 .mo-log li { color: var(--muted); line-height: 1.3; }
 .mo-log li.new { color: var(--text); }
 .mo-bank { margin-top: auto; color: var(--muted); font-size: .85rem; }
-.mo-over { background: var(--pc); color: #fff; border-radius: 16px; padding: 1rem 1.2rem; display: flex; flex-direction: column; gap: .2rem; }
+.mo-over { background: var(--pc); color: #fff; border-radius: 1rem; padding: 1rem 1.2rem; display: flex; flex-direction: column; gap: .2rem; }
 .mo-over b { font-family: var(--display); font-size: 2rem; }
 .mo-over small, .mo-over span { opacity: .9; }
 
@@ -365,7 +365,7 @@
 .mo-sec.trade .mo-big { margin-top: .6rem; }
 
 /* TV: the deed in play */
-.mo-tvdeed { border-radius: 14px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow); }
+.mo-tvdeed { border-radius: .875rem; overflow: hidden; background: var(--surface); box-shadow: var(--shadow); }
 .mo-tvdeed .mo-deed-h { font-size: 1.1rem; }
 .mo-tvdeed-b { padding: .6rem .9rem .8rem; display: flex; flex-direction: column; gap: .45rem; }
 .mo-tvdeed-own { display: flex; align-items: center; gap: .5rem; font-weight: 600; }

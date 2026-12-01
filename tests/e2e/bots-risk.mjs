@@ -10,8 +10,8 @@ const [ann] = s.phones;
 const T0 = Date.now();
 const log = (m) => console.log(`[${((Date.now() - T0) / 1000).toFixed(1)}s] ${m}`);
 const has = (p, sel) => p.eval(`!!document.querySelector(${JSON.stringify(sel)})`);
-const phase = () => tv.eval(`document.querySelector('.rk-tv')?.dataset.phase`);
-const h2 = () => ann.eval(`document.querySelector('.rk-phone h2')?.textContent || ''`);
+const phase = () => tv.eval(`document.querySelector('.rsk-tv')?.dataset.phase`);
+const h2 = () => ann.eval(`document.querySelector('.rsk-phone h2')?.textContent || ''`);
 
 /** Clicks the row with the most (or fewest) armies matching a selector. */
 async function pickRow(sel, most = true) {
@@ -40,13 +40,13 @@ async function defendIfAttacked() {
 }
 
 async function myTurn() {
-  await ann.until(`document.querySelector('.rk-phone h2')?.textContent.match(/Place|Trade|Reinforced/)`, 15000);
+  await ann.until(`document.querySelector('.rsk-phone h2')?.textContent.match(/Place|Trade|Reinforced/)`, 15000);
   if (await has(ann, '[data-a="best"]:not([disabled])')) {
     await ann.click('[data-a="best"]');
     await ann.click('[data-a="trade"]:not([disabled])');
   }
-  while (await has(ann, '.rk-row[data-t]') && !(await has(ann, '[data-a="next"]:not([disabled])'))) {
-    await pickRow('.rk-row[data-t]');
+  while (await has(ann, '.rsk-row[data-t]') && !(await has(ann, '[data-a="next"]:not([disabled])'))) {
+    await pickRow('.rsk-row[data-t]');
     await ann.click('[data-a="put-all"]');
   }
   await ann.click('[data-a="next"]:not([disabled])');
@@ -54,13 +54,13 @@ async function myTurn() {
   for (let r = 0; r < 2; r++) {
     if (await has(ann, '[data-a="untarget"]')) await ann.click('[data-a="untarget"]');
     if (await has(ann, '[data-a="unpick"]')) await ann.click('[data-a="unpick"]');
-    await ann.until(`document.querySelector('.rk-phone h2')?.textContent.startsWith('Attack')`);
-    if (!(await pickRow('.rk-row[data-t]'))) break;
-    if (!(await pickRow('.rk-row[data-to]', false))) break;
+    await ann.until(`document.querySelector('.rsk-phone h2')?.textContent.startsWith('Attack')`);
+    if (!(await pickRow('.rsk-row[data-t]'))) break;
+    if (!(await pickRow('.rsk-row[data-to]', false))) break;
     await ann.click('[data-a="roll"]');
-    await tv.until(`document.querySelector('.rk-battle.pending')`);
+    await tv.until(`document.querySelector('.rsk-battle.pending')`);
     // Nobody taps on a phone: the bot's defence comes from the main screen.
-    await tv.until(`!document.querySelector('.rk-battle.pending')`, 8000);
+    await tv.until(`!document.querySelector('.rsk-battle.pending')`, 8000);
     botDefences++;
     battles++;
     log(`a bot defended (${botDefences})`);
@@ -72,7 +72,7 @@ async function myTurn() {
     if ((await phase()) === 'over') return;
   }
   await ann.click('[data-a="next"]'); // end attacks
-  await ann.until(`document.querySelector('.rk-phone h2')?.textContent.match(/Fortify|Move/)`);
+  await ann.until(`document.querySelector('.rsk-phone h2')?.textContent.match(/Fortify|Move/)`);
   await ann.click('[data-a="next"]'); // skip fortifying: the turn passes to the bots
 }
 
@@ -82,11 +82,11 @@ try {
   await ann.click('[data-addbot]');
   await tv.until(`document.querySelectorAll('.lb-seat.bot').length === 2`);
   await ann.click('[data-start="risk"]:not([disabled])');
-  await tv.until(`document.querySelector('.rk-tv')`, 15000);
+  await tv.until(`document.querySelector('.rsk-tv')`, 15000);
   log('game started with two bots');
   await ann.click('[data-a="autoplace"]');
   // The bots deploy by themselves.
-  await tv.until(`document.querySelector('.rk-tv')?.dataset.phase !== 'setup'`, 60000);
+  await tv.until(`document.querySelector('.rsk-tv')?.dataset.phase !== 'setup'`, 60000);
   log('deployment done');
 
   let turns = 0;

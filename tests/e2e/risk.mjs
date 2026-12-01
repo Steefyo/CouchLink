@@ -10,7 +10,7 @@ const { tv, phones } = s;
 const T0 = Date.now();
 const step = (m) => process.env.RK_TRACE && console.log(`${((Date.now() - T0) / 1000).toFixed(1)}s ${m}`);
 const has = (p, sel) => p.eval(`!!document.querySelector(${JSON.stringify(sel)})`);
-const phase = () => tv.eval(`document.querySelector('.rk-tv')?.dataset.phase`);
+const phase = () => tv.eval(`document.querySelector('.rsk-tv')?.dataset.phase`);
 
 // The main screen is public: no card faces, no hands, ever.
 async function tvIsClean() {
@@ -18,7 +18,7 @@ async function tvIsClean() {
   for (const bad of ['Infantry', 'Cavalry', 'Artillery', 'Wild', 'Your cards']) {
     assert.ok(!text.includes(bad), `TV shows "${bad}"`);
   }
-  assert.equal(await tv.eval(`document.querySelectorAll('.rk-card, .rk-hand').length`), 0);
+  assert.equal(await tv.eval(`document.querySelectorAll('.rsk-card, .rsk-hand').length`), 0);
 }
 
 /** The phone whose turn it is (only it has the end-phase button). */
@@ -56,13 +56,13 @@ async function pickRow(p, sel, most = true) {
 }
 
 async function reinforce(p) {
-  await p.until(`document.querySelector('.rk-phone h2')?.textContent.match(/Place|Trade|Reinforced/)`);
+  await p.until(`document.querySelector('.rsk-phone h2')?.textContent.match(/Place|Trade|Reinforced/)`);
   if (await has(p, '[data-a="best"]:not([disabled])')) {
     await p.click('[data-a="best"]');
     await p.click('[data-a="trade"]:not([disabled])');
   }
-  while (await has(p, '.rk-row[data-t]') && !(await has(p, '[data-a="next"]:not([disabled])'))) {
-    await pickRow(p, '.rk-row[data-t]');
+  while (await has(p, '.rsk-row[data-t]') && !(await has(p, '[data-a="next"]:not([disabled])'))) {
+    await pickRow(p, '.rsk-row[data-t]');
     await p.click('[data-a="put-all"]');
   }
   await p.click('[data-a="next"]:not([disabled])');
@@ -75,20 +75,20 @@ async function attack(p, { rounds = 3, blitz = false } = {}) {
     // After a battle the phone stays on the same matchup; step back to the list.
     if (await has(p, '[data-a="untarget"]')) await p.click('[data-a="untarget"]');
     if (await has(p, '[data-a="unpick"]')) await p.click('[data-a="unpick"]');
-    await p.until(`document.querySelector('.rk-phone h2')?.textContent.startsWith('Attack')`);
-    if (!(await has(p, '.rk-row[data-t]'))) break;
-    await pickRow(p, '.rk-row[data-t]');
-    await pickRow(p, '.rk-row[data-to]', false);
+    await p.until(`document.querySelector('.rsk-phone h2')?.textContent.startsWith('Attack')`);
+    if (!(await has(p, '.rsk-row[data-t]'))) break;
+    await pickRow(p, '.rsk-row[data-t]');
+    await pickRow(p, '.rsk-row[data-to]', false);
     // The main screen highlights the chosen pair.
-    await tv.until(`document.querySelector('.rk-t.src') && document.querySelector('.rk-t.tgt')`);
+    await tv.until(`document.querySelector('.rsk-t.src') && document.querySelector('.rsk-t.tgt')`);
     await p.until(`document.querySelector('[data-a="roll"]')`);
     if (DOCS && !shots.attack) { await p.shot(`${DOCS}/phone-attack.png`); shots.attack = true; }
-    const before = await tv.eval(`document.querySelector('.rk-battle')?.dataset.seq || ''`);
+    const before = await tv.eval(`document.querySelector('.rsk-battle')?.dataset.seq || ''`);
     if (blitz) {
       await p.click('[data-a="blitz"]');
     } else {
       await p.click('[data-a="roll"]');
-      await tv.until(`document.querySelector('.rk-battle.pending')`);
+      await tv.until(`document.querySelector('.rsk-battle.pending')`);
       if (DOCS && !shots.defend) {
         const d = await (async () => { for (const q of phones) if (await has(q, '[data-def]')) return q; })();
         await d.shot(`${DOCS}/phone-defend.png`);
@@ -96,12 +96,12 @@ async function attack(p, { rounds = 3, blitz = false } = {}) {
       }
       await defend();
     }
-    await tv.until(`+(document.querySelector('.rk-battle')?.dataset.seq || 0) > ${+before || 0} && document.querySelector('.rk-battle .rk-die')`);
+    await tv.until(`+(document.querySelector('.rsk-battle')?.dataset.seq || 0) > ${+before || 0} && document.querySelector('.rsk-battle .rsk-die')`);
     battles++;
     step(`battle ${battles}`);
     // Mid-game TV shots while the dice battle is up on the map.
     if (DOCS && (battles === 8 || battles === 10)) {
-      await tv.until(`document.querySelector('.rk-clash:not(.wait)')`);
+      await tv.until(`document.querySelector('.rsk-clash:not(.wait)')`);
       await s.sleep(1300);
       await tv.shot(`${DOCS}/tv-${battles === 8 ? 'night' : 'day'}.png`);
       await tv.eval('window.rkHoldBattle = false');
@@ -122,7 +122,7 @@ async function attack(p, { rounds = 3, blitz = false } = {}) {
 try {
   // Everyone deploys at once.
   for (const p of phones) await p.click('[data-a="autoplace"]');
-  await tv.until(`document.querySelector('.rk-tv')?.dataset.phase === 'reinforce'`);
+  await tv.until(`document.querySelector('.rsk-tv')?.dataset.phase === 'reinforce'`);
   await tvIsClean();
 
   for (let turn = 0; turn < 6; turn++) {
@@ -133,7 +133,7 @@ try {
     await attack(p, { rounds: turn < 3 ? 3 : 2, blitz: turn % 3 === 2 });
     if ((await phase()) === 'over') break;
     // Fortify: skip, which ends the turn.
-    await p.until(`document.querySelector('.rk-phone h2')?.textContent.match(/Fortify|Move/)`);
+    await p.until(`document.querySelector('.rsk-phone h2')?.textContent.match(/Fortify|Move/)`);
     await p.click('[data-a="next"]');
     await tvIsClean();
   }
@@ -143,11 +143,11 @@ try {
   // An absent defender: the defender's phone rolls by itself after a timeout.
   const p = await current();
   await reinforce(p);
-  await pickRow(p, '.rk-row[data-t]');
-  await pickRow(p, '.rk-row[data-to]', false);
+  await pickRow(p, '.rsk-row[data-t]');
+  await pickRow(p, '.rsk-row[data-to]', false);
   await p.click('[data-a="roll"]');
-  await tv.until(`document.querySelector('.rk-battle.pending')`);
-  await tv.until(`!document.querySelector('.rk-battle.pending')`, 15000);
+  await tv.until(`document.querySelector('.rsk-battle.pending')`);
+  await tv.until(`!document.querySelector('.rsk-battle.pending')`, 15000);
   await s.sleep(1300); // let the dice land
   await tvIsClean();
 
@@ -155,12 +155,12 @@ try {
   if (DOCS) {
     // A phone holding cards, by day and by night.
     let cardPhone = phones[0];
-    for (const q of phones) if (await has(q, '.rk-card')) { cardPhone = q; break; }
-    await cardPhone.eval(`document.querySelector('.rk-hand')?.scrollIntoView({ block: 'center' })`);
+    for (const q of phones) if (await has(q, '.rsk-card')) { cardPhone = q; break; }
+    await cardPhone.eval(`document.querySelector('.rsk-hand')?.scrollIntoView({ block: 'center' })`);
     await cardPhone.send('Page.bringToFront');
     await cardPhone.shot(`${DOCS}/phone-cards.png`);
     await s.theme('night');
-    await cardPhone.eval(`document.querySelector('.rk-hand')?.scrollIntoView({ block: 'center' })`);
+    await cardPhone.eval(`document.querySelector('.rsk-hand')?.scrollIntoView({ block: 'center' })`);
     await cardPhone.shot(`${DOCS}/phone-cards-night.png`);
     await s.theme('day');
   }

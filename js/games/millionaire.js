@@ -98,7 +98,7 @@ function who(players) {
 function av(players, pid, cls = '', style = '') {
   const p = players[pid] || {};
   const initial = p.bot ? '🤖' : esc((String(p.name || '?').trim()[0] || '?').toUpperCase());
-  return `<span class="mm-av ${cls} ${p.bot ? 'bot' : ''}" style="--pc:${colorById(p.color).hex};${style}" title="${esc(p.name || '')}">${initial}</span>`;
+  return `<span class="mil-av ${cls} ${p.bot ? 'bot' : ''}" style="--pc:${colorById(p.color).hex};${style}" title="${esc(p.name || '')}">${initial}</span>`;
 }
 
 const isHaven = (v, level) => v.havens.includes(level);
@@ -114,8 +114,8 @@ const ICON = {
 function lifelineRow(v, cls = '') {
   const l = v.lifelines;
   const one = (k, used, label, off = false) =>
-    `<span class="mm-ll ${used ? 'used' : ''} ${off ? 'off' : ''}" title="${label}">${ICON[k]}${used ? '<i></i>' : ''}</span>`;
-  return `<div class="mm-lls ${cls}">${one('fifty', l.fifty, '50:50')}${one('audience', l.audience, 'Ask the Audience')}${one('phone', l.phone, 'Phone a Friend', !l.can_call)}</div>`;
+    `<span class="mil-ll ${used ? 'used' : ''} ${off ? 'off' : ''}" title="${label}">${ICON[k]}${used ? '<i></i>' : ''}</span>`;
+  return `<div class="mil-lls ${cls}">${one('fifty', l.fifty, '50:50')}${one('audience', l.audience, 'Ask the Audience')}${one('phone', l.phone, 'Phone a Friend', !l.can_call)}</div>`;
 }
 
 // -------------------------------------------------------------------- TV
@@ -157,12 +157,12 @@ function ladder(v, players) {
         if (o === 'walked' && n === v.level) cls += ' now kept';
       }
     }
-    return `<li class="${cls}"><span class="mm-n">${n}</span><span class="mm-gem">${isHaven(v, n) ? '◆' : '·'}</span><b>${cash(amt)}</b></li>`;
+    return `<li class="${cls}"><span class="mil-n">${n}</span><span class="mil-gem">${isHaven(v, n) ? '◆' : '·'}</span><b>${cash(amt)}</b></li>`;
   }).reverse().join('');
   const head = v.climber
-    ? `<div class="mm-lhead">${av(players, v.climber, 'sm')}<span>${who(players).name(v.climber)}</span></div>`
-    : '<div class="mm-lhead"><span>The ladder</span></div>';
-  return `<aside class="mm-ladder">${head}<ol>${rows}</ol>${climbing ? lifelineRow(v, 'side') : ''}</aside>`;
+    ? `<div class="mil-lhead">${av(players, v.climber, 'sm')}<span>${who(players).name(v.climber)}</span></div>`
+    : '<div class="mil-lhead"><span>The ladder</span></div>';
+  return `<aside class="mil-ladder">${head}<ol>${rows}</ol>${climbing ? lifelineRow(v, 'side') : ''}</aside>`;
 }
 
 function plate(v, i, opts) {
@@ -177,9 +177,9 @@ function plate(v, i, opts) {
     else cls += ' dim';
   }
   const picks = opts.reveal ? v.audience.filter((p) => opts.reveal.picks[p] === i) : [];
-  return `<div class="mm-plate mm-ans${cls}" style="--k:${i};${opts.fresh ? '' : 'animation:none;'}">
-    <span class="mm-let">${L[i]}</span><span class="mm-atext">${gone ? '' : esc(text)}</span>
-    ${picks.length ? `<span class="mm-picks">${picks.map((p) => av(opts.players, p, 'xs')).join('')}</span>` : ''}</div>`;
+  return `<div class="mil-plate mil-ans${cls}" style="--k:${i};${opts.fresh ? '' : 'animation:none;'}">
+    <span class="mil-let">${L[i]}</span><span class="mil-atext">${gone ? '' : esc(text)}</span>
+    ${picks.length ? `<span class="mil-picks">${picks.map((p) => av(opts.players, p, 'xs')).join('')}</span>` : ''}</div>`;
 }
 
 function chart(v, cls = '') {
@@ -187,10 +187,10 @@ function chart(v, cls = '') {
   const total = votes.reduce((a, b) => a + b, 0) || 1;
   const bars = votes.map((n, i) => {
     const pct = Math.round((n / total) * 100);
-    return `<div class="mm-bar ${v.removed.includes(i) ? 'gone' : ''}" style="--h:${pct}%;--k:${i}"><span class="mm-pct">${pct}%</span><i></i><b>${L[i]}</b></div>`;
+    return `<div class="mil-bar ${v.removed.includes(i) ? 'gone' : ''}" style="--h:${pct}%;--k:${i}"><span class="mil-pct">${pct}%</span><i></i><b>${L[i]}</b></div>`;
   }).join('');
   const label = v.studio ? 'Studio audience' : `The room · ${votes.reduce((a, b) => a + b, 0)} vote${votes.reduce((a, b) => a + b, 0) === 1 ? '' : 's'}`;
-  return `<div class="mm-panel mm-chart ${cls}"><h4>Ask the Audience</h4><div class="mm-bars">${bars}</div><small>${label}</small></div>`;
+  return `<div class="mil-panel mil-chart ${cls}"><h4>Ask the Audience</h4><div class="mil-bars">${bars}</div><small>${label}</small></div>`;
 }
 
 function callPanel(v, players) {
@@ -199,33 +199,33 @@ function callPanel(v, players) {
   if (!c) return '';
   let body;
   if (!c.done) {
-    body = `<div class="mm-ring" style="--t:${CALL_SECS}s"><svg viewBox="0 0 44 44"><circle class="bg" cx="22" cy="22" r="19"/><circle class="fg" cx="22" cy="22" r="19" pathLength="100" style="${since(tv.callAt)}"/></svg>${av(players, c.friend, 'big')}</div>
+    body = `<div class="mil-ring" style="--t:${CALL_SECS}s"><svg viewBox="0 0 44 44"><circle class="bg" cx="22" cy="22" r="19"/><circle class="fg" cx="22" cy="22" r="19" pathLength="100" style="${since(tv.callAt)}"/></svg>${av(players, c.friend, 'big')}</div>
       <p><b>${W.name(c.friend)}</b> is on the line…</p>`;
   } else if (c.said != null) {
-    body = `${av(players, c.friend, 'big')}<p><b>${W.name(c.friend)}</b> says</p><div class="mm-says">${L[c.said]}<small>${esc(v.question.answers[c.said])}</small></div>`;
+    body = `${av(players, c.friend, 'big')}<p><b>${W.name(c.friend)}</b> says</p><div class="mil-says">${L[c.said]}<small>${esc(v.question.answers[c.said])}</small></div>`;
   } else {
-    body = `${av(players, c.friend, 'big')}<p><b>${W.name(c.friend)}</b></p><div class="mm-says none">No idea</div>`;
+    body = `${av(players, c.friend, 'big')}<p><b>${W.name(c.friend)}</b></p><div class="mil-says none">No idea</div>`;
   }
-  return `<div class="mm-panel mm-call ${c.done ? 'done' : 'live'}"><h4>Phone a Friend</h4>${body}</div>`;
+  return `<div class="mil-panel mil-call ${c.done ? 'done' : 'live'}"><h4>Phone a Friend</h4>${body}</div>`;
 }
 
 function playStrip(v, players) {
   const W = who(players);
-  if (!v.audience.length) return '<div class="mm-strip solo"><span class="mm-lbl">Playing solo · the studio audience is in</span></div>';
+  if (!v.audience.length) return '<div class="mil-strip solo"><span class="mil-lbl">Playing solo · the studio audience is in</span></div>';
   const r = v.phase === 'reveal' ? v.reveal : null;
   const items = v.audience.map((p) => {
     const inn = v.answered.includes(p);
-    let tag = inn ? '<span class="mm-tag">🔒</span>' : '';
+    let tag = inn ? '<span class="mil-tag">🔒</span>' : '';
     if (r) {
       const pick = r.picks[p];
-      tag = pick == null ? '<span class="mm-tag none">–</span>'
-        : `<span class="mm-tag ${r.gains[p] ? 'good' : 'bad'}">${L[pick]}</span>`;
+      tag = pick == null ? '<span class="mil-tag none">–</span>'
+        : `<span class="mil-tag ${r.gains[p] ? 'good' : 'bad'}">${L[pick]}</span>`;
     }
-    const gain = r && r.gains[p] ? `<em class="mm-plus" style="${since(tv.revealAt + 500)}">+${r.gains[p]}</em>` : '';
-    return `<li class="${inn || r ? 'in' : 'out'}" style="--pc:${W.color(p)}">${av(players, p, 'sm')}<b>${W.name(p)}</b>${tag}<span class="mm-pts">${v.points[p]}</span>${gain}</li>`;
+    const gain = r && r.gains[p] ? `<em class="mil-plus" style="${since(tv.revealAt + 500)}">+${r.gains[p]}</em>` : '';
+    return `<li class="${inn || r ? 'in' : 'out'}" style="--pc:${W.color(p)}">${av(players, p, 'sm')}<b>${W.name(p)}</b>${tag}<span class="mil-pts">${v.points[p]}</span>${gain}</li>`;
   }).join('');
   const label = v.phase === 'audience' ? 'Audience vote' : 'Playing along';
-  return `<div class="mm-strip"><span class="mm-lbl">${label}<small>${r ? 'points' : `${v.answered.length} of ${v.audience.length} in`}</small></span><ol>${items}</ol></div>`;
+  return `<div class="mil-strip"><span class="mil-lbl">${label}<small>${r ? 'points' : `${v.answered.length} of ${v.audience.length} in`}</small></span><ol>${items}</ol></div>`;
 }
 
 function banner(v, players) {
@@ -235,34 +235,34 @@ function banner(v, players) {
   if (!r) return '';
   const st = since(tv.revealAt);
   if (r.outcome === 'million') {
-    return `<div class="mm-banner million" style="${st}"><small>Question 15 · correct</small><b>${c} is a millionaire!</b><span>${cash(1000000)}</span></div>`;
+    return `<div class="mil-banner million" style="${st}"><small>Question 15 · correct</small><b>${c} is a millionaire!</b><span>${cash(1000000)}</span></div>`;
   }
   if (r.outcome === 'right') {
     const haven = isHaven(v, v.level);
-    return `<div class="mm-banner right ${haven ? 'haven' : ''}" style="${st}"><small>${haven ? 'Safe haven reached' : 'Correct'}</small><b>${cash(v.holding)}</b><span>${haven ? `${c} can't leave with less than ${cash(v.holding)} now` : v.level < 15 ? `Next: ${cash(v.ladder[v.level])}` : ''}</span></div>`;
+    return `<div class="mil-banner right ${haven ? 'haven' : ''}" style="${st}"><small>${haven ? 'Safe haven reached' : 'Correct'}</small><b>${cash(v.holding)}</b><span>${haven ? `${c} can't leave with less than ${cash(v.holding)} now` : v.level < 15 ? `Next: ${cash(v.ladder[v.level])}` : ''}</span></div>`;
   }
   if (r.outcome === 'walked') {
-    return `<div class="mm-banner walked" style="${st}"><small>${c} walks away</small><b>${cash(r.won)}</b><span>The answer was ${L[r.correct]}</span></div>`;
+    return `<div class="mil-banner walked" style="${st}"><small>${c} walks away</small><b>${cash(r.won)}</b><span>The answer was ${L[r.correct]}</span></div>`;
   }
-  return `<div class="mm-banner wrong" style="${st}"><small>Wrong answer · it was ${L[r.correct]}</small><b>${cash(r.won)}</b><span>${c} leaves with ${r.won ? 'the safe haven' : 'nothing this time'}</span></div>`;
+  return `<div class="mil-banner wrong" style="${st}"><small>Wrong answer · it was ${L[r.correct]}</small><b>${cash(r.won)}</b><span>${c} leaves with ${r.won ? 'the safe haven' : 'nothing this time'}</span></div>`;
 }
 
 function hotSeat(v, players) {
   const W = who(players);
   const p = v.climber;
   let status;
-  if (v.phase === 'locked') status = `<span class="mm-final" style="${since(tv.lockAt)}">Final answer: ${L[v.locked]}</span>`;
+  if (v.phase === 'locked') status = `<span class="mil-final" style="${since(tv.lockAt)}">Final answer: ${L[v.locked]}</span>`;
   else if (v.phase === 'audience') status = '<span>is asking the audience</span>';
   else if (v.phase === 'phone') status = `<span>is phoning ${W.name(v.call?.friend)}</span>`;
   else if (v.phase === 'reveal') status = '';
-  else if (W.bot(p) && v.ponder > 0) status = `<span class="mm-think">thinking<i>.</i><i>.</i><i>.</i></span>`;
+  else if (W.bot(p) && v.ponder > 0) status = `<span class="mil-think">thinking<i>.</i><i>.</i><i>.</i></span>`;
   else status = '<span>is in the hot seat</span>';
   const r = v.phase === 'reveal' ? v.reveal : null;
   const stake = !r ? `<small>Question ${v.q} for</small><b>${cash(v.ladder[Math.min(v.q, 15) - 1])}</b>`
     : r.outcome === 'right' ? `<small>Holding</small><b>${cash(v.holding)}</b>`
       : `<small>Leaves with</small><b>${cash(r.won)}</b>`;
-  return `<div class="mm-seat" style="--pc:${W.color(p)}">${av(players, p)}<b>${W.name(p)}</b>${status}
-    <span class="mm-for">${stake}</span></div>`;
+  return `<div class="mil-seat" style="--pc:${W.color(p)}">${av(players, p)}<b>${W.name(p)}</b>${status}
+    <span class="mil-for">${stake}</span></div>`;
 }
 
 function renderTV(el, v, ctx) {
@@ -271,34 +271,34 @@ function renderTV(el, v, ctx) {
   const { players } = ctx;
   const W = who(players);
   let stage = '';
-  const night = `<div class="mm-lights"><i></i><i></i><i></i></div>`;
+  const night = `<div class="mil-lights"><i></i><i></i><i></i></div>`;
 
   if (v.phase === 'setup') {
-    const seats = v.order.map((p) => `<span class="mm-chip" style="--pc:${W.color(p)}">${av(players, p, 'sm')}<b>${W.name(p)}</b></span>`).join('');
-    stage = `<div class="mm-stage title">${night}
-      <div class="mm-logo"><small>Who Wants to Be a</small><b>Millionaire</b><i></i></div>
-      <p class="mm-lead"><b>${W.name(v.host)}</b> sets up the show on their phone</p>
-      <div class="mm-facts">
+    const seats = v.order.map((p) => `<span class="mil-chip" style="--pc:${W.color(p)}">${av(players, p, 'sm')}<b>${W.name(p)}</b></span>`).join('');
+    stage = `<div class="mil-stage title">${night}
+      <div class="mil-logo"><small>Who Wants to Be a</small><b>Millionaire</b><i></i></div>
+      <p class="mil-lead"><b>${W.name(v.host)}</b> sets up the show on their phone</p>
+      <div class="mil-facts">
         <div><small>Climbs each</small><b>${v.rounds}</b></div>
         <div><small>Questions</small><b>15</b></div>
         <div><small>Safe havens</small><b>${cash(v.ladder[4])} · ${cash(v.ladder[9])}</b></div>
-        <div><small>Questions from</small><b class="mm-src">${listLine(v.list, players)}</b></div>
-        <div><small>Lifelines</small><b class="mm-mini">${lifelineRow({ lifelines: { fifty: false, audience: false, phone: false, can_call: v.order.length > 1 } })}</b></div>
+        <div><small>Questions from</small><b class="mil-src">${listLine(v.list, players)}</b></div>
+        <div><small>Lifelines</small><b class="mil-mini">${lifelineRow({ lifelines: { fifty: false, audience: false, phone: false, can_call: v.order.length > 1 } })}</b></div>
       </div>
-      ${v.list.mode === 'mine' || !packChips(v.packs) ? '' : `<div class="mm-packs">${packChips(v.packs)}</div>`}
-      <div class="mm-chips">${seats}</div>
-      <p class="mm-note">Take turns in the hot seat. Everyone else plays along on their phone for points.</p>
+      ${v.list.mode === 'mine' || !packChips(v.packs) ? '' : `<div class="mil-packs">${packChips(v.packs)}</div>`}
+      <div class="mil-chips">${seats}</div>
+      <p class="mil-note">Take turns in the hot seat. Everyone else plays along on their phone for points.</p>
     </div>`;
   } else if (v.phase === 'seat') {
     const p = v.climber;
     const last = v.climbs[v.climbs.length - 1];
-    const lastLine = last ? `<p class="mm-prev">${W.name(last.pid)} ${last.outcome === 'million' ? 'won the million!' : last.outcome === 'walked' ? `walked away with ${cash(last.won)}` : `left with ${cash(last.won)}`}</p>` : '';
-    stage = `<div class="mm-stage seat">${night}
-      <div class="mm-spot" style="${since(tv.seatAt)}"></div>
-      <small class="mm-round">${v.rounds > 1 ? `Round ${v.round} of ${v.rounds} · ` : ''}Climb ${v.climbs.length + 1} of ${v.order.length * v.rounds}</small>
-      <div class="mm-hot" style="--pc:${W.color(p)};${since(tv.seatAt)}">${av(players, p, 'huge')}</div>
+    const lastLine = last ? `<p class="mil-prev">${W.name(last.pid)} ${last.outcome === 'million' ? 'won the million!' : last.outcome === 'walked' ? `walked away with ${cash(last.won)}` : `left with ${cash(last.won)}`}</p>` : '';
+    stage = `<div class="mil-stage seat">${night}
+      <div class="mil-spot" style="${since(tv.seatAt)}"></div>
+      <small class="mil-round">${v.rounds > 1 ? `Round ${v.round} of ${v.rounds} · ` : ''}Climb ${v.climbs.length + 1} of ${v.order.length * v.rounds}</small>
+      <div class="mil-hot" style="--pc:${W.color(p)};${since(tv.seatAt)}">${av(players, p, 'huge')}</div>
       <h2><b>${W.name(p)}</b> takes the hot seat</h2>
-      <p class="mm-lead">${W.bot(p) ? 'Here we go…' : `${W.name(p)}'s phone starts the climb`}</p>
+      <p class="mil-lead">${W.bot(p) ? 'Here we go…' : `${W.name(p)}'s phone starts the climb`}</p>
       ${lastLine}
       ${standingsRow(v, players)}
     </div>`;
@@ -307,47 +307,47 @@ function renderTV(el, v, ctx) {
     const win = v.winners;
     const title = win.length > 1 ? `${win.map(W.name).join(' & ')} share the top spot!` : `${W.name(win[0])} wins the show!`;
     const rows = list.map((p, i) => {
-      const climbs = v.climbs.filter((c) => c.pid === p).map((c) => `<span class="mm-cl ${c.outcome}">${c.outcome === 'million' ? '💰' : c.outcome === 'walked' ? '🚶' : c.won ? '◆' : '✗'} ${cash(c.won)}</span>`).join('');
-      return `<li class="${v.ranks[p] === 1 ? 'top' : ''}" style="--pc:${W.color(p)};--k:${i}"><span class="mm-rk">${v.ranks[p]}</span>${av(players, p)}<b>${W.name(p)}</b>
-        <span class="mm-cls">${climbs}</span><span class="mm-pp">${v.points[p]} pts</span><span class="mm-money">${cash(v.banked[p])}</span></li>`;
+      const climbs = v.climbs.filter((c) => c.pid === p).map((c) => `<span class="mil-cl ${c.outcome}">${c.outcome === 'million' ? '💰' : c.outcome === 'walked' ? '🚶' : c.won ? '◆' : '✗'} ${cash(c.won)}</span>`).join('');
+      return `<li class="${v.ranks[p] === 1 ? 'top' : ''}" style="--pc:${W.color(p)};--k:${i}"><span class="mil-rk">${v.ranks[p]}</span>${av(players, p)}<b>${W.name(p)}</b>
+        <span class="mil-cls">${climbs}</span><span class="mil-pp">${v.points[p]} pts</span><span class="mil-money">${cash(v.banked[p])}</span></li>`;
     }).join('');
     const million = v.climbs.some((c) => c.outcome === 'million');
-    stage = `<div class="mm-stage over">${night}
-      ${million ? `<div class="mm-confetti">${[...Array(22).keys()].map((k) => `<i style="--k:${k}"></i>`).join('')}</div>` : ''}
-      <div class="mm-win">${title}</div>
-      <p class="mm-lead">Most money wins · play-along points break ties · Rematch on any phone</p>
-      <ol class="mm-final-list">${rows}</ol>
+    stage = `<div class="mil-stage over">${night}
+      ${million ? `<div class="mil-confetti">${[...Array(22).keys()].map((k) => `<i style="--k:${k}"></i>`).join('')}</div>` : ''}
+      <div class="mil-win">${title}</div>
+      <p class="mil-lead">Most money wins · play-along points break ties · Rematch on any phone</p>
+      <ol class="mil-final-list">${rows}</ol>
     </div>`;
   } else {
     const reveal = v.phase === 'reveal' ? v.reveal : null;
     const fresh = performance.now() - tv.qAt < 1500;
     const panel = v.phase === 'phone' || (v.call && v.call.done && !v.votes) ? callPanel(v, players)
-      : v.phase === 'audience' ? `<div class="mm-panel mm-chart voting"><h4>Ask the Audience</h4><div class="mm-voting">${v.answered.length}<small>of ${v.audience.length} voted</small></div><small>Vote on your phones</small></div>`
+      : v.phase === 'audience' ? `<div class="mil-panel mil-chart voting"><h4>Ask the Audience</h4><div class="mil-voting">${v.answered.length}<small>of ${v.audience.length} voted</small></div><small>Vote on your phones</small></div>`
         : v.votes ? chart(v) : '';
     const extra = v.call && v.call.done && v.votes ? callPanel(v, players) : '';
-    stage = `<div class="mm-stage play ${reveal ? `revealed ${reveal.outcome}` : ''} ${v.phase}">${night}
+    stage = `<div class="mil-stage play ${reveal ? `revealed ${reveal.outcome}` : ''} ${v.phase}">${night}
       ${hotSeat(v, players)}
-      <div class="mm-mid ${panel || extra ? 'with-panel' : ''}">
-        <div class="mm-qwrap">
-          <div class="mm-plate mm-q ${v.question.text.length > 80 ? 'long' : ''}" style="${fresh ? '' : 'animation:none;'}">${esc(v.question.text)}</div>
-          <div class="mm-grid n${v.question.answers.length}">${v.question.answers.map((_, i) => plate(v, i, { reveal, fresh, players })).join('')}</div>
+      <div class="mil-mid ${panel || extra ? 'with-panel' : ''}">
+        <div class="mil-qwrap">
+          <div class="mil-plate mil-q ${v.question.text.length > 80 ? 'long' : ''}" style="${fresh ? '' : 'animation:none;'}">${esc(v.question.text)}</div>
+          <div class="mil-grid n${v.question.answers.length}">${v.question.answers.map((_, i) => plate(v, i, { reveal, fresh, players })).join('')}</div>
         </div>
-        ${panel || extra ? `<div class="mm-panels">${panel}${extra}</div>` : ''}
+        ${panel || extra ? `<div class="mil-panels">${panel}${extra}</div>` : ''}
       </div>
       ${playStrip(v, players)}
       ${banner(v, players)}
-      ${reveal?.outcome === 'million' ? `<div class="mm-confetti">${[...Array(22).keys()].map((k) => `<i style="--k:${k};${since(tv.revealAt)}"></i>`).join('')}</div>` : ''}
+      ${reveal?.outcome === 'million' ? `<div class="mil-confetti">${[...Array(22).keys()].map((k) => `<i style="--k:${k};${since(tv.revealAt)}"></i>`).join('')}</div>` : ''}
     </div>`;
   }
 
-  el.innerHTML = `<div class="mm-tv">${stage}${v.phase === 'over' || v.phase === 'setup' ? '' : ladder(v, players)}</div>`;
+  el.innerHTML = `<div class="mil-tv">${stage}${v.phase === 'over' || v.phase === 'setup' ? '' : ladder(v, players)}</div>`;
 }
 
 function standingsRow(v, players) {
   const W = who(players);
   if (!v.climbs.length) return '';
   const items = standings(v).map((p) => `<li style="--pc:${W.color(p)}">${av(players, p, 'sm')}<b>${W.name(p)}</b><span>${cash(v.banked[p])}</span><small>${v.points[p]} pts</small></li>`).join('');
-  return `<ol class="mm-standings">${items}</ol>`;
+  return `<ol class="mil-standings">${items}</ol>`;
 }
 
 // ------------------------------------------------------------------ phone
@@ -370,15 +370,15 @@ function buzzOnce(key, pattern, snd) {
 }
 
 function qCard(v) {
-  return `<div class="mm-pq"><small>Question ${v.q} · for ${cash(v.ladder[Math.min(v.q, 15) - 1])}</small><p>${esc(v.question.text)}</p></div>`;
+  return `<div class="mil-pq"><small>Question ${v.q} · for ${cash(v.ladder[Math.min(v.q, 15) - 1])}</small><p>${esc(v.question.text)}</p></div>`;
 }
 
 function answerButtons(v, { mine = null, sel = null, disabled = false, attr = 'data-ans' } = {}) {
-  return `<div class="mm-pbtns">${v.question.answers.map((_, i) => {
+  return `<div class="mil-pbtns">${v.question.answers.map((_, i) => {
     const gone = v.removed.includes(i);
     const cls = gone ? 'gone' : mine === i ? 'chosen' : sel === i ? 'sel' : mine != null ? 'off' : '';
-    return `<button class="mm-pbtn ${cls}" ${attr}="${i}" ${gone || disabled || mine != null ? 'disabled' : ''}>
-      <span class="mm-let">${L[i]}</span><span class="mm-atext">${gone ? '' : esc(v.question.answers[i])}</span></button>`;
+    return `<button class="mil-pbtn ${cls}" ${attr}="${i}" ${gone || disabled || mine != null ? 'disabled' : ''}>
+      <span class="mil-let">${L[i]}</span><span class="mil-atext">${gone ? '' : esc(v.question.answers[i])}</span></button>`;
   }).join('')}</div>`;
 }
 
@@ -390,8 +390,8 @@ function phoneOwn(el, v, ctx) {
   const allowed = (m) => m === 'builtin' || (m === 'mine' ? ok.length >= MIN_MINE : ok.length >= 1);
   let mode = ph.ownMode || (v.list.mode !== 'builtin' ? v.list.mode : ok.length >= MIN_MINE ? 'mine' : 'mix');
   if (!allowed(mode)) mode = allowed('mix') ? 'mix' : 'builtin';
-  const opt = (m, label, sub) => `<label class="mm-mode ${allowed(m) ? '' : 'off'}">
-      <input type="radio" name="mm-mode" value="${m}" ${mode === m ? 'checked' : ''} ${allowed(m) ? '' : 'disabled'}>
+  const opt = (m, label, sub) => `<label class="mil-mode ${allowed(m) ? '' : 'off'}">
+      <input type="radio" name="mil-mode" value="${m}" ${mode === m ? 'checked' : ''} ${allowed(m) ? '' : 'disabled'}>
       <span><b>${label}</b><small>${sub}</small></span></label>`;
   const count = () => {
     const r = parseQuestions(ph.ownText);
@@ -399,19 +399,19 @@ function phoneOwn(el, v, ctx) {
     return `<b>${plural(r.ok.length, 'question')}</b>${r.bad.length ? ` · ${r.bad.length} skipped<ul>${skipped}${r.bad.length > 3 ? '<li>…</li>' : ''}</ul>` : ''}`;
   };
   const root = freshRoot(el);
-  root.innerHTML = `<div class="mm-phone mm-own">
+  root.innerHTML = `<div class="mil-phone mil-own">
     <h2>Your own questions</h2>
     <p class="muted small">One per line: <code>Question | right answer | wrong | wrong | wrong</code>. Two wrong answers are fine too. Start a line with a level <code>1</code>–<code>15</code> to pick its rung, or a <code>Category |</code>; without a level, questions climb the ladder in the order you write them. <code>#</code> starts a comment. The main screen only shows how many there are.</p>
-    <textarea class="mm-owntext" rows="8" maxlength="${MAX_TEXT}" spellcheck="false" placeholder="What is our dog called? | Rex | Max | Bo | Fido&#10;12 | Grandma's middle name? | Rose | Ann | May" aria-label="Your questions">${esc(ph.ownText)}</textarea>
-    <div class="mm-owncount ${bad.length ? 'bad' : ''}">${count()}</div>
-    <div class="mm-modes">
+    <textarea class="mil-owntext" rows="8" maxlength="${MAX_TEXT}" spellcheck="false" placeholder="What is our dog called? | Rex | Max | Bo | Fido&#10;12 | Grandma's middle name? | Rose | Ann | May" aria-label="Your questions">${esc(ph.ownText)}</textarea>
+    <div class="mil-owncount ${bad.length ? 'bad' : ''}">${count()}</div>
+    <div class="mil-modes">
       ${opt('builtin', 'Built-in only', 'The game\'s own 332 questions')}
       ${opt('mine', 'Mine only', ok.length >= MIN_MINE ? `Ask only these ${ok.length}` : `Needs ${MIN_MINE}, one full climb (${ok.length} so far)`)}
       ${opt('mix', 'Mix', 'About half of each climb from these, the rest built-in')}
     </div>
-    <button class="btn primary big mm-go" data-o="use">Use these</button>
-    <button class="btn mm-soft" data-o="back">Back</button></div>`;
-  const ta = root.querySelector('.mm-owntext');
+    <button class="btn primary big mil-go" data-o="use">Use these</button>
+    <button class="btn mil-soft" data-o="back">Back</button></div>`;
+  const ta = root.querySelector('.mil-owntext');
   if (ph.ownSel) { ta.focus(); ta.setSelectionRange(ph.ownSel[0], ph.ownSel[1]); ta.scrollTop = ph.ownSel[2]; }
   const rerender = () => { ph.ownSel = document.activeElement === ta ? [ta.selectionStart, ta.selectionEnd, ta.scrollTop] : null; phoneOwn(el, v, ctx); };
   let wasMine = ok.length >= MIN_MINE, hadAny = ok.length >= 1;
@@ -419,21 +419,21 @@ function phoneOwn(el, v, ctx) {
     ph.ownText = ta.value;
     saveOwn(ph.ownText, ph.ownMode);
     const r = parseQuestions(ph.ownText);
-    const line = root.querySelector('.mm-owncount');
+    const line = root.querySelector('.mil-owncount');
     line.innerHTML = count();
     line.classList.toggle('bad', r.bad.length > 0);
     // Crossing 15 or 1 question changes which modes are allowed.
     if ((r.ok.length >= MIN_MINE) !== wasMine || (r.ok.length >= 1) !== hadAny) rerender();
     wasMine = r.ok.length >= MIN_MINE; hadAny = r.ok.length >= 1;
   });
-  root.querySelectorAll('input[name="mm-mode"]').forEach((r) => r.addEventListener('change', () => {
+  root.querySelectorAll('input[name="mil-mode"]').forEach((r) => r.addEventListener('change', () => {
     ph.ownMode = r.value;
     saveOwn(ph.ownText, ph.ownMode);
     rerender();
   }));
   onTap(root, '[data-o]', (b) => {
     if (b.dataset.o === 'use') {
-      const m = root.querySelector('input[name="mm-mode"]:checked')?.value || 'builtin';
+      const m = root.querySelector('input[name="mil-mode"]:checked')?.value || 'builtin';
       ph.ownMode = m;
       saveOwn(ph.ownText, m);
       send({ type: 'custom', mode: m, text: m === 'builtin' ? '' : ph.ownText });
@@ -449,12 +449,12 @@ function renderPhone(el, v, ctx) {
   useGameCss('millionaire');
   const { send, players } = ctx;
   if (v.spectator) {
-    el.innerHTML = `<div class="mm-phone"><div class="mm-card"><h2>Watching</h2><p class="muted">This show is under way. You can join the next one from the lobby.</p></div></div>`;
+    el.innerHTML = `<div class="mil-phone"><div class="mil-card"><h2>Watching</h2><p class="muted">This show is under way. You can join the next one from the lobby.</p></div></div>`;
     return;
   }
   if (v.phase !== 'setup' || !v.can_custom) ph.own = false;
   if (ph.own) {
-    const ta = el.querySelector('.mm-owntext');
+    const ta = el.querySelector('.mil-owntext');
     // Other players' updates don't rebuild the sheet while someone types.
     if (ta) return;
     return phoneOwn(el, v, ctx);
@@ -464,7 +464,7 @@ function renderPhone(el, v, ctx) {
   if (ph.pending && (ph.pending.ask !== v.ask || v.my_play != null || !v.can_play)) ph.pending = null;
   const myPlay = v.my_play ?? ph.pending?.choice ?? null;
   const me = v.me;
-  const head = v.phase === 'setup' ? '' : `<div class="mm-me"><span>${cash(v.banked)} banked</span><span>${v.points} pts${v.order.length > 1 ? ` · ${ord(v.rank)}` : ''}</span></div>`;
+  const head = v.phase === 'setup' ? '' : `<div class="mil-me"><span>${cash(v.banked)} banked</span><span>${v.points} pts${v.order.length > 1 ? ` · ${ord(v.rank)}` : ''}</span></div>`;
   let body = '';
 
   // Big moments buzz once.
@@ -492,110 +492,110 @@ function renderPhone(el, v, ctx) {
 
   if (v.phase === 'setup') {
     if (v.can_config) {
-      body = `<div class="mm-card"><h2>Set up the show</h2>
-        <div class="mm-field"><small>Climbs per player</small><div class="mm-seg">${v.rounds_options.map((n) =>
+      body = `<div class="mil-card"><h2>Set up the show</h2>
+        <div class="mil-field"><small>Climbs per player</small><div class="mil-seg">${v.rounds_options.map((n) =>
           `<button class="${n === v.rounds ? 'on' : ''}" data-rounds="${n}">${n}</button>`).join('')}</div></div>
         <p class="muted small">Each climb is up to 15 questions, from ${cash(v.ladder[0])} to ${cash(v.ladder[14])}. Safe havens at ${cash(v.ladder[4])} and ${cash(v.ladder[9])}.</p>
         ${packToggles(v.packs, { unit: 'question', off: v.list.mode === 'mine', note: 'not used with “Mine only”' })}</div>
-        <div class="mm-plist"><span>${listLine(v.list, players)}</span><button class="btn" data-a="own">Your own questions</button></div>
-        <button class="btn primary big mm-go" data-a="start">Start the show</button>`;
+        <div class="mil-plist"><span>${listLine(v.list, players)}</span><button class="btn" data-a="own">Your own questions</button></div>
+        <button class="btn primary big mil-go" data-a="start">Start the show</button>`;
     } else {
-      body = `<div class="mm-card"><h2>Get ready</h2><p class="muted"><b>${W.name(v.host)}</b> is setting up: ${v.rounds} climb${v.rounds > 1 ? 's' : ''} each.</p>
+      body = `<div class="mil-card"><h2>Get ready</h2><p class="muted"><b>${W.name(v.host)}</b> is setting up: ${v.rounds} climb${v.rounds > 1 ? 's' : ''} each.</p>
         <p class="muted small">When it's your turn in the hot seat, your phone holds the answers and the lifelines. The rest of the time, play along for points.</p>
         ${v.list.mode === 'mine' ? '' : packChips(v.packs)}</div>
-        <div class="mm-plist"><span>${listLine(v.list, players)}</span><button class="btn" data-a="own">Your own questions</button></div>`;
+        <div class="mil-plist"><span>${listLine(v.list, players)}</span><button class="btn" data-a="own">Your own questions</button></div>`;
     }
   } else if (v.phase === 'seat') {
     if (v.is_climber) {
-      body = `<div class="mm-card hot"><div class="mm-bigicon">🎙️</div><h2>You're in the hot seat!</h2>
+      body = `<div class="mil-card hot"><div class="mil-bigicon">🎙️</div><h2>You're in the hot seat!</h2>
         <p class="muted">15 questions to ${cash(v.ladder[14])}. Three lifelines. Walk away whenever you like.</p></div>
-        <button class="btn primary big mm-go" data-a="begin">Let's play</button>`;
+        <button class="btn primary big mil-go" data-a="begin">Let's play</button>`;
     } else {
-      body = `<div class="mm-card"><h2>${W.name(v.climber)} takes the hot seat</h2><p class="muted">Play along on every question: the further up the ladder, the more points.</p></div>
-        ${v.can_begin ? `<button class="btn mm-soft" data-a="begin">Start ${W.name(v.climber)}'s climb</button>` : ''}`;
+      body = `<div class="mil-card"><h2>${W.name(v.climber)} takes the hot seat</h2><p class="muted">Play along on every question: the further up the ladder, the more points.</p></div>
+        ${v.can_begin ? `<button class="btn mil-soft" data-a="begin">Start ${W.name(v.climber)}'s climb</button>` : ''}`;
     }
   } else if (['question', 'audience', 'phone'].includes(v.phase) && v.is_climber) {
     const extras = [];
     if (v.votes) extras.push(chart(v, 'phone'));
-    if (v.call?.done) extras.push(`<div class="mm-said">📞 ${W.name(v.call.friend)}: <b>${v.call.said != null ? `${L[v.call.said]} · ${esc(v.question.answers[v.call.said])}` : 'no idea'}</b></div>`);
+    if (v.call?.done) extras.push(`<div class="mil-said">📞 ${W.name(v.call.friend)}: <b>${v.call.said != null ? `${L[v.call.said]} · ${esc(v.question.answers[v.call.said])}` : 'no idea'}</b></div>`);
     if (v.phase === 'audience') {
-      body = `${qCard(v)}<div class="mm-card wait"><h3>The audience is voting</h3><p class="mm-count">${v.answered.length} <small>of ${v.audience.length}</small></p></div>
-        <button class="btn primary big mm-go" data-a="close">Show the votes</button>`;
+      body = `${qCard(v)}<div class="mil-card wait"><h3>The audience is voting</h3><p class="mil-count">${v.answered.length} <small>of ${v.audience.length}</small></p></div>
+        <button class="btn primary big mil-go" data-a="close">Show the votes</button>`;
     } else if (v.phase === 'phone') {
-      body = `${qCard(v)}<div class="mm-card wait"><h3>📞 Calling ${W.name(v.call.friend)}…</h3><p class="muted">Their phone shows the question and a ${CALL_SECS}-second clock.</p></div>
-        <button class="btn mm-soft" data-a="hangup">Hang up</button>`;
+      body = `${qCard(v)}<div class="mil-card wait"><h3>📞 Calling ${W.name(v.call.friend)}…</h3><p class="muted">Their phone shows the question and a ${CALL_SECS}-second clock.</p></div>
+        <button class="btn mil-soft" data-a="hangup">Hang up</button>`;
     } else if (ph.menu === 'phone') {
-      body = `${qCard(v)}<h3 class="mm-h">Who do you call?</h3><div class="mm-friends">${v.friends.map((p) =>
-        `<button class="mm-friend" data-friend="${esc(p)}" style="--pc:${W.color(p)}">${av(players, p)}<b>${W.name(p)}</b><small>${v.points[p]} pts</small></button>`).join('')}</div>
-        <button class="btn mm-soft" data-a="cancel">Back</button>`;
+      body = `${qCard(v)}<h3 class="mil-h">Who do you call?</h3><div class="mil-friends">${v.friends.map((p) =>
+        `<button class="mil-friend" data-friend="${esc(p)}" style="--pc:${W.color(p)}">${av(players, p)}<b>${W.name(p)}</b><small>${v.points[p]} pts</small></button>`).join('')}</div>
+        <button class="btn mil-soft" data-a="cancel">Back</button>`;
     } else if (ph.menu === 'walk') {
-      body = `${qCard(v)}<div class="mm-card confirm"><h2>Walk away?</h2><p>You leave with <b>${cash(v.holding)}</b>${v.holding ? '' : ' (nothing yet)'}.</p></div>
-        <div class="mm-row"><button class="btn mm-soft" data-a="cancel">Keep playing</button><button class="btn primary mm-walk" data-a="walk">Walk away</button></div>`;
+      body = `${qCard(v)}<div class="mil-card confirm"><h2>Walk away?</h2><p>You leave with <b>${cash(v.holding)}</b>${v.holding ? '' : ' (nothing yet)'}.</p></div>
+        <div class="mil-row"><button class="btn mil-soft" data-a="cancel">Keep playing</button><button class="btn primary mil-walk" data-a="walk">Walk away</button></div>`;
     } else {
       const sel = ph.sel;
-      const lls = `<div class="mm-plls">
-        <button class="mm-pll" data-a="fifty" ${v.can_fifty ? '' : 'disabled'}>${ICON.fifty}<small>Remove two</small></button>
-        <button class="mm-pll" data-a="audience" ${v.can_audience ? '' : 'disabled'}>${ICON.audience}<small>Audience</small></button>
-        <button class="mm-pll" data-a="phone-menu" ${v.can_phone ? '' : 'disabled'}>${ICON.phone}<small>Friend</small></button></div>`;
+      const lls = `<div class="mil-plls">
+        <button class="mil-pll" data-a="fifty" ${v.can_fifty ? '' : 'disabled'}>${ICON.fifty}<small>Remove two</small></button>
+        <button class="mil-pll" data-a="audience" ${v.can_audience ? '' : 'disabled'}>${ICON.audience}<small>Audience</small></button>
+        <button class="mil-pll" data-a="phone-menu" ${v.can_phone ? '' : 'disabled'}>${ICON.phone}<small>Friend</small></button></div>`;
       body = `${qCard(v)}${extras.join('')}${answerButtons(v, { sel })}
-        ${sel != null ? `<button class="btn primary big mm-go mm-finalbtn" data-a="final">Final answer: ${L[sel]}</button>` : '<p class="mm-wait">Tap an answer, then lock it in.</p>'}
+        ${sel != null ? `<button class="btn primary big mil-go mil-finalbtn" data-a="final">Final answer: ${L[sel]}</button>` : '<p class="mil-wait">Tap an answer, then lock it in.</p>'}
         ${lls}
-        <button class="btn mm-soft mm-walkbtn" data-a="walk-menu">Walk away with ${cash(v.holding)}</button>`;
+        <button class="btn mil-soft mil-walkbtn" data-a="walk-menu">Walk away with ${cash(v.holding)}</button>`;
     }
   } else if (['question', 'audience', 'phone'].includes(v.phase)) {
     if (v.is_friend) {
       if (ph.callFor !== v.ask) { ph.callFor = v.ask; ph.callAt = performance.now(); }
-      body = `<div class="mm-card call"><div class="mm-ring small" style="--t:${CALL_SECS}s"><svg viewBox="0 0 44 44"><circle class="bg" cx="22" cy="22" r="19"/><circle class="fg" cx="22" cy="22" r="19" pathLength="100" style="${since(ph.callAt)}"/></svg>${av(players, v.climber)}</div>
+      body = `<div class="mil-card call"><div class="mil-ring small" style="--t:${CALL_SECS}s"><svg viewBox="0 0 44 44"><circle class="bg" cx="22" cy="22" r="19"/><circle class="fg" cx="22" cy="22" r="19" pathLength="100" style="${since(ph.callAt)}"/></svg>${av(players, v.climber)}</div>
         <h2>📞 ${W.name(v.climber)} is calling you!</h2><p class="muted">What's the answer? You have ${CALL_SECS} seconds.</p></div>
         ${qCard(v)}${answerButtons(v, { attr: 'data-advise' })}
-        <button class="btn mm-soft" data-advise="none">No idea, sorry</button>`;
+        <button class="btn mil-soft" data-advise="none">No idea, sorry</button>`;
     } else {
-      const sub = v.phase === 'audience' ? '<h3 class="mm-h vote">Ask the Audience: your answer is your vote</h3>'
-        : `<h3 class="mm-h">${myPlay != null ? 'Locked in (secret)' : 'Play along'}</h3>`;
+      const sub = v.phase === 'audience' ? '<h3 class="mil-h vote">Ask the Audience: your answer is your vote</h3>'
+        : `<h3 class="mil-h">${myPlay != null ? 'Locked in (secret)' : 'Play along'}</h3>`;
       body = `${qCard(v)}${sub}${answerButtons(v, { mine: myPlay, disabled: !v.can_play })}
-        <p class="mm-wait">${myPlay != null ? `Worth ${v.q * 10} points if it's right. Eyes on the main screen.` : `${W.name(v.climber)} is in the hot seat. Your answer stays secret until the reveal.`}</p>`;
+        <p class="mil-wait">${myPlay != null ? `Worth ${v.q * 10} points if it's right. Eyes on the main screen.` : `${W.name(v.climber)} is in the hot seat. Your answer stays secret until the reveal.`}</p>`;
     }
   } else if (v.phase === 'locked') {
     if (v.is_climber) {
-      body = `${qCard(v)}<div class="mm-card locked"><small>Final answer</small><div class="mm-bigl">${L[v.locked]}</div><p>${esc(v.question.answers[v.locked])}</p></div>
-        <p class="mm-wait">Eyes on the main screen…</p>`;
+      body = `${qCard(v)}<div class="mil-card locked"><small>Final answer</small><div class="mil-bigl">${L[v.locked]}</div><p>${esc(v.question.answers[v.locked])}</p></div>
+        <p class="mil-wait">Eyes on the main screen…</p>`;
     } else {
-      body = `${qCard(v)}<div class="mm-card locked other"><small>${W.name(v.climber)} says</small><div class="mm-bigl">${L[v.locked]}</div><p>${esc(v.question.answers[v.locked])}</p></div>
-        <p class="mm-wait">${myPlay != null ? `You said ${L[myPlay]}.` : "You didn't play along on this one."}</p>`;
+      body = `${qCard(v)}<div class="mil-card locked other"><small>${W.name(v.climber)} says</small><div class="mil-bigl">${L[v.locked]}</div><p>${esc(v.question.answers[v.locked])}</p></div>
+        <p class="mil-wait">${myPlay != null ? `You said ${L[myPlay]}.` : "You didn't play along on this one."}</p>`;
     }
-    if (v.can_reveal && !v.is_climber) body += `<button class="btn mm-soft" data-a="reveal">Reveal now</button>`;
+    if (v.can_reveal && !v.is_climber) body += `<button class="btn mil-soft" data-a="reveal">Reveal now</button>`;
   } else if (v.phase === 'reveal') {
     const r = v.reveal;
     const right = `<b>${L[r.correct]}</b> · ${esc(v.question.answers[r.correct])}`;
     let card;
     if (v.is_climber) {
-      if (r.outcome === 'million') card = `<div class="mm-result million"><div class="mm-big">Millionaire!</div><div class="mm-plus">${cash(1000000)}</div><p>All fifteen. Incredible.</p></div>`;
-      else if (r.outcome === 'right') card = `<div class="mm-result good"><div class="mm-big">${isHaven(v, v.level) ? 'Safe haven!' : 'Correct!'}</div><div class="mm-plus">${cash(v.holding)}</div><p>${isHaven(v, v.level) ? `You can't leave with less than ${cash(v.holding)}.` : `Next: ${cash(v.ladder[v.level])}`}</p></div>`;
-      else if (r.outcome === 'walked') card = `<div class="mm-result none"><div class="mm-big">You walked away</div><div class="mm-plus">${cash(r.won)}</div><p>It was ${right}</p></div>`;
-      else card = `<div class="mm-result bad"><div class="mm-big">Wrong answer</div><div class="mm-plus">${cash(r.won)}</div><p>It was ${right}</p></div>`;
+      if (r.outcome === 'million') card = `<div class="mil-result million"><div class="mil-big">Millionaire!</div><div class="mil-plus">${cash(1000000)}</div><p>All fifteen. Incredible.</p></div>`;
+      else if (r.outcome === 'right') card = `<div class="mil-result good"><div class="mil-big">${isHaven(v, v.level) ? 'Safe haven!' : 'Correct!'}</div><div class="mil-plus">${cash(v.holding)}</div><p>${isHaven(v, v.level) ? `You can't leave with less than ${cash(v.holding)}.` : `Next: ${cash(v.ladder[v.level])}`}</p></div>`;
+      else if (r.outcome === 'walked') card = `<div class="mil-result none"><div class="mil-big">You walked away</div><div class="mil-plus">${cash(r.won)}</div><p>It was ${right}</p></div>`;
+      else card = `<div class="mil-result bad"><div class="mil-big">Wrong answer</div><div class="mil-plus">${cash(r.won)}</div><p>It was ${right}</p></div>`;
     } else {
       const pick = r.picks[me];
       const gain = r.gains[me] || 0;
-      if (gain) card = `<div class="mm-result good"><div class="mm-big">You had it!</div><div class="mm-plus">+${gain} pts</div><p>It was ${right}</p></div>`;
-      else if (pick != null) card = `<div class="mm-result bad"><div class="mm-big">Not this time</div><p>You said <b>${L[pick]}</b> · it was ${right}</p></div>`;
-      else card = `<div class="mm-result none"><div class="mm-big">It was ${L[r.correct]}</div><p>${esc(v.question.answers[r.correct])}</p></div>`;
+      if (gain) card = `<div class="mil-result good"><div class="mil-big">You had it!</div><div class="mil-plus">+${gain} pts</div><p>It was ${right}</p></div>`;
+      else if (pick != null) card = `<div class="mil-result bad"><div class="mil-big">Not this time</div><p>You said <b>${L[pick]}</b> · it was ${right}</p></div>`;
+      else card = `<div class="mil-result none"><div class="mil-big">It was ${L[r.correct]}</div><p>${esc(v.question.answers[r.correct])}</p></div>`;
     }
     const nextLabel = r.outcome === 'right' ? `Next question · ${cash(v.ladder[v.level])}` : 'Done';
-    body = `${card}${v.can_next ? `<button class="btn ${v.is_climber ? 'primary big mm-go' : 'mm-soft'}" data-a="next">${v.is_climber ? nextLabel : 'Move the show on'}</button>` : `<p class="mm-wait">${W.name(v.climber)} moves on</p>`}`;
+    body = `${card}${v.can_next ? `<button class="btn ${v.is_climber ? 'primary big mil-go' : 'mil-soft'}" data-a="next">${v.is_climber ? nextLabel : 'Move the show on'}</button>` : `<p class="mil-wait">${W.name(v.climber)} moves on</p>`}`;
   } else {
     const won = v.winners.includes(me);
-    body = `<div class="mm-result ${won ? 'good' : 'none'}"><div class="mm-big">${won ? (v.winners.length > 1 ? 'Shared top spot!' : 'You win! 🏆') : `${ord(v.rank)} place`}</div>
-      <div class="mm-plus">${cash(v.banked)}</div><p>${v.points} play-along points</p></div>
-      <button class="btn primary big mm-go" data-a="rematch">Rematch</button>`;
+    body = `<div class="mil-result ${won ? 'good' : 'none'}"><div class="mil-big">${won ? (v.winners.length > 1 ? 'Shared top spot!' : 'You win! 🏆') : `${ord(v.rank)} place`}</div>
+      <div class="mil-plus">${cash(v.banked)}</div><p>${v.points} play-along points</p></div>
+      <button class="btn primary big mil-go" data-a="rematch">Rematch</button>`;
   }
 
   // Result cards pop in once per reveal, not on every re-render.
   const shown = `${v.ask}:${v.phase}`;
-  if (ph.shown === shown) body = body.replace('class="mm-result ', 'class="mm-result seen ');
+  if (ph.shown === shown) body = body.replace('class="mil-result ', 'class="mil-result seen ');
   ph.shown = shown;
 
   const root = freshRoot(el);
-  root.innerHTML = `<div class="mm-phone ${v.is_climber && v.phase !== 'over' && v.phase !== 'setup' ? 'hotseat' : ''}">${head}${body}</div>`;
+  root.innerHTML = `<div class="mil-phone ${v.is_climber && v.phase !== 'over' && v.phase !== 'setup' ? 'hotseat' : ''}">${head}${body}</div>`;
   const rerender = () => renderPhone(el, v, ctx);
   const q = v.ask;
 

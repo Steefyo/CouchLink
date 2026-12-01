@@ -113,13 +113,13 @@
   min-height: 0; border-radius: 2rem; padding: 1.1rem 1.6rem 1.4rem; color: var(--pp-ink);
   background: radial-gradient(ellipse at 50% 30%, var(--pp-felt-hi), var(--pp-felt) 70%);
   border: .7rem solid var(--pp-rail); box-shadow: inset 0 0 0 2px var(--pp-rail-hi), var(--shadow);
-  display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 1vh;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: .45rem;
 }
 .pp-label { font-size: .85rem; letter-spacing: .22em; text-transform: uppercase; color: var(--pp-ink-soft); font-weight: 600; }
 
 .pp-dealer { display: flex; flex-direction: column; align-items: center; gap: .6rem; }
 .pp-dealer-hand { display: flex; gap: .7rem; }
-.pp-dealer .pp-card { --cw: min(6.4vw, 12.5vh); }
+.pp-dealer .pp-card { --cw: 5.12rem; }
 .pp-rank { font-family: var(--display); font-size: 1.5rem; font-weight: 700; color: var(--pp-gold); display: flex; align-items: baseline; gap: .6rem; min-height: 2rem; }
 .pp-rank small { font-family: var(--body); font-size: .85rem; color: var(--pp-ink-soft); font-weight: 600; }
 .pp-rank.quiet { font-family: var(--body); font-size: .95rem; color: var(--pp-ink-soft); font-weight: 600; }
@@ -157,10 +157,10 @@
 .pp-was { animation: pp-out .25s ease both; animation-delay: calc((var(--d) - var(--t0, 0)) * 1s); }
 .pp-now { animation: pp-pop .45s cubic-bezier(.3, 1.6, .5, 1) both; animation-delay: calc((var(--d) - var(--t0, 0)) * 1s); }
 .pp-mini-hand { display: flex; gap: 2.5cqi; justify-content: center; }
-.pp-seats .pp-card { --cw: min(17.5cqi, 11vh); }
-.pp-seats.n1 .pp-card { --cw: min(17.5cqi, 13vh); }
-.pp-seats.n4 .pp-card { --cw: min(17.5cqi, 7.4vh); }
-.pp-seats.n5 .pp-card, .pp-seats.n6 .pp-card { --cw: min(17.5cqi, 6vh); }
+.pp-seats .pp-card { --cw: min(17.5cqi, 4.95rem); }
+.pp-seats.n1 .pp-card { --cw: min(17.5cqi, 5.85rem); }
+.pp-seats.n4 .pp-card { --cw: min(17.5cqi, 3.33rem); }
+.pp-seats.n5 .pp-card, .pp-seats.n6 .pp-card { --cw: min(17.5cqi, 2.7rem); }
 .pp-seat-foot { display: flex; align-items: center; gap: .6rem; min-height: 1.6rem; font-size: 1rem; flex-wrap: wrap; }
 .pp-seat-foot .pp-pips { margin-left: auto; }
 .pp-seat-foot .muted { color: var(--pp-ink-soft); }
@@ -247,7 +247,7 @@
 /* Four to six players: two rows of seats, so everything tightens up. */
 .pp-tv.many .pp-felt { padding: .8rem 1.4rem 1rem; }
 .pp-tv.many .pp-dealer { gap: .4rem; }
-.pp-tv.many .pp-dealer .pp-card { --cw: min(4.6vw, 8.4vh); }
+.pp-tv.many .pp-dealer .pp-card { --cw: 3.7rem; }
 .pp-tv.many .pp-rank { font-size: 1.3rem; min-height: 1.6rem; }
 .pp-tv.many .pp-banner b { font-size: 1.55rem; }
 .pp-tv.many .pp-banner span { font-size: .9rem; }
