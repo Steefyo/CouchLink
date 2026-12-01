@@ -568,6 +568,8 @@ function patch(el, html) {
 
 function renderTV() {
   document.body.classList.toggle('in-lobby', S.screen !== 'game');
+  // Games are laid out in rem for 1280×720; scale the rem with the window (css: .tv-scale).
+  document.documentElement.classList.toggle('tv-scale', S.screen === 'game');
   if (S.screen === 'game') return renderGameTV();
   if (shellKind !== 'lobby') {
     shellKind = 'lobby';
@@ -783,7 +785,7 @@ function renderGameTV() {
       <button class="btn ghost" data-lobby data-k="stop">■ Stop demo</button>
       ${sound}`);
     patch(document.getElementById('g-foot'), `<div class="demo-join"><div class="qr">${qrSvg(joinUrl())}</div>
-      <div><small>Want to play? Scan or enter</small><b>${esc(S.room)}</b></div></div>`);
+      <span>Want to play? Scan the code or go to ${esc(joinUrl().replace(/^https?:\/\//, '').replace(/\?.*$/, ''))} and enter</span><b>${esc(S.room)}</b></div>`);
   } else {
     patch(document.getElementById('g-head'), `
       <div class="brand">Couch<b>Link</b> <span class="muted">· ${esc(g.name)}</span></div>

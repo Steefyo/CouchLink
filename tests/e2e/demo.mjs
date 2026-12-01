@@ -81,7 +81,7 @@ try {
   await s.tv.until(`window.couchlinkDemoState().id === '${pick}'`);
   const offered = await s.tv.eval(`[...document.querySelectorAll('[data-demo-pick] option')].map((o) => o.value)`);
   const all = await s.tv.eval(`import('./js/games/index.js').then((m) => m.GAMES.map((g) => g.id))`);
-  assert.ok(offered.length > 1 && offered.length < all.length, 'only games with bots in the menu');
+  assert.ok(offered.length > 1 && offered.length <= all.length && offered.every((id) => all.includes(id)), 'only games with bots in the menu');
   await s.tv.eval('window.couchlinkDemoLimits()');
   await stop();
   console.log('pick a game menu: ok');

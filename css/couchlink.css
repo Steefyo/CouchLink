@@ -90,6 +90,9 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; }
+/* The main screen during a game: 1rem = 16px at 1280×720, 24px at 1920×1080, 32px at 2560×1440,
+   following whichever of width or height is tighter, so a layout made for 720p fills any screen. */
+html.tv-scale { font-size: clamp(16px, min(1.25vw, 2.2222vh), 48px); }
 body { font-family: var(--body); color: var(--text); background: var(--bg); -webkit-tap-highlight-color: transparent; }
 button { font: inherit; color: inherit; }
 h2, h3 { font-family: var(--display); margin: 0; }
@@ -475,12 +478,12 @@ body.tv { --u: max(13px, min(1.25vw, 2.222vh)); }
   background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
   background-position: calc(100% - calc(1.05 * var(--u))) 55%, calc(100% - calc(.75 * var(--u))) 55%; background-size: calc(.32 * var(--u)) calc(.32 * var(--u)); background-repeat: no-repeat; }
 .demo-pick select:focus-visible, .demo-modes button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.demo-join { position: fixed; right: calc(1.1 * var(--u)); bottom: calc(1 * var(--u)); display: flex; align-items: center; gap: calc(.7 * var(--u)); background: var(--surface); color: var(--muted);
-  border: 1px solid var(--line); border-radius: calc(1 * var(--u)); padding: calc(.45 * var(--u)) calc(.9 * var(--u)) calc(.45 * var(--u)) calc(.45 * var(--u)); box-shadow: var(--lift-shadow); font-size: calc(.8 * var(--u)); z-index: 5; }
-.demo-join .qr { width: calc(3.8 * var(--u)); height: calc(3.8 * var(--u)); background: #fff; border-radius: calc(.55 * var(--u)); padding: calc(.2 * var(--u)); }
+/* A slim strip under the demo table (in the flow, so it never covers the game). */
+.demo-join { display: flex; align-items: center; justify-content: center; gap: calc(.8 * var(--u)); color: var(--muted); border-top: 1px solid var(--line);
+  padding: calc(.35 * var(--u)) calc(1.4 * var(--u)); font-size: calc(.85 * var(--u)); }
+.demo-join .qr { width: calc(2.6 * var(--u)); height: calc(2.6 * var(--u)); background: #fff; border-radius: calc(.4 * var(--u)); padding: calc(.15 * var(--u)); flex: none; }
 .demo-join .qr svg { width: 100%; height: 100%; display: block; }
-.demo-join small { display: block; font-size: calc(.72 * var(--u)); }
-.demo-join b { display: block; font-family: var(--display); font-size: calc(1.6 * var(--u)); color: var(--accent); letter-spacing: .12em; line-height: 1.1; }
+.demo-join b { font-family: var(--display); font-size: calc(1.3 * var(--u)); color: var(--accent); letter-spacing: .12em; }
 
 /* -------------------------------------------------------- phone: join form */
 
