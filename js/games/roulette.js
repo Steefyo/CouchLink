@@ -168,8 +168,8 @@ const pos = (G, x0, y0, x1, y1) =>
 const OUT_LABEL = {
   'dozen:1': '1st 12', 'dozen:2': '2nd 12', 'dozen:3': '3rd 12', 'column:1': '2:1', 'column:2': '2:1', 'column:3': '2:1',
   low: '1–18', even: 'Even', odd: 'Odd', high: '19–36',
-  red: '<svg class="rl-dia" viewBox="0 0 40 24"><polygon points="20,2 38,12 20,22 2,12" class="red"/></svg>',
-  black: '<svg class="rl-dia" viewBox="0 0 40 24"><polygon points="20,2 38,12 20,22 2,12" class="black"/></svg>',
+  red: '<svg class="ru-dia" viewBox="0 0 40 24"><polygon points="20,2 38,12 20,22 2,12" class="red"/></svg>',
+  black: '<svg class="ru-dia" viewBox="0 0 40 24"><polygon points="20,2 38,12 20,22 2,12" class="black"/></svg>',
 };
 
 /**
@@ -177,16 +177,16 @@ const OUT_LABEL = {
  * opts.cell(n) / opts.box(key) add classes; chips is HTML for the chip layer.
  */
 function felt(G, cls, { cell = () => '', box = () => '', chips = '' } = {}) {
-  let h = `<div class="rl-felt ${cls}" style="aspect-ratio:${G.W} / ${(G.H * G.k).toFixed(3)}">`;
-  h += `<button class="rl-cell green ${cell(0)}" data-n="0" style="${pos(G, ...G.zero)}"><b>0</b></button>`;
+  let h = `<div class="ru-felt ${cls}" style="aspect-ratio:${G.W} / ${(G.H * G.k).toFixed(3)}">`;
+  h += `<button class="ru-cell green ${cell(0)}" data-n="0" style="${pos(G, ...G.zero)}"><b>0</b></button>`;
   for (let n = 1; n <= 36; n++) {
     const [x, y] = G.num(n);
-    h += `<button class="rl-cell ${colorOf(n)} ${cell(n)}" data-n="${n}" style="${pos(G, x - 0.5, y - 0.5, x + 0.5, y + 0.5)}"><b>${n}</b></button>`;
+    h += `<button class="ru-cell ${colorOf(n)} ${cell(n)}" data-n="${n}" style="${pos(G, x - 0.5, y - 0.5, x + 0.5, y + 0.5)}"><b>${n}</b></button>`;
   }
   for (const [key, r] of Object.entries(G.boxes)) {
-    h += `<button class="rl-box ${key.split(':')[0]} ${box(key)}" data-spot="${key}" style="${pos(G, ...r)}"><span>${OUT_LABEL[key]}</span></button>`;
+    h += `<button class="ru-box ${key.split(':')[0]} ${box(key)}" data-spot="${key}" style="${pos(G, ...r)}"><span>${OUT_LABEL[key]}</span></button>`;
   }
-  return h + `<div class="rl-chips">${chips}</div></div>`;
+  return h + `<div class="ru-chips">${chips}</div></div>`;
 }
 
 /**
@@ -199,17 +199,25 @@ function chipLayer(G, stacks, players, { size = '' } = {}) {
     if (!bySpot.has(s.spot)) bySpot.set(s.spot, []);
     bySpot.get(s.spot).push(s);
   }
-  let h = '';
+  let h = '', tagHtml = '';
   for (const [spot, here] of bySpot) {
     const [x, y] = spotPoint(spot, G);
-    h += `<div class="rl-stack ${size}" style="left:${(x / G.W) * 100}%;top:${(y / G.H) * 100}%;--n:${here.length}">`;
+    const crowd = here.length > 4 ? 'lots' : here.length > 2 ? 'many' : '';
+    h += `<div class="ru-stack ${size} ${crowd}" style="left:${(x / G.W) * 100}%;top:${(y / G.H) * 100}%;--n:${here.length}">`;
     here.forEach((s, i) => {
       const c = colorById(players[s.pid]?.color).hex;
-      h += `<i class="rl-chip ${s.cls || ''}" style="--pc:${c};--i:${i}${s.born ? `;--cd:${chipDelay(s.born)}s` : ''}">${chipLabel(s.amount)}${s.tag ? `<em>${s.tag}</em>` : ''}</i>`;
+      const label = chipLabel(s.amount);
+      const len = label.length > 3 ? 'l4' : label.length > 2 ? 'l3' : '';
+      h += `<i class="ru-chip ${len} ${s.cls || ''}" style="--pc:${c};--i:${i}${s.born ? `;--cd:${chipDelay(s.born)}s` : ''}">${label}</i>`;
     });
     h += '</div>';
+    // Winnings ride above the whole stack, one tag per winner, in a layer over
+    // every chip so no stack ever hides another's tags.
+    const tags = here.filter((s) => s.tag).map((s) => `<em style="--pc:${colorById(players[s.pid]?.color).hex}">${s.tag}</em>`);
+    const rows = Math.ceil(here.length / (crowd === 'lots' ? 3 : crowd === 'many' ? 2 : here.length));
+    if (tags.length) tagHtml += `<div class="ru-tagsat" style="left:${(x / G.W) * 100}%;top:${(y / G.H) * 100}%;--rows:${rows}"><span class="ru-tags">${tags.join('')}</span></div>`;
   }
-  return h;
+  return h + tagHtml;
 }
 
 // --------------------------------------------------------------- the wheel
@@ -224,22 +232,22 @@ const WHEEL_SVG = (() => {
   let pockets = '', labels = '', frets = '';
   WHEEL.forEach((n, i) => {
     const a0 = i * SEG - SEG / 2, a1 = a0 + SEG;
-    pockets += `<path class="rl-pk ${colorOf(n)}" d="M${pt(178, a0)} A178 178 0 0 1 ${pt(178, a1)} L${pt(124, a1)} A124 124 0 0 0 ${pt(124, a0)} Z"/>`;
+    pockets += `<path class="ru-pk ${colorOf(n)}" d="M${pt(178, a0)} A178 178 0 0 1 ${pt(178, a1)} L${pt(124, a1)} A124 124 0 0 0 ${pt(124, a0)} Z"/>`;
     frets += `<path d="M${pt(178, a0)} L${pt(124, a0)}"/>`;
     const [x, y] = pt(160, i * SEG).split(' ');
     labels += `<text x="${x}" y="${y}" transform="rotate(${(i * SEG).toFixed(2)} ${x} ${y})">${n}</text>`;
   });
   const spokes = [0, 45, 90, 135].map((a) => `<path d="M${pt(70, a)} L${pt(70, a + 180)}"/>`).join('');
-  return `<svg viewBox="0 0 400 400" class="rl-wheel-svg" aria-hidden="true">
-    <circle cx="200" cy="200" r="198" class="rl-rim"/>
-    <circle cx="200" cy="200" r="186" class="rl-track"/>
-    ${pockets}<g class="rl-frets">${frets}</g>
-    <circle cx="200" cy="200" r="178" class="rl-ring"/><circle cx="200" cy="200" r="124" class="rl-ring"/>
-    <g class="rl-nums">${labels}</g>
-    <circle cx="200" cy="200" r="122" class="rl-cone"/>
-    <circle cx="200" cy="200" r="88" class="rl-cone-in"/>
-    <g class="rl-spokes">${spokes}</g>
-    <circle cx="200" cy="200" r="18" class="rl-knob"/>
+  return `<svg viewBox="0 0 400 400" class="ru-wheel-svg" aria-hidden="true">
+    <circle cx="200" cy="200" r="198" class="ru-rim"/>
+    <circle cx="200" cy="200" r="186" class="ru-track"/>
+    ${pockets}<g class="ru-frets">${frets}</g>
+    <circle cx="200" cy="200" r="178" class="ru-ring"/><circle cx="200" cy="200" r="124" class="ru-ring"/>
+    <g class="ru-nums">${labels}</g>
+    <circle cx="200" cy="200" r="122" class="ru-cone"/>
+    <circle cx="200" cy="200" r="88" class="ru-cone-in"/>
+    <g class="ru-spokes">${spokes}</g>
+    <circle cx="200" cy="200" r="18" class="ru-knob"/>
   </svg>`;
 })();
 
@@ -247,8 +255,8 @@ const WHEEL_SVG = (() => {
 function wheel(v, ago, spinning) {
   const L = v.last;
   if (!L) {
-    return `<div class="rl-wheel"><div class="rl-rot" style="--w1:0deg">${WHEEL_SVG}</div>
-      <div class="rl-hub"><span class="rl-hub-k">Place your bets</span></div></div>`;
+    return `<div class="ru-wheel"><div class="ru-rot" style="--w1:0deg">${WHEEL_SVG}</div>
+      <div class="ru-hub"><span class="ru-hub-k">Place your bets</span></div></div>`;
   }
   const idx = WHEEL.indexOf(L.number);
   const prev = v.history.length > 1 ? v.history[v.history.length - 2] : 0;
@@ -260,13 +268,13 @@ function wheel(v, ago, spinning) {
   const style = `--w0:${w0.toFixed(2)}deg;--w1:${w1.toFixed(2)}deg;--b0:${b0.toFixed(2)}deg;--b1:${b1.toFixed(2)}deg;` +
     `--spin:${SPIN_MS}ms;--ball:${Math.round(SPIN_MS * BALL_AT)}ms;--ago:${-Math.round(ago)}ms`;
   const hub = spinning
-    ? `<span class="rl-hub-k">No more bets</span>`
-    : `<b class="rl-hub-n ${colorOf(L.number)}">${L.number}</b><span class="rl-hub-k">${esc(describe(L.number).split(' · ').slice(0, 2).join(' · '))}</span>`;
-  return `<div class="rl-wheel ${spinning ? 'spinning' : ''}">
-    <div class="rl-rot ${spinning ? 'go' : ''}" style="${style}">${WHEEL_SVG}
-      <div class="rl-orbit ${spinning ? 'go' : ''}"><i class="rl-ball ${spinning ? 'go' : ''}"></i></div>
+    ? `<span class="ru-hub-k">No more bets</span>`
+    : `<b class="ru-hub-n ${colorOf(L.number)}">${L.number}</b><span class="ru-hub-k">${esc(describe(L.number).split(' · ').slice(0, 2).join(' · '))}</span>`;
+  return `<div class="ru-wheel ${spinning ? 'spinning' : ''}">
+    <div class="ru-rot ${spinning ? 'go' : ''}" style="${style}">${WHEEL_SVG}
+      <div class="ru-orbit ${spinning ? 'go' : ''}"><i class="ru-ball ${spinning ? 'go' : ''}"></i></div>
     </div>
-    <div class="rl-hub ${spinning ? '' : 'pop'}">${hub}</div>
+    <div class="ru-hub ${spinning ? '' : 'pop'}">${hub}</div>
   </div>`;
 }
 
@@ -278,7 +286,7 @@ function renderTV(el, v, ctx) {
   useGameCss('roulette');
   const { players } = ctx;
   const name = (pid) => esc(players[pid]?.name || '?');
-  const bot = (pid) => (players[pid]?.bot ? ' <span class="rl-bot" title="Bot">🤖</span>' : '');
+  const bot = (pid) => (players[pid]?.bot ? ' <span class="ru-bot" title="Bot">🤖</span>' : '');
   const ago = clock(tvClock, v.last?.seq ?? 0);
   const spinning = !!v.last && ago < SPIN_MS;
   const showing = !!v.last && ago < SPIN_MS + RESULT_MS; // the spin's chips stay on the felt
@@ -299,20 +307,20 @@ function renderTV(el, v, ctx) {
   // ---- banner
   let banner;
   if (spinning) {
-    banner = `<div class="rl-banner live"><b>No more bets</b><span>The ball is rolling…</span></div>`;
+    banner = `<div class="ru-banner live"><b>No more bets</b><span>The ball is rolling…</span></div>`;
   } else if (showing) {
     const winners = Object.entries(L.results).filter(([, r]) => r.won && r.net > 0).sort((a, b) => b[1].net - a[1].net);
     const lines = winners.slice(0, 3).map(([pid, r]) =>
-      `<span class="rl-win" style="--pc:${colorById(players[pid]?.color).hex}"><i></i>${name(pid)} wins ${fmt(r.net)}${r.best ? ` on ${esc(spotName(r.best.spot))}` : ''}</span>`);
-    if (winners.length > 3) lines.push(`<span class="rl-win more">+${winners.length - 3} more</span>`);
+      `<span class="ru-win" style="--pc:${colorById(players[pid]?.color).hex}"><i></i>${name(pid)} wins ${fmt(r.net)}${r.best ? ` on ${esc(spotName(r.best.spot))}` : ''}</span>`);
+    if (winners.length > 3) lines.push(`<span class="ru-win more">+${winners.length - 3} more</span>`);
     const anyBets = L.bets.length > 0;
-    banner = `<div class="rl-banner result ${colorOf(L.number)}">
+    banner = `<div class="ru-banner result ${colorOf(L.number)}">
       <b>The ball landed on ${L.number}</b>
-      <span class="rl-wins">${lines.join('') || `<span class="rl-win none">${anyBets ? 'The house takes it' : 'Nobody had chips down'}</span>`}</span></div>`;
+      <span class="ru-wins">${lines.join('') || `<span class="ru-win none">${anyBets ? 'The house takes it' : 'Nobody had chips down'}</span>`}</span></div>`;
   } else {
     const waiting = v.waiting.map(name);
     const everyoneBroke = v.order.every((p) => v.seats[p].broke);
-    banner = `<div class="rl-banner"><b>${everyoneBroke ? 'Everyone is out of chips' : 'Place your bets'}</b>
+    banner = `<div class="ru-banner"><b>${everyoneBroke ? 'Everyone is out of chips' : 'Place your bets'}</b>
       <span>${everyoneBroke ? 'Rebuy on your phone to play on' : waiting.length ? `Waiting for ${list(waiting)}` : 'Spinning…'}</span></div>`;
   }
 
@@ -340,8 +348,8 @@ function renderTV(el, v, ctx) {
   const hist = [...v.history].reverse().slice(0, 12);
   const shownHist = spinning ? hist.slice(1) : hist;
   const recent = shownHist.length
-    ? shownHist.map((n, i) => `<i class="rl-num ${colorOf(n)} ${i === 0 && !spinning ? 'new' : ''}">${n}</i>`).join('')
-    : '<span class="rl-none">No spins yet</span>';
+    ? shownHist.map((n, i) => `<i class="ru-num ${colorOf(n)} ${i === 0 && !spinning ? 'new' : ''}">${n}</i>`).join('')
+    : '<span class="ru-none">No spins yet</span>';
 
   // ---- seats
   const seats = v.order.map((pid) => {
@@ -349,27 +357,27 @@ function renderTV(el, v, ctx) {
     const c = colorById(players[pid]?.color);
     const r = showing && !spinning ? L.results[pid] : null;
     let status;
-    if (s.broke) status = '<span class="rl-st broke">Out of chips</span>';
-    else if (s.status === 'ready') status = `<span class="rl-st ready">Ready · ${fmt(s.on_table)} down</span>`;
-    else if (s.status === 'passed') status = '<span class="rl-st">Sitting out</span>';
-    else status = s.on_table ? `<span class="rl-st">Betting · ${fmt(s.on_table)} down</span>` : '<span class="rl-st">Betting…</span>';
-    const net = r ? `<span class="rl-net ${r.net > 0 ? 'up' : r.net < 0 ? 'down' : ''}">${signed(r.net)}</span>` : '';
-    return `<div class="rl-seat ${r?.won ? 'won' : ''} ${s.broke ? 'out' : ''}" style="--pc:${c.hex}">
-      <i class="rl-dot"></i>
-      <div class="rl-seat-t"><b>${name(pid)}${bot(pid)}</b>${status}</div>
-      <div class="rl-stack-n"><b>${fmt(spinning ? s.chips + s.on_table - (L.results[pid]?.returned ?? 0) : s.chips)}</b>${net}</div>
+    if (s.broke) status = '<span class="ru-st broke">Out of chips</span>';
+    else if (s.status === 'ready') status = `<span class="ru-st ready">Ready · ${fmt(s.on_table)} down</span>`;
+    else if (s.status === 'passed') status = '<span class="ru-st">Sitting out</span>';
+    else status = s.on_table ? `<span class="ru-st">Betting · ${fmt(s.on_table)} down</span>` : '<span class="ru-st">Betting…</span>';
+    const net = r ? `<span class="ru-net ${r.net > 0 ? 'up' : r.net < 0 ? 'down' : ''}">${signed(r.net)}</span>` : '';
+    return `<div class="ru-seat ${r?.won ? 'won' : ''} ${s.broke ? 'out' : ''}" style="--pc:${c.hex}">
+      <i class="ru-dot"></i>
+      <div class="ru-seat-t"><b>${name(pid)}${bot(pid)}</b>${status}</div>
+      <div class="ru-stack-n"><b>${fmt(spinning ? s.chips + s.on_table - (L.results[pid]?.returned ?? 0) : s.chips)}</b>${net}</div>
     </div>`;
   }).join('');
 
-  el.innerHTML = `<div class="rl-tv" style="${spinVars(ago)}">
-    <section class="rl-side">
+  el.innerHTML = `<div class="ru-tv" style="${spinVars(ago)}">
+    <section class="ru-side">
       ${wheel(v, ago, spinning)}
-      <div class="rl-recent"><span class="rl-cap">Recent numbers</span><div class="rl-hist">${recent}</div></div>
+      <div class="ru-recent"><span class="ru-cap">Recent numbers</span><div class="ru-hist">${recent}</div></div>
     </section>
-    <section class="rl-main">
+    <section class="ru-main">
       ${banner}
-      <div class="rl-rail">${table}</div>
-      <div class="rl-seats" style="--cols:${v.order.length > 6 ? 4 : v.order.length > 2 ? 3 : v.order.length}">${seats}</div>
+      <div class="ru-rail">${table}</div>
+      <div class="ru-seats" style="--cols:${v.order.length > 6 ? 4 : v.order.length > 2 ? 3 : v.order.length}">${seats}</div>
     </section>
   </div>`;
 }
@@ -404,7 +412,7 @@ function renderPhone(el, v, ctx) {
   useGameCss('roulette');
   const { send, players } = ctx;
   if (v.spectator) {
-    el.innerHTML = '<div class="rl-phone"><p class="muted center">Watching this table on the main screen.</p></div>';
+    el.innerHTML = '<div class="ru-phone"><p class="muted center">Watching this table on the main screen.</p></div>';
     return;
   }
   const ago = clock(ui.clock, v.last?.seq ?? 0);
@@ -434,29 +442,29 @@ function renderPhone(el, v, ctx) {
 
   // ---- header and the last result
   const r = v.result;
-  let top = `<div class="rl-ph-top" style="--pc:${me.hex}">
-    <div><span class="rl-cap">Your chips</span><b class="rl-ph-chips">${fmt(spinning ? v.chips - (v.last.results[v.me]?.returned ?? 0) : v.chips)}</b></div>
-    <div class="rl-ph-down"><span class="rl-cap">On the felt</span><b>${fmt(v.on_table)}</b></div>
+  let top = `<div class="ru-ph-top" style="--pc:${me.hex}">
+    <div><span class="ru-cap">Your chips</span><b class="ru-ph-chips">${fmt(spinning ? v.chips - (v.last.results[v.me]?.returned ?? 0) : v.chips)}</b></div>
+    <div class="ru-ph-down"><span class="ru-cap">On the felt</span><b>${fmt(v.on_table)}</b></div>
   </div>`;
   let card = '';
   if (spinning) {
-    card = `<div class="rl-ph-card spin"><i class="rl-ph-ball"></i><b>No more bets</b><span>Watch the wheel on the main screen</span></div>`;
+    card = `<div class="ru-ph-card spin"><i class="ru-ph-ball"></i><b>No more bets</b><span>Watch the wheel on the main screen</span></div>`;
   } else if (v.last && r && fresh && v.last.results[v.me]) {
-    card = `<div class="rl-ph-card ${r.won ? 'won' : 'lost'}">
-      <i class="rl-num big ${colorOf(v.last.number)}">${v.last.number}</i>
+    card = `<div class="ru-ph-card ${r.won ? 'won' : 'lost'}">
+      <i class="ru-num big ${colorOf(v.last.number)}">${v.last.number}</i>
       <div><b>${r.won ? (r.net > 0 ? `You win ${fmt(r.net)}!` : `${fmt(r.returned)} back`) : 'No luck this time'}</b>
       <span>${r.won && r.best ? `${esc(spotName(r.best.spot))} paid ${fmt(r.best.amount)}` : `${signed(r.net)} on this spin`}</span></div></div>`;
   } else if (v.last) {
-    card = `<div class="rl-ph-last"><span class="rl-cap">Last spin</span><i class="rl-num ${colorOf(v.last.number)}">${v.last.number}</i>
-      ${r && v.last.results[v.me] ? `<span class="rl-net ${r.net > 0 ? 'up' : r.net < 0 ? 'down' : ''}">${signed(r.net)}</span>` : ''}
-      <span class="rl-ph-hist">${[...v.history].reverse().slice(1, 7).map((n) => `<i class="rl-num sm ${colorOf(n)}">${n}</i>`).join('')}</span></div>`;
+    card = `<div class="ru-ph-last"><span class="ru-cap">Last spin</span><i class="ru-num ${colorOf(v.last.number)}">${v.last.number}</i>
+      ${r && v.last.results[v.me] ? `<span class="ru-net ${r.net > 0 ? 'up' : r.net < 0 ? 'down' : ''}">${signed(r.net)}</span>` : ''}
+      <span class="ru-ph-hist">${[...v.history].reverse().slice(1, 7).map((n) => `<i class="ru-num sm ${colorOf(n)}">${n}</i>`).join('')}</span></div>`;
   }
 
   // ---- broke
   if (v.can_rebuy && !spinning) {
     el = freshRoot(el);
-    el.innerHTML = `<div class="rl-phone" style="${spinVars(ago)}">${top}${card}
-      <div class="rl-ph-broke"><b>You're out of chips</b><span>Take another ${fmt(v.start_chips)} and keep playing.</span>
+    el.innerHTML = `<div class="ru-phone" style="${spinVars(ago)}">${top}${card}
+      <div class="ru-ph-broke"><b>You're out of chips</b><span>Take another ${fmt(v.start_chips)} and keep playing.</span>
       <button class="btn primary big" data-a="rebuy">Rebuy ${fmt(v.start_chips)}</button></div></div>`;
     onTap(el, '[data-a="rebuy"]', () => send({ type: 'rebuy' }));
     return;
@@ -473,8 +481,8 @@ function renderPhone(el, v, ctx) {
     chips: chipLayer(PH, mine, players, { size: 'sm' }),
   });
 
-  const chips = DENOMS.map((d) => `<button class="rl-pick d${d} ${d === ui.chip ? 'on' : ''}" data-chip="${d}" ${d <= v.chips && canBet ? '' : 'disabled'}>${chipLabel(d)}</button>`).join('');
-  const modes = MODES.map((m) => `<button class="rl-mode ${m.id === ui.mode ? 'on' : ''}" data-mode="${m.id}" ${canBet ? '' : 'disabled'}>${m.label}</button>`).join('');
+  const chips = DENOMS.map((d) => `<button class="ru-pick d${d} ${d === ui.chip ? 'on' : ''}" data-chip="${d}" ${d <= v.chips && canBet ? '' : 'disabled'}>${chipLabel(d)}</button>`).join('');
+  const modes = MODES.map((m) => `<button class="ru-mode ${m.id === ui.mode ? 'on' : ''}" data-mode="${m.id}" ${canBet ? '' : 'disabled'}>${m.label}</button>`).join('');
   const others = v.waiting.filter((p) => p !== v.me).map((p) => esc(players[p]?.name || '?'));
 
   let help;
@@ -486,31 +494,31 @@ function renderPhone(el, v, ctx) {
 
   let foot;
   if (v.status !== 'betting') {
-    foot = `<button class="btn big rl-wide" data-a="unready" ${spinning ? 'disabled' : ''}>${v.status === 'ready' ? 'Change my bets' : 'Join this spin'}</button>`;
+    foot = `<button class="btn big ru-wide" data-a="unready" ${spinning ? 'disabled' : ''}>${v.status === 'ready' ? 'Change my bets' : 'Join this spin'}</button>`;
   } else {
-    foot = `<div class="rl-tools">
+    foot = `<div class="ru-tools">
         <button class="btn" data-a="undo" ${v.can_undo && !spinning ? '' : 'disabled'}>Undo</button>
         <button class="btn" data-a="clear" ${v.can_undo && !spinning ? '' : 'disabled'}>Clear</button>
         <button class="btn" data-a="repeat" ${v.can_repeat && !spinning ? '' : 'disabled'}>Repeat${v.prev_total ? ` ${chipLabel(v.prev_total)}` : ''}</button>
       </div>
       ${v.bets.length
-        ? `<button class="btn primary big rl-wide" data-a="ready" ${v.can_ready && !spinning ? '' : 'disabled'}>Ready · ${fmt(v.on_table)} down</button>`
-        : `<button class="btn big rl-wide" data-a="pass" ${v.can_pass && !spinning ? '' : 'disabled'}>Pass this spin</button>`}`;
+        ? `<button class="btn primary big ru-wide" data-a="ready" ${v.can_ready && !spinning ? '' : 'disabled'}>Ready · ${fmt(v.on_table)} down</button>`
+        : `<button class="btn big ru-wide" data-a="pass" ${v.can_pass && !spinning ? '' : 'disabled'}>Pass this spin</button>`}`;
   }
 
   const betList = v.bets.length
-    ? `<div class="rl-bets">${v.bets.map((b) => `<span class="rl-bet"><b>${esc(spotName(b.spot))}</b> ${fmt(b.amount)}<small>pays ${payoutOf(b.spot)}:1</small></span>`).join('')}</div>`
+    ? `<div class="ru-bets">${v.bets.map((b) => `<span class="ru-bet"><b>${esc(spotName(b.spot))}</b> ${fmt(b.amount)}<small>pays ${payoutOf(b.spot)}:1</small></span>`).join('')}</div>`
     : '';
 
   el = freshRoot(el);
-  el.innerHTML = `<div class="rl-phone" style="--pc:${me.hex};${spinVars(ago)}">
+  el.innerHTML = `<div class="ru-phone" style="--pc:${me.hex};${spinVars(ago)}">
     ${top}${card}
-    <div class="rl-ph-chipsrow">${chips}</div>
-    <div class="rl-modes">${modes}</div>
-    <p class="rl-help ${ui.anchor != null ? 'pick' : ''}">${help}</p>
+    <div class="ru-ph-chipsrow">${chips}</div>
+    <div class="ru-modes">${modes}</div>
+    <p class="ru-help ${ui.anchor != null ? 'pick' : ''}">${help}</p>
     ${mat}
     ${betList}
-    <div class="rl-foot">${foot}</div>
+    <div class="ru-foot">${foot}</div>
   </div>`;
 
   const place = (spot) => {
@@ -523,8 +531,8 @@ function renderPhone(el, v, ctx) {
   };
   onTap(el, '[data-chip]', (b) => { ui.chip = +b.dataset.chip; redraw(); });
   onTap(el, '[data-mode]', (b) => { ui.mode = b.dataset.mode; ui.anchor = null; ui.msg = ''; redraw(); });
-  onTap(el, '.rl-box[data-spot]', (b) => place(b.dataset.spot));
-  onTap(el, '.rl-cell[data-n]', (b) => {
+  onTap(el, '.ru-box[data-spot]', (b) => place(b.dataset.spot));
+  onTap(el, '.ru-cell[data-n]', (b) => {
     if (!canBet) return;
     const n = +b.dataset.n;
     if (ui.mode === 'straight') return place(`straight:${n}`);

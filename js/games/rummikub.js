@@ -213,6 +213,20 @@ function renderTV(el, v, { players }) {
   </div>`;
   const f = el.querySelector('.rk-felt');
   if (v.table.length) fitTiles(f, v.table);
+  fitLog(el.querySelector('.rk-log'));
+}
+
+/** Drops the oldest log lines that don't fit, so no line is ever cut in half
+ * (again whenever the window shrinks, until the next redraw). */
+const trimLog = (ol) => {
+  while (ol.children.length > 1 && ol.scrollHeight > ol.clientHeight + 1) ol.lastElementChild.remove();
+};
+const logWatch = typeof ResizeObserver === 'function' ? new ResizeObserver((es) => es.forEach((e) => trimLog(e.target))) : null;
+function fitLog(ol) {
+  logWatch?.disconnect();
+  if (!ol) return;
+  trimLog(ol);
+  logWatch?.observe(ol);
 }
 
 // ------------------------------------------------------------------ phone

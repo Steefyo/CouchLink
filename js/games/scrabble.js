@@ -175,6 +175,20 @@ function renderTV(el, v, { players }) {
       <div class="sc-bagline"><span class="sc-bag"><b>${v.bag}</b> in the bag</span>${v.scoreless >= 3 && v.phase !== 'over' ? `<span class="sc-muted">${v.scoreless} of 6 scoreless turns</span>` : ''}</div>
     </aside>
   </div>`;
+  fitLog(el.querySelector('.sc-log'));
+}
+
+/** Drops the oldest log lines that don't fit, so no line is ever cut in half
+ * (again whenever the window shrinks, until the next redraw). */
+const trimLog = (ol) => {
+  while (ol.children.length > 1 && ol.scrollHeight > ol.clientHeight + 1) ol.lastElementChild.remove();
+};
+const logWatch = typeof ResizeObserver === 'function' ? new ResizeObserver((es) => es.forEach((e) => trimLog(e.target))) : null;
+function fitLog(ol) {
+  logWatch?.disconnect();
+  if (!ol) return;
+  trimLog(ol);
+  logWatch?.observe(ol);
 }
 
 // ------------------------------------------------------------------ phone

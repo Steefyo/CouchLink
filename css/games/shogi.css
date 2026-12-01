@@ -107,7 +107,7 @@
 .tv-game > #table:has(.sg-tv) { flex: 1; min-height: 0; }
 .sg-tv { position: relative; height: 100%; display: flex; justify-content: center; align-items: stretch; gap: 1.6rem; padding: 2vh 1.6rem 2.4vh; background: var(--bg); overflow: hidden; }
 .sg-boardbox { position: relative; height: 100%; aspect-ratio: 600 / 636; flex: none; max-width: 52vw; filter: drop-shadow(0 6px 18px var(--sg-shade)); }
-.sg-col { width: min(330px, 25vw); display: flex; flex-direction: column; gap: .9rem; min-height: 0; }
+.sg-col { width: min(20rem, 25vw); display: flex; flex-direction: column; gap: .9rem; min-height: 0; }
 .sg-col.right { justify-content: flex-end; }
 
 .sg-card { background: var(--surface); border-radius: 16px; padding: .75rem 1rem; display: flex; align-items: center; gap: .75rem; border: 2px solid transparent; box-shadow: var(--shadow); transition: border-color .3s; flex: none; }
@@ -150,7 +150,7 @@
 .sg-leg-pc { width: 2.05rem; height: 2.2rem; flex: none; }
 .sg-leg > span:last-child { display: flex; flex-direction: column; line-height: 1.12; min-width: 0; }
 .sg-leg b { font-size: .82rem; }
-.sg-leg small { color: var(--muted); font-size: .7rem; }
+.sg-leg small { color: var(--muted); font-size: .75rem; }
 .sg-legend.tv { flex: 1 1 auto; align-content: start; }
 
 .sg-moment { flex: 1; min-height: 0; background: var(--surface); border-radius: 16px; padding: .9rem 1rem; display: flex; flex-direction: column; gap: .6rem; box-shadow: var(--shadow); overflow: hidden; }
