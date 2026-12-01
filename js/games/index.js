@@ -40,6 +40,7 @@ import labyrinth from './labyrinth.js';
 import liarsDice from './liars-dice.js';
 import lingo from './lingo.js';
 import ludo from './ludo.js';
+import mahjong from './mahjong.js';
 import mastermind from './mastermind.js';
 import monopoly from './monopoly.js';
 import oldMaid from './old-maid.js';
@@ -67,10 +68,10 @@ import wordle from './wordle.js';
 import xiangqi from './xiangqi.js';
 import yahtzee from './yahtzee.js';
 
-export const GAMES = [baccarat, backgammon, battleship, bingo, blackjack, bridge, cardDraft, catan, checkers, chess, clue, codenames, connectFour, crazyEights, dominoes, familyFeud, gameOfLife, gameShow, ganzenbord, go, guessWho, hangman, hitster, horseRace, labyrinth, liarsDice, lingo, ludo, mastermind, monopoly, oldMaid, picturePoker, punchline, risk, rps, rolit, roulette, rummikub, rummy, scrabble, skipBo, snakesLadders, spellDuel, stratego, texasHoldem, triominos, trivia, uno, werewolf, wheelOfFortune, millionaire, wordle, xiangqi, yahtzee];
+export const GAMES = [baccarat, backgammon, battleship, bingo, blackjack, bridge, cardDraft, catan, checkers, chess, clue, codenames, connectFour, crazyEights, dominoes, familyFeud, gameOfLife, gameShow, ganzenbord, go, guessWho, hangman, hitster, horseRace, labyrinth, liarsDice, lingo, ludo, mahjong, mastermind, monopoly, oldMaid, picturePoker, punchline, risk, rps, rolit, roulette, rummikub, rummy, scrabble, skipBo, snakesLadders, spellDuel, stratego, texasHoldem, triominos, trivia, uno, werewolf, wheelOfFortune, millionaire, wordle, xiangqi, yahtzee];
 
 // Shown greyed out in the lobby until they are ported.
-export const COMING_SOON = ["30 Seconds", "Mahjong", "Shogi"];
+export const COMING_SOON = ["30 Seconds", "Shogi"];
 
 export const gameById = (id) => GAMES.find((g) => g.id === id);
 
