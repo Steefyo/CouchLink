@@ -270,7 +270,7 @@ function sidePanel(v, players) {
       <td class="${won === 0 ? 'pts' : ''}">${r.pts[0] || ''}</td><td class="${won === 1 ? 'pts' : ''}">${r.pts[1] || ''}</td></tr>`;
   }).join('');
   const blanks = Array.from({ length: Math.max(0, 4 - v.history.length) }, (_, i) => `<tr class="todo"><td>${v.history.length + i + 1}</td><td></td><td></td><td></td><td></td></tr>`).join('');
-  const auction = v.phase === 'play' ? `<div class="br-box"><div class="br-cap">Bidding</div>${auctionTable(v, players, { cls: 'side', live: false })}</div>` : '';
+  const auction = v.phase === 'play' ? `<div class="br-box"><div class="br-cap">Bidding</div>${auctionTable(v, players, { cls: 'side', live: false, limit: 3 })}</div>` : '';
   return `<aside class="br-side">
     <div class="br-deal"><b>Deal ${Math.min(v.deal, 4)} of 4</b><span>Round ${v.round} · ${SEAT[v.dealer]} deals</span></div>
     <div class="br-vuls">${vul(0)}${vul(1)}</div>

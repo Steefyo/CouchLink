@@ -2,7 +2,7 @@
 // TV shows both oceans with shots only; ships appear once sunk.
 // Each phone shows your own fleet and a targeting grid.
 
-import { esc, onTap, vibrate, sound, cellName, COLS, colorById } from '../ui.js';
+import { esc, onTap, vibrate, sound, cellName, COLS, colorById, useGameCss } from '../ui.js';
 
 const SIZE = 10;
 
@@ -50,6 +50,7 @@ function oceanCellFn(board, { highlight, fresh } = {}) {
 let tvSeenSeq = 0;
 
 function renderTV(el, v, { players }) {
+  useGameCss('battleship');
   const name = (pid) => esc(players[pid]?.name || '?');
   const color = (pid) => colorById(players[pid]?.color).hex;
   const animate = v.last && v.last.seq !== tvSeenSeq;

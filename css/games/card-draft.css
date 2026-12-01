@@ -37,7 +37,7 @@
 /* ------------------------------------------------------------------ cards */
 
 .cd-card {
-  --cw: 54px; --cc: #888; --face: #FFF8EC;
+  --cw: 3.375rem; --cc: #888; --face: #FFF8EC;
   position: relative; flex: none; box-sizing: border-box;
   width: var(--cw); height: calc(var(--cw) * 1.38);
   border-radius: calc(var(--cw) * .13); background: var(--cc);
@@ -77,8 +77,8 @@
 .cd-card.used .cd-face { opacity: .55; }
 .cd-card.sm .cd-nm, .cd-card.xs .cd-nm { display: none; }
 .cd-card.sm .cd-art, .cd-card.xs .cd-art { width: 96%; }
-.cd-card.sm { --cw: 54px; }
-.cd-card.xs { --cw: 30px; box-shadow: none; }
+.cd-card.sm { --cw: 3.375rem; }
+.cd-card.xs { --cw: 1.875rem; box-shadow: none; }
 
 /* Card backs: a picnic-blanket check. */
 .cd-back {
@@ -97,7 +97,7 @@
 .cd-front { background: var(--cc); border-radius: calc(var(--cw) * .13); padding: calc(var(--cw) * .065); box-sizing: border-box; box-shadow: var(--cd-shadow); }
 .cd-in > .cd-back { transform: rotateY(180deg); }
 .cd-card.flip::after {
-  content: ''; position: absolute; inset: -4px; border-radius: calc(var(--cw) * .16);
+  content: ''; position: absolute; inset: -.25rem; border-radius: calc(var(--cw) * .16);
   box-shadow: 0 0 0 3px var(--cd-hot); opacity: 0; animation: cd-glow 1.5s var(--d, 0ms) ease-out both;
 }
 @keyframes cd-flip {
@@ -137,11 +137,11 @@
 .cd-blanket {
   --pc: #888;
   display: flex; align-items: center; gap: 1rem; min-height: 0; min-width: 0; overflow: hidden;
-  padding: .55rem 1rem .55rem .9rem; border-radius: 16px; border: 1px solid var(--cd-line); border-left: 7px solid var(--pc);
+  padding: .55rem 1rem .55rem .9rem; border-radius: 1rem; border: 1px solid var(--cd-line); border-left: .45rem solid var(--pc);
   background-color: var(--cd-blanket);
   background-image:
-    repeating-linear-gradient(0deg, color-mix(in srgb, var(--pc) var(--cd-check), transparent) 0 14px, transparent 14px 28px),
-    repeating-linear-gradient(90deg, color-mix(in srgb, var(--pc) var(--cd-check), transparent) 0 14px, transparent 14px 28px);
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--pc) var(--cd-check), transparent) 0 .875rem, transparent .875rem 1.75rem),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--pc) var(--cd-check), transparent) 0 .875rem, transparent .875rem 1.75rem);
 }
 .cd-blanket.is-locked { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--pc) 45%, transparent); }
 .cd-who { flex: none; width: 10.5rem; display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
@@ -166,20 +166,20 @@
 .cd-slot { margin-right: .3rem; }
 
 /* Card size per table size. */
-.cd-n2 .cd-card.sm, .cd-n3 .cd-card.sm { --cw: 62px; }
-.cd-n4 .cd-card.sm { --cw: 54px; }
-.cd-n5 .cd-card.sm, .cd-n6 .cd-card.sm { --cw: 46px; }
-.cd-n7 .cd-card.sm, .cd-n8 .cd-card.sm { --cw: 42px; }
+.cd-n2 .cd-card.sm, .cd-n3 .cd-card.sm { --cw: 4.2rem; }
+.cd-n4 .cd-card.sm { --cw: 3.4rem; }
+.cd-n5 .cd-card.sm, .cd-n6 .cd-card.sm { --cw: 2.9rem; }
+.cd-n7 .cd-card.sm, .cd-n8 .cd-card.sm { --cw: 2.65rem; }
 .cd-tv.two .cd-who { width: 8.6rem; }
 .cd-tv.two .cd-score b { font-size: 1.6rem; }
 .cd-tv.two .cd-blanket { gap: .7rem; padding: .4rem .7rem; }
-.cd-n7 .cd-gpts, .cd-n8 .cd-gpts { font-size: .74rem; }
+.cd-n7 .cd-gpts, .cd-n8 .cd-gpts { font-size: .76rem; }
 
 /* The menu: what each card does. */
-.cd-guide { flex: none; width: 17.5rem; display: flex; flex-direction: column; gap: .35rem; background: var(--cd-blanket); border: 1px solid var(--cd-line); border-radius: 16px; padding: .7rem .9rem; overflow: hidden; }
-.cd-guide h3 { margin: 0 0 .15rem; font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--cd-soft); }
+.cd-guide { flex: none; width: 19.5rem; display: flex; flex-direction: column; gap: .3rem; background: var(--cd-blanket); border: 1px solid var(--cd-line); border-radius: 1rem; padding: .7rem .9rem; overflow: hidden; }
+.cd-guide h3 { margin: 0 0 .15rem; font-size: .82rem; text-transform: uppercase; letter-spacing: .08em; color: var(--cd-soft); }
 .cd-gl { display: flex; gap: .6rem; align-items: center; }
-.cd-gl span { display: flex; flex-direction: column; font-size: .78rem; line-height: 1.22; color: var(--cd-soft); }
+.cd-gl span { display: flex; flex-direction: column; font-size: .8rem; line-height: 1.22; color: var(--cd-soft); }
 .cd-gl b { color: var(--cd-ink); font-size: .9rem; }
 
 /* Score sheets. */
@@ -209,8 +209,8 @@
 .cd-tbl tr.top td { background: color-mix(in srgb, var(--cd-hot) 12%, transparent); }
 .cd-sheet-foot { margin: .8rem 0 0; color: var(--muted); font-size: .95rem; }
 .cd-confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.cd-confetti i { position: absolute; top: -12px; left: var(--x); width: 9px; height: 14px; background: var(--c); border-radius: 2px; animation: cd-fall 3.2s var(--dl) linear infinite; opacity: .85; }
-@keyframes cd-fall { to { transform: translateY(560px) rotate(540deg); } }
+.cd-confetti i { position: absolute; top: -.75rem; left: var(--x); width: .56rem; height: .875rem; background: var(--c); border-radius: 2px; animation: cd-fall 3.2s var(--dl) linear infinite; opacity: .85; }
+@keyframes cd-fall { to { transform: translateY(45rem) rotate(540deg); } }
 
 /* ------------------------------------------------------------------ phone */
 
@@ -239,7 +239,7 @@
 
 .cd-detail { display: flex; gap: .75rem; align-items: center; background: var(--surface-2); border-radius: 14px; padding: .65rem .8rem; min-height: 3.4rem; }
 .cd-detail.empty { color: var(--muted); font-size: .95rem; justify-content: center; }
-.cd-detail .cd-card.xs { --cw: 40px; }
+.cd-detail .cd-card.xs { --cw: 2.5rem; }
 .cd-detail > div { display: flex; flex-direction: column; gap: .12rem; font-size: .9rem; line-height: 1.3; }
 .cd-detail span { color: var(--muted); }
 .cd-detail em { font-style: normal; font-weight: 700; color: var(--me-ink); }
@@ -258,7 +258,7 @@
 .cd-mine { background: var(--surface-2); border-radius: 16px; padding: .7rem .8rem .8rem; display: flex; flex-direction: column; gap: .55rem; }
 .cd-mine-h { display: flex; justify-content: space-between; gap: .5rem; font-size: .9rem; }
 .cd-mine-h span { color: var(--muted); text-align: right; }
-.cd-mine .cd-card.sm { --cw: 40px; }
+.cd-mine .cd-card.sm { --cw: 2.5rem; }
 .cd-mine .cd-cards { justify-content: flex-start; }
 .cd-mine .cd-gpts { font-size: .75rem; color: var(--muted); }
 

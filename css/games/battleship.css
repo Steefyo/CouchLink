@@ -1,0 +1,21 @@
+/* Battleship main screen. Base styles live in couchlink.css; these size the
+   main screen from the space it has, so it scales from 720p to 1440p. */
+
+.bs-tv { container-type: size; gap: 1.1rem; padding: .6rem 1rem; box-sizing: border-box; }
+/* Cell size: the two oceans (11 cells each, plus padding, labels and the gap
+   between them) must fit the width; one ocean plus banner, title and hint must
+   fit the height. */
+.bs-grid.tv {
+  --cs: min(calc((100cqh - 12rem) / 11.2), calc((100cqw - 10.5rem) / 22.4));
+  gap: .12rem;
+}
+.bs-tv .bs-oceans { gap: 4rem; }
+.bs-tv .bs-ocean { border-width: .15rem; border-radius: 1rem; }
+.bs-tv .bs-c { border-radius: .2rem; }
+.bs-tv .bs-c.sel { outline-width: .2rem; }
+.bs-tv .bs-ocean-title { font-size: 1.3rem; }
+.bs-tv .bs-ocean-title i { width: 1rem; height: 1rem; }
+.bs-tv .bs-hint { font-size: 1.3rem; min-height: 1.6rem; }
+.bs-tv .bs-banner { font-size: 1.8rem; }
+.bs-tv .bs-banner.big { font-size: 3rem; }
+.bs-tv .bs-result { border-radius: .6rem; }
