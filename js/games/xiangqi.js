@@ -184,7 +184,7 @@ function renderTV(el, v, { players }) {
   // The move list: the last few full moves, Red and Black side by side.
   const rows = [];
   for (let i = 0; i < v.moves.length; i += 2) rows.push([i / 2 + 1, v.moves[i], v.moves[i + 1]]);
-  const recent = rows.slice(-7);
+  const recent = rows.slice(-6);
   const list = recent.length
     ? recent.map(([n, a, b]) => `<div class="xq-row"><span class="xq-n">${n}.</span><span>${moveText(a)}</span><span>${b ? moveText(b) : ''}</span></div>`).join('')
     : '<div class="muted xq-empty">No moves yet</div>';
