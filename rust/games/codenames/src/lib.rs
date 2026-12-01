@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::OnceLock;
 
+pub use couchlink_content::PackInfo;
 use couchlink_core::{export_game, Game, Player, Rng};
 use serde::{Deserialize, Serialize};
 
@@ -17,28 +18,64 @@ pub const TEAM_NAMES: [&str; 2] = ["Blue", "Orange"];
 
 // ------------------------------------------------------------------ words
 
-/// One word per line, followed by 2–4 association tags. The tags are how
-/// the bots "understand" words: a bot spymaster clues with a tag, and bot
-/// guessers look for words carrying the clue as a tag.
-const WORD_LIST: &str = include_str!("words.txt");
+// The word packs in content/codenames: each word with 2–4 association
+// tags. The tags are how the bots "understand" words: a bot spymaster clues
+// with a tag, and bot guessers look for words carrying the clue as a tag.
+couchlink_content::include_packs!();
+
+/// One word of a pack, as written in the JSON.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct PackWord {
+    pub word: String,
+    pub tags: Vec<String>,
+}
+
+/// A pack's records.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Words {
+    pub words: Vec<PackWord>,
+}
+
+pub type Pack = couchlink_content::Pack<Words>;
+
+/// Every pack, in display order.
+pub fn packs() -> &'static [Pack] {
+    static PACKS: OnceLock<Vec<Pack>> = OnceLock::new();
+    PACKS.get_or_init(|| couchlink_content::load(PACK_FILES))
+}
+
+pub fn default_packs() -> Vec<String> {
+    couchlink_content::default_ids(packs())
+}
 
 pub struct Entry {
     pub word: &'static str,
     pub tags: Vec<&'static str>,
 }
 
+/// Every built-in word of every pack (pack after pack, each word once):
+/// what the bots know.
 pub fn words() -> &'static [Entry] {
     static LIST: OnceLock<Vec<Entry>> = OnceLock::new();
     LIST.get_or_init(|| {
-        WORD_LIST
-            .lines()
-            .filter_map(|l| {
-                let mut it = l.split_whitespace();
-                let word = it.next()?;
-                Some(Entry { word, tags: it.collect() })
-            })
+        let mut seen = HashSet::new();
+        packs()
+            .iter()
+            .flat_map(|p| p.words.iter())
+            .filter(|w| seen.insert(w.word.as_str()))
+            .map(|w| Entry { word: &w.word, tags: w.tags.iter().map(String::as_str).collect() })
             .collect()
     })
+}
+
+/// The built-in words of the packs in `on`, in order, each once.
+pub fn pool(on: &[String]) -> Vec<&'static str> {
+    let mut seen = HashSet::new();
+    couchlink_content::enabled(packs(), on)
+        .flat_map(|i| packs()[i].words.iter())
+        .map(|w| w.word.as_str())
+        .filter(|w| seen.insert(*w))
+        .collect()
 }
 
 fn index() -> &'static HashMap<&'static str, &'static Entry> {
@@ -234,6 +271,9 @@ pub struct State {
     /// Entries dropped from the last pasted list.
     #[serde(default)]
     pub skipped: u32,
+    /// Ids of the word packs switched on, in display order (at least one).
+    #[serde(default = "default_packs")]
+    pub packs: Vec<String>,
     pub rng: Rng,
 }
 
@@ -254,9 +294,12 @@ impl State {
     /// How many different words the current list can deal from.
     pub fn list_size(&self) -> usize {
         match self.mode {
-            ListMode::Builtin => words().len(),
+            ListMode::Builtin => pool(&self.packs).len(),
             ListMode::Mine => self.custom.len(),
-            ListMode::Mix => words().len() + self.custom.iter().filter(|w| entry(w).is_none()).count(),
+            ListMode::Mix => {
+                let built = pool(&self.packs);
+                built.len() + self.custom.iter().filter(|w| !built.contains(&w.as_str())).count()
+            }
         }
     }
     fn unrevealed(&self) -> Vec<String> {
@@ -315,7 +358,8 @@ fn draw(rng: &mut Rng, mut pool: Vec<String>, old: &[String], n: usize) -> Vec<S
 /// The 25 words for a round, from the room's list.
 pub fn deal_words(state: &mut State) -> Vec<String> {
     let old = state.words.clone();
-    let builtin = |skip: &[String]| -> Vec<String> { words().iter().map(|e| e.word.to_string()).filter(|w| !skip.contains(w)).collect() };
+    let built = pool(&state.packs);
+    let builtin = |skip: &[String]| -> Vec<String> { built.iter().map(|w| w.to_string()).filter(|w| !skip.contains(w)).collect() };
     let mut out = match state.mode {
         ListMode::Mine if state.custom.len() >= CARDS => draw(&mut state.rng, state.custom.clone(), &old, CARDS),
         ListMode::Mix if !state.custom.is_empty() => {
@@ -434,6 +478,9 @@ pub enum Action {
         #[serde(default)]
         text: String,
     },
+    /// Teams phase: the word packs switched on. Ignored when none is
+    /// known or they hold fewer than 25 words.
+    Packs { ids: Vec<String> },
     Start,
     Clue { word: String, number: u32 },
     /// Vote for a card, or PASS to end the turn.
@@ -487,6 +534,7 @@ impl Game for Codenames {
             mode: ListMode::Builtin,
             list_by: None,
             skipped: 0,
+            packs: default_packs(),
             rng,
         }
     }
@@ -522,6 +570,13 @@ impl Game for Codenames {
                 state.skipped = bad.len() as u32;
                 state.custom = custom;
                 state.mode = mode;
+            }
+            (Phase::Teams, Action::Packs { ids }) => {
+                let on = couchlink_content::select(packs(), &ids);
+                if on.is_empty() || pool(&on).len() < CARDS {
+                    return;
+                }
+                state.packs = on;
             }
             (Phase::Teams, Action::Start) => {
                 if state.can_start() {
@@ -641,6 +696,7 @@ impl Game for Codenames {
             end: state.end,
             round: state.round,
             can_start: state.can_start(),
+            packs: couchlink_content::infos(packs(), &state.packs, |p| p.words.len()),
             list: ListInfo {
                 mode: state.mode,
                 size: state.list_size(),
@@ -879,6 +935,8 @@ pub struct Public {
     pub end: Option<End>,
     pub round: u32,
     pub can_start: bool,
+    /// The word packs (names and counts only), and which are on.
+    pub packs: Vec<PackInfo>,
     pub list: ListInfo,
 }
 
