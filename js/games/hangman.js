@@ -10,6 +10,7 @@
 // or from both. The main screen only shows whose list it is and how long.
 
 import { esc, onTap, vibrate, sound, colorById, useGameCss } from '../ui.js';
+import { packToggles, bindPackToggles, packChips } from '../packs.js';
 
 const ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
 const ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -246,7 +247,7 @@ function renderTV(el, v, ctx) {
           <div class="hm-opt"><small>Rounds</small><b>${v.rounds}</b><em>${solo ? `${v.rounds} words picked by the main screen` : `everyone sets ${plural(v.laps, 'word')}`}</em></div>
           <div class="hm-opt"><small>Lives</small><b>${v.lives}</b><em>strokes until the balloon floats away</em></div>
         </div>
-        <div class="hm-list">Random words: ${listLine(v.list, W)}</div>
+        <div class="hm-list">Random words: ${listLine(v.list, W)}${v.list.mode === 'mine' ? '' : ` ${packChips(v.packs)}`}</div>
         <ul class="hm-how">
           <li>${solo ? 'The main screen picks a word or phrase.' : 'Each round one player sets a secret word or phrase on their phone.'}</li>
           <li>Guess a letter on your turn, or solve the whole thing.</li>
@@ -385,12 +386,14 @@ function renderPhone(el, v, ctx) {
       body = `<div class="hm-card"><h2>Set up Hangman</h2>
         <div class="hm-field"><small>${v.order.length > 1 ? 'Words each' : 'Laps of five words'}</small><div class="hm-seg">${v.lap_options.map((n) =>
           `<button class="${n === v.laps ? 'on' : ''}" data-laps="${n}">${v.order.length > 1 ? n : n * 5}</button>`).join('')}</div>
-          <p class="muted hm-small">${plural(v.rounds, 'round')}${v.order.length > 1 ? ': everyone sets the word in turn' : ', words picked by the main screen'}.</p></div></div>
+          <p class="muted hm-small">${plural(v.rounds, 'round')}${v.order.length > 1 ? ': everyone sets the word in turn' : ', words picked by the main screen'}.</p></div>
+        ${packToggles(v.packs, { unit: 'word', off: v.list.mode === 'mine', note: 'not used with “Mine only”' })}</div>
         ${listRow}
         <button class="btn primary big hm-go" data-a="start">Start</button>`;
     } else {
       body = `<div class="hm-card"><h2>Get ready</h2><p class="muted"><b>${W.name(v.host)}</b> is setting up: ${plural(v.rounds, 'round')}.</p>
-        <p class="muted hm-small">When it's your turn to set, type a secret word or take a random one. Otherwise guess letters on this phone.</p></div>
+        <p class="muted hm-small">When it's your turn to set, type a secret word or take a random one. Otherwise guess letters on this phone.</p>
+        ${v.list.mode === 'mine' ? '' : packChips(v.packs)}</div>
         ${listRow}`;
     }
   } else if (v.phase === 'set') {
@@ -481,6 +484,7 @@ function renderPhone(el, v, ctx) {
     });
   }
   onTap(root, '[data-laps]', (b) => send({ type: 'config', laps: +b.dataset.laps }));
+  bindPackToggles(root, v.packs, send);
   onTap(root, '[data-k]', (b) => {
     const l = b.dataset.k;
     if (!v.can_guess) return;
