@@ -111,7 +111,7 @@
 .un-seat-text b { font-size: 1.2rem; white-space: nowrap; display: flex; align-items: center; gap: .35rem; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
 .un-seat-text small { color: var(--un-soft); font-size: .95rem; white-space: nowrap; }
 .un-seat.on .un-seat-text small { color: var(--un-ink); font-weight: 600; }
-.un-badge { background: var(--un-uno); color: var(--un-uno-ink); border-radius: 5px; padding: 1px 6px; font-size: .72rem; font-weight: 800; letter-spacing: .03em; }
+.un-badge { background: var(--un-uno); color: var(--un-uno-ink); border-radius: 5px; padding: 1px 6px; font-size: .78rem; font-weight: 800; letter-spacing: .03em; }
 .un-badge.forgot { background: var(--un-red); color: #FFFFFF; animation: un-blink .8s ease-in-out infinite alternate; }
 .un-fan { position: relative; width: 2.6rem; height: 1.9rem; flex: none; }
 .un-fan i {
@@ -328,7 +328,7 @@
   display: flex; align-items: center; justify-content: center;
 }
 .un-team-tag {
-  position: absolute; left: .7rem; top: -.75rem; z-index: 1; font-size: .7rem; font-weight: 800; letter-spacing: .03em;
+  position: absolute; left: .7rem; top: -.75rem; z-index: 1; font-size: .78rem; font-weight: 800; letter-spacing: .03em;
   background: var(--tc); color: #FFFFFF; border-radius: 5px; padding: 0 .4rem;
 }
 .un-pos + .un-team-tag { left: 1.25rem; }

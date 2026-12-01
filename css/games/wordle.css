@@ -110,17 +110,18 @@
 
 .wd-cards {
   flex: 1; min-height: 0; display: grid; align-content: center; justify-content: center; container-type: size;
-  --cols: 1; --rows: 1; --gx: 2em; --gy: 1em; gap: var(--gy) var(--gx); grid-template-columns: repeat(var(--cols), auto);
+  --cols: 1; --rows: 1; --gx: 2rem; --gy: 1rem; gap: var(--gy) var(--gx); grid-template-columns: repeat(var(--cols), auto);
 }
-.wd-cards.n2 { --cols: 2; --gx: 3em; }
-.wd-cards.n3 { --cols: 3; --gx: 1.5em; }
-.wd-cards.n4 { --cols: 4; --gx: 1.3em; }
-.wd-cards.n5, .wd-cards.n6 { --cols: 3; --rows: 2; --gx: 1.6em; --gy: .8em; }
-.wd-cards.n7, .wd-cards.n8 { --cols: 4; --rows: 2; --gx: 1.1em; --gy: .8em; }
-/* Tiles as big as the space allows: a card is about 6.5 tiles plus 6.2em
-   tall and 5.4 tiles plus 1.6em wide. */
+.wd-cards.n2 { --cols: 2; --gx: 3rem; }
+.wd-cards.n3 { --cols: 3; --gx: 1.5rem; }
+.wd-cards.n4 { --cols: 4; --gx: 1.3rem; }
+.wd-cards.n5, .wd-cards.n6 { --cols: 3; --rows: 2; --gx: 1.6rem; --gy: .8rem; }
+.wd-cards.n7, .wd-cards.n8 { --cols: 4; --rows: 2; --gx: 1.1rem; --gy: .8rem; }
+/* Tiles as big as the space allows: a card is about 6.5 tiles plus 6.4rem
+   tall and 5.4 tiles plus 1.8rem wide. In rem, not em: --ts is used inside
+   .wd-t, whose own font size is a share of --ts. */
 .wd-cards > .wd-card {
-  --ts: max(1em, min(4.2em, calc((100cqh / var(--rows) - var(--gy) - 5.8em) / 6.5), calc((100cqw / var(--cols) - var(--gx) - 1.8em) / 5.4)));
+  --ts: max(1rem, min(4.6rem, calc((100cqh / var(--rows) - var(--gy) - 6.4rem) / 6.5), calc((100cqw / var(--cols) - var(--gx) - 1.8rem) / 5.4)));
 }
 
 .wd-card {

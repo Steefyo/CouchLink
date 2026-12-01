@@ -84,15 +84,19 @@
 
 /* -------------------------------------------------------------------- TV */
 
+/* Sized from the space the game gets (container units), so the wheel, the
+   flapper and the board fit at any window shape. --wsz is the wheel; the
+   board column is capped so the board, letters and status fit in height. */
 .wf-tv {
-  --wsz: min(36vw, calc(100vh - 270px));
-  height: 100%; box-sizing: border-box; overflow: hidden; padding: 1em 1.5em 1.1em;
-  display: grid; grid-template-columns: var(--wsz) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 1em 2em;
+  --wsz: min(36cqw, (100cqh - 4.6rem) * .96);
+  container-type: size;
+  height: 100%; box-sizing: border-box; overflow: hidden; padding: 1rem 1.5rem 1.1rem;
+  display: grid; grid-template-columns: auto auto; justify-content: center; grid-template-rows: minmax(0, 1fr) auto; gap: 1rem 2rem;
   grid-template-areas: "left main" "seats seats";
   background: radial-gradient(120% 90% at 20% 30%, var(--wf-stage-1), var(--wf-stage-2)); color: var(--text);
 }
-.wf-left { grid-area: left; display: flex; align-items: center; justify-content: center; min-height: 0; }
-.wf-wheelbox { position: relative; width: 100%; }
+.wf-left { grid-area: left; display: flex; align-items: center; justify-content: center; min-height: 0; width: var(--wsz); }
+.wf-wheelbox { position: relative; width: 100%; margin-top: calc(var(--wsz) * .04); }
 .wf-landed {
   position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 3; white-space: nowrap;
   font-family: var(--display); font-weight: 800; font-size: 2.2em; padding: .25em .8em; border-radius: 999px;
@@ -104,7 +108,7 @@
 @keyframes wf-landed { 0% { transform: scale(.4); opacity: 0; } 12% { transform: scale(1.12); opacity: 1; } 22% { transform: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: scale(.9); } }
 @keyframes wf-shake { 20%, 60% { margin-left: -8px; } 40%, 80% { margin-left: 8px; } }
 
-.wf-main { grid-area: main; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: .7em; justify-content: center; }
+.wf-main { grid-area: main; width: min(100cqw - 2rem - var(--wsz), (100cqh - 19rem) * 2.54); min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: .7em; justify-content: center; }
 .wf-top { display: flex; align-items: center; justify-content: space-between; gap: 1em; }
 .wf-round { color: var(--muted); font-size: 1.05em; }
 .wf-round b { color: var(--text); font-family: var(--display); font-size: 1.2em; }
@@ -115,15 +119,15 @@
 
 /* The board */
 .wf-board {
-  container-type: inline-size; border-radius: 20px; padding: 14px;
+  container-type: inline-size; border-radius: 1.25rem; padding: .875rem;
   background:
-    radial-gradient(circle, var(--wf-bulb) 0 2.6px, transparent 3.2px) 0 0 / 22px 22px,
+    radial-gradient(circle, var(--wf-bulb) 0 .16rem, transparent .2rem) 0 0 / 1.375rem 1.375rem,
     linear-gradient(var(--wf-frame-2), var(--wf-frame-2));
   box-shadow: var(--shadow), inset 0 0 0 3px rgba(255, 255, 255, .08);
 }
 .wf-grid {
   --gap: max(2px, .55cqw);
-  display: flex; flex-direction: column; gap: var(--gap); padding: calc(var(--gap) * 2.4); border-radius: 12px; background: var(--wf-frame);
+  display: flex; flex-direction: column; gap: var(--gap); padding: calc(var(--gap) * 2.4); border-radius: .75rem; background: var(--wf-frame);
 }
 .wf-row { display: grid; grid-template-columns: repeat(14, 1fr); gap: var(--gap); }
 .wf-cell {
@@ -180,7 +184,7 @@
 .wf-tries s { color: var(--wf-bad); font-family: var(--display); font-weight: 600; }
 
 .wf-status {
-  display: flex; align-items: center; gap: .8em; padding: .6em 1em; border-radius: 18px; background: var(--surface);
+  display: flex; align-items: center; gap: .8em; padding: .6em 1em; border-radius: 1.1rem; background: var(--surface);
   box-shadow: var(--shadow), inset 5px 0 0 var(--pc, var(--wf-gold)); font-size: 1.3em;
 }
 .wf-status > span:not(.wf-av) { display: block; line-height: 1.3; }
@@ -193,7 +197,7 @@
 /* Contestants */
 .wf-seats { grid-area: seats; display: flex; gap: .7em; justify-content: center; }
 .wf-seat {
-  position: relative; flex: 0 1 250px; min-width: 0; display: flex; align-items: center; gap: .6em; padding: .55em .8em; border-radius: 16px;
+  position: relative; flex: 0 1 15.6rem; min-width: 0; display: flex; align-items: center; gap: .6em; padding: .55em .8em; border-radius: 1rem;
   background: var(--surface); box-shadow: var(--shadow), inset 0 -4px 0 var(--pc);
 }
 .wf-seat.on { box-shadow: var(--shadow), inset 0 0 0 3px var(--pc), inset 0 -4px 0 var(--pc); background: color-mix(in srgb, var(--pc) 10%, var(--surface)); }
@@ -214,7 +218,7 @@
 /* Bonus: the envelope */
 .wf-envbox { display: flex; flex-direction: column; align-items: center; gap: 1em; text-align: center; color: var(--muted); }
 .wf-env {
-  position: relative; width: min(100%, 300px); aspect-ratio: 1.55; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  position: relative; width: min(100%, 19rem); aspect-ratio: 1.55; border-radius: .9rem; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
   padding-bottom: 1.2em; box-sizing: border-box; color: #3A2600;
   background: linear-gradient(160deg, #FFE9A3, #E9B949 60%, #C98A12); box-shadow: 0 14px 30px rgba(0, 0, 0, .25);
   overflow: hidden;
@@ -227,8 +231,8 @@
 .wf-envbox p { margin: 0; }
 
 /* Setup */
-.wf-tv.title { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); grid-template-rows: 1fr; grid-template-areas: none; gap: 3em; align-items: center; padding: 1.6em 3em; }
-.wf-title-wheel { width: min(100%, calc(100vh - 160px)); }
+.wf-tv.title { display: grid; grid-template-columns: minmax(0, 26rem) minmax(0, 1fr); grid-template-rows: 1fr; grid-template-areas: none; gap: 3em; align-items: center; padding: 1.6em 3em; }
+.wf-title-wheel { width: min(100%, 100cqh - 3.6rem); }
 .wf-title-text { display: flex; flex-direction: column; gap: 1.05em; min-width: 0; }
 .wf-logo { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25em; font-family: var(--display); font-weight: 800; font-size: 4.4em; letter-spacing: -.03em; line-height: 1; }
 .wf-logo span:first-child { color: var(--wf-gold); }
@@ -236,7 +240,7 @@
 .wf-lead { margin: 0; font-size: 1.25em; color: var(--muted); }
 .wf-lead b { color: var(--text); }
 .wf-opts { display: flex; gap: 1em; flex-wrap: wrap; }
-.wf-opt { background: var(--surface); border-radius: 16px; padding: .7em 1.3em; display: flex; flex-direction: column; gap: .15em; min-width: 9em; box-shadow: var(--shadow); }
+.wf-opt { background: var(--surface); border-radius: 1rem; padding: .7em 1.3em; display: flex; flex-direction: column; gap: .15em; min-width: 9em; box-shadow: var(--shadow); }
 .wf-opt small { color: var(--muted); text-transform: uppercase; letter-spacing: .12em; font-size: .75em; font-weight: 600; }
 .wf-opt b { font-family: var(--display); font-size: 1.8em; }
 .wf-opt em { font-style: normal; font-size: .85em; color: var(--muted); }
@@ -247,15 +251,15 @@
 /* Game over */
 .wf-tv.over { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1em; grid-template-areas: none; }
 .wf-win { font-family: var(--display); font-weight: 800; font-size: 3em; line-height: 1.1; text-align: center; }
-.wf-final { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: .5em; width: min(100%, 900px); }
-.wf-final li { display: flex; align-items: center; gap: .7em; background: var(--surface); border-radius: 14px; padding: .45em 1em; font-size: 1.15em; box-shadow: var(--shadow); }
+.wf-final { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .5em; width: min(100%, 56rem); }
+.wf-final li { display: flex; align-items: center; gap: .7em; background: var(--surface); border-radius: .9rem; padding: .45em 1em; font-size: 1.15em; box-shadow: var(--shadow); }
 .wf-final li.win { box-shadow: var(--shadow), inset 0 0 0 3px var(--wf-gold); }
 .wf-final li b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wf-rk { width: 1.3em; text-align: center; color: var(--muted); font-family: var(--display); font-weight: 600; }
 .wf-solved { color: var(--muted); font-size: .8em; }
 .wf-pts { font-family: var(--display); font-weight: 800; }
-.wf-bonus-end { display: flex; align-items: center; gap: 1.6em; background: var(--surface); border-radius: 20px; padding: 1em 1.6em; box-shadow: var(--shadow); width: min(100%, 900px); box-sizing: border-box; }
-.wf-bonus-end .wf-env { width: 200px; flex: none; font-size: .8em; }
+.wf-bonus-end { display: flex; align-items: center; gap: 1.6em; background: var(--surface); border-radius: 1.25rem; padding: 1em 1.6em; box-shadow: var(--shadow); width: min(100%, 56rem); box-sizing: border-box; }
+.wf-bonus-end .wf-env { width: 12.5rem; flex: none; font-size: .8em; }
 .wf-bonus-end .wf-cat { display: inline-block; font-size: .9em; margin: 0 0 .4em; }
 .wf-bonus-sol { font-family: var(--display); font-weight: 800; font-size: 2em; letter-spacing: .04em; }
 .wf-bonus-end.won .wf-bonus-sol { color: var(--wf-good); }
