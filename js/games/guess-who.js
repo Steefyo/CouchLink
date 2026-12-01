@@ -234,7 +234,7 @@ function renderTV(el, v, { players }) {
     const reveal = s.revealed != null
       ? `<div class="gw-was">${faceSvg(v.cast[s.revealed], 'mini')}<span>was <b>${esc(v.cast[s.revealed].name)}</b></span></div>` : '';
     return `<div class="gw-seat ${active ? 'active' : ''} ${won ? 'won' : ''} ${s.alive || over ? '' : 'gone'}" style="--pc:${hexOf(players, pid)}">
-      <div class="gw-seat-head"><i class="gw-dot"></i><span class="gw-pname">${nameOf(players, pid)}${botMark(players, pid)}</span>${active ? '<small>Turn</small>' : won ? '<small>Winner</small>' : ''}</div>
+      <div class="gw-seat-head"><i class="gw-dot"></i><span class="gw-pname">${nameOf(players, pid)}</span>${botMark(players, pid)}${active ? '<small>Turn</small>' : won ? '<small>Winner</small>' : ''}</div>
       ${body}${reveal}</div>`;
   }).join('');
 

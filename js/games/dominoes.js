@@ -54,7 +54,9 @@ const tileName = (a, b) => `${a}·${b}`;
  */
 function snake(items, W, H) {
   let best = null;
-  for (let S = 66; S >= 12; S -= 1) {
+  // 66px at 1280×720; the main screen's rem grows with the window, so does the largest tile.
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  for (let S = Math.round(66 * rem / 16); S >= 12; S -= 1) {
     const gap = S * 0.1, maxW = W - S * 2.6, rowH = S * 2.3;
     const rows = [[]];
     let rowW = 0;

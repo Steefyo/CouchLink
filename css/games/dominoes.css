@@ -62,7 +62,7 @@
 
 /* -------------------------------------------------------------------- TV */
 
-.dm-tv { height: 100%; display: flex; gap: 1.4em; padding: 1.4em 2em 1.8em; background: var(--bg); }
+.dm-tv { height: 100%; font-size: .88rem; display: flex; gap: 1.4em; padding: 1.4em 2em 1.8em; background: var(--bg); }
 .dm-felt {
   position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; border-radius: 22px;
   background: radial-gradient(ellipse at 50% 40%, var(--dm-felt-2), var(--dm-felt) 70%); color: var(--dm-felt-ink);
