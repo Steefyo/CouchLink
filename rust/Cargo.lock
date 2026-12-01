@@ -420,6 +420,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "couchlink-solitaire"
+version = "0.1.0"
+dependencies = [
+ "couchlink-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "couchlink-spell-duel"
 version = "0.1.0"
 dependencies = [
