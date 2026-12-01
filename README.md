@@ -25,6 +25,7 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 <!-- games -->
 | | Game | Players | On the main screen |
 | --- | --- | --- | --- |
+| ⏱️ | **[30 Seconds](docs/games/thirty-seconds/README.md)** | 4–10 | <img src="docs/games/thirty-seconds/tv-night.png" width="220" alt="30 Seconds on the main screen"> |
 | 💎 | **[Baccarat](docs/games/baccarat/README.md)** | 1–8 | <img src="docs/games/baccarat/tv-night.png" width="220" alt="Baccarat on the main screen"> |
 | ⚖️ | **[Backgammon](docs/games/backgammon/README.md)** | 2 | <img src="docs/games/backgammon/tv-night.png" width="220" alt="Backgammon on the main screen"> |
 | 🚢 | **[Battleship](docs/games/battleship/README.md)** | 2 | <img src="docs/games/battleship/tv-night.png" width="220" alt="Battleship on the main screen"> |
@@ -80,7 +81,7 @@ No one around? Add bots from the lobby to play alone, or press **Watch a demo** 
 | 🔠 | **[Wordle](docs/games/wordle/README.md)** | 1–8 | <img src="docs/games/wordle/tv-night.png" width="220" alt="Wordle on the main screen"> |
 | 帥 | **[Xiangqi](docs/games/xiangqi/README.md)** | 2 | <img src="docs/games/xiangqi/tv-night.png" width="220" alt="Xiangqi on the main screen"> |
 | 🎲 | **[Yahtzee](docs/games/yahtzee/README.md)** | 1–8 | <img src="docs/games/yahtzee/tv-night.png" width="220" alt="Yahtzee on the main screen"> |
-| | 30 Seconds, Mahjong, Solitaire | | Coming soon |
+| | Mahjong, Solitaire | | Coming soon |
 <!-- /games -->
 
 ## Hosting on GitHub Pages
