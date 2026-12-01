@@ -19,6 +19,8 @@ ORDER = [
     ('lingo', 'Lingo'), ('wordle', 'Wordle'), ('wheel-of-fortune', 'Wheel of Fortune'),
     ('millionaire', 'Who Wants to Be a Millionaire'), ('family-feud', 'Family Feud'),
     ('skip-bo', 'Skip-Bo'), ('punchline', 'Punchline'),
+    ('shogi', 'Shogi'), ('thirty-seconds', '30 Seconds'), ('mahjong', 'Mahjong'),
+    ('solitaire', 'Solitaire'),
 ]
 # The lobby and the README list games A to Z ("The" doesn't count).
 sort_key = lambda n: re.sub(r'^the ', '', n.lower())
@@ -37,20 +39,20 @@ ICONS = {
     'mastermind': '🧠', 'clue': '🔎', 'checkers': '⛀', 'hitster': '🎵', 'horse-race': '🏇', 'labyrinth': '🧭',
     'bridge': '🌉', 'rummy': '🃑', 'crazy-eights': '8️⃣', 'old-maid': '👵', 'codenames': '🕵️',
     'lingo': '🟩', 'wordle': '🔠', 'wheel-of-fortune': '🎡', 'millionaire': '💰', 'family-feud': '👪', 'skip-bo': '🔢',
-    'punchline': '🗯️',
+    'punchline': '🗯️', 'shogi': '☗', 'thirty-seconds': '⏱️', 'mahjong': '🀅', 'solitaire': '🂮',
 }
 
 # Lobby sections, in the order they show.
 CATEGORIES = [
-    ('board', 'Board games', ['battleship', 'stratego', 'monopoly', 'catan', 'risk', 'chess', 'xiangqi', 'go', 'checkers',
+    ('board', 'Board games', ['battleship', 'stratego', 'monopoly', 'catan', 'risk', 'chess', 'xiangqi', 'go', 'shogi', 'checkers',
         'backgammon', 'ludo', 'snakes-ladders', 'rolit', 'game-of-life', 'ganzenbord', 'connect-four', 'labyrinth',
         'clue', 'guess-who', 'mastermind']),
-    ('cards', 'Card games', ['uno', 'texas-holdem', 'bridge', 'rummy', 'crazy-eights', 'old-maid', 'card-draft', 'spell-duel', 'skip-bo']),
+    ('cards', 'Card games', ['uno', 'texas-holdem', 'bridge', 'rummy', 'crazy-eights', 'old-maid', 'card-draft', 'spell-duel', 'skip-bo', 'solitaire']),
     ('casino', 'Casino', ['blackjack', 'baccarat', 'roulette', 'picture-poker']),
     ('dice', 'Dice', ['yahtzee', 'liars-dice', 'horse-race']),
-    ('tiles', 'Tiles & words', ['triominos', 'dominoes', 'rummikub', 'scrabble', 'hangman', 'lingo', 'wordle']),
+    ('tiles', 'Tiles & words', ['triominos', 'dominoes', 'rummikub', 'mahjong', 'scrabble', 'hangman', 'lingo', 'wordle']),
     ('party', 'Party & quiz', ['trivia', 'game-show', 'millionaire', 'family-feud', 'wheel-of-fortune', 'codenames',
-        'werewolf', 'bingo', 'hitster', 'punchline', 'rps']),
+        'werewolf', 'bingo', 'hitster', 'punchline', 'thirty-seconds', 'rps']),
 ]
 
 p = 'js/games/index.js'

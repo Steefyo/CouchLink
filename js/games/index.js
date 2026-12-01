@@ -12,6 +12,7 @@
 // The wasm side exports setup / action / public_view / private_view
 // (see rust/core/src/lib.rs); js/logic.js loads it for host.js.
 
+import thirtySeconds from './thirty-seconds.js';
 import baccarat from './baccarat.js';
 import backgammon from './backgammon.js';
 import battleship from './battleship.js';
@@ -52,6 +53,7 @@ import roulette from './roulette.js';
 import rummikub from './rummikub.js';
 import rummy from './rummy.js';
 import scrabble from './scrabble.js';
+import shogi from './shogi.js';
 import skipBo from './skip-bo.js';
 import snakesLadders from './snakes-ladders.js';
 import spellDuel from './spell-duel.js';
@@ -67,14 +69,15 @@ import wordle from './wordle.js';
 import xiangqi from './xiangqi.js';
 import yahtzee from './yahtzee.js';
 
-export const GAMES = [baccarat, backgammon, battleship, bingo, blackjack, bridge, cardDraft, catan, checkers, chess, clue, codenames, connectFour, crazyEights, dominoes, familyFeud, gameOfLife, gameShow, ganzenbord, go, guessWho, hangman, hitster, horseRace, labyrinth, liarsDice, lingo, ludo, mastermind, monopoly, oldMaid, picturePoker, punchline, risk, rps, rolit, roulette, rummikub, rummy, scrabble, skipBo, snakesLadders, spellDuel, stratego, texasHoldem, triominos, trivia, uno, werewolf, wheelOfFortune, millionaire, wordle, xiangqi, yahtzee];
+export const GAMES = [thirtySeconds, baccarat, backgammon, battleship, bingo, blackjack, bridge, cardDraft, catan, checkers, chess, clue, codenames, connectFour, crazyEights, dominoes, familyFeud, gameOfLife, gameShow, ganzenbord, go, guessWho, hangman, hitster, horseRace, labyrinth, liarsDice, lingo, ludo, mastermind, monopoly, oldMaid, picturePoker, punchline, risk, rps, rolit, roulette, rummikub, rummy, scrabble, shogi, skipBo, snakesLadders, spellDuel, stratego, texasHoldem, triominos, trivia, uno, werewolf, wheelOfFortune, millionaire, wordle, xiangqi, yahtzee];
 
 // Shown greyed out in the lobby until they are ported.
-export const COMING_SOON = [];
+export const COMING_SOON = ["Mahjong", "Solitaire"];
 
 export const gameById = (id) => GAMES.find((g) => g.id === id);
 
 export const ICONS = {
+  'thirty-seconds': '⏱️',
   'baccarat': '💎',
   'backgammon': '⚖️',
   'battleship': '🚢',
@@ -103,6 +106,7 @@ export const ICONS = {
   'liars-dice': '🤥',
   'lingo': '🟩',
   'ludo': '🏠',
+  'mahjong': '🀅',
   'mastermind': '🧠',
   'monopoly': '🎩',
   'old-maid': '👵',
@@ -115,8 +119,10 @@ export const ICONS = {
   'rummikub': '🀄',
   'rummy': '🃑',
   'scrabble': '🔤',
+  'shogi': '☗',
   'skip-bo': '🔢',
   'snakes-ladders': '🐍',
+  'solitaire': '🂮',
   'spell-duel': '🪄',
   'stratego': '🎖️',
   'texas-holdem': '♠️',
@@ -131,8 +137,8 @@ export const ICONS = {
   'yahtzee': '🎲',
 };
 export const iconFor = (idOrName) => ICONS[idOrName] || ICONS[NAME_TO_ID[idOrName]] || '🎲';
-const NAME_TO_ID = { "Baccarat": 'baccarat', "Backgammon": 'backgammon', "Battleship": 'battleship', "Bingo": 'bingo', "Blackjack": 'blackjack', "Bridge": 'bridge', "Card Draft": 'card-draft', "Catan": 'catan', "Checkers": 'checkers', "Chess": 'chess', "Clue": 'clue', "Codenames": 'codenames', "Connect 4": 'connect-four', "Crazy Eights": 'crazy-eights', "Dominoes": 'dominoes', "Family Feud": 'family-feud', "The Game of Life": 'game-of-life', "Game Show": 'game-show', "Ganzenbord": 'ganzenbord', "Go": 'go', "Guess Who": 'guess-who', "Hangman": 'hangman', "Hitster": 'hitster', "Horse Race": 'horse-race', "Labyrinth": 'labyrinth', "Liar's Dice": 'liars-dice', "Lingo": 'lingo', "Ludo": 'ludo', "Mastermind": 'mastermind', "Monopoly": 'monopoly', "Old Maid": 'old-maid', "Picture Poker": 'picture-poker', "Punchline": 'punchline', "Risk": 'risk', "Rock Paper Scissors": 'rps', "Rolit": 'rolit', "Roulette": 'roulette', "Rummikub": 'rummikub', "Rummy": 'rummy', "Scrabble": 'scrabble', "Skip-Bo": 'skip-bo', "Snakes & Ladders": 'snakes-ladders', "Spell Duel": 'spell-duel', "Stratego": 'stratego', "Texas Hold'em": 'texas-holdem', "Triominos": 'triominos', "Trivia": 'trivia', "UNO": 'uno', "Werewolf": 'werewolf', "Wheel of Fortune": 'wheel-of-fortune', "Who Wants to Be a Millionaire": 'millionaire', "Wordle": 'wordle', "Xiangqi": 'xiangqi', "Yahtzee": 'yahtzee' };
+const NAME_TO_ID = { "30 Seconds": 'thirty-seconds', "Baccarat": 'baccarat', "Backgammon": 'backgammon', "Battleship": 'battleship', "Bingo": 'bingo', "Blackjack": 'blackjack', "Bridge": 'bridge', "Card Draft": 'card-draft', "Catan": 'catan', "Checkers": 'checkers', "Chess": 'chess', "Clue": 'clue', "Codenames": 'codenames', "Connect 4": 'connect-four', "Crazy Eights": 'crazy-eights', "Dominoes": 'dominoes', "Family Feud": 'family-feud', "The Game of Life": 'game-of-life', "Game Show": 'game-show', "Ganzenbord": 'ganzenbord', "Go": 'go', "Guess Who": 'guess-who', "Hangman": 'hangman', "Hitster": 'hitster', "Horse Race": 'horse-race', "Labyrinth": 'labyrinth', "Liar's Dice": 'liars-dice', "Lingo": 'lingo', "Ludo": 'ludo', "Mahjong": 'mahjong', "Mastermind": 'mastermind', "Monopoly": 'monopoly', "Old Maid": 'old-maid', "Picture Poker": 'picture-poker', "Punchline": 'punchline', "Risk": 'risk', "Rock Paper Scissors": 'rps', "Rolit": 'rolit', "Roulette": 'roulette', "Rummikub": 'rummikub', "Rummy": 'rummy', "Scrabble": 'scrabble', "Shogi": 'shogi', "Skip-Bo": 'skip-bo', "Snakes & Ladders": 'snakes-ladders', "Solitaire": 'solitaire', "Spell Duel": 'spell-duel', "Stratego": 'stratego', "Texas Hold'em": 'texas-holdem', "Triominos": 'triominos', "Trivia": 'trivia', "UNO": 'uno', "Werewolf": 'werewolf', "Wheel of Fortune": 'wheel-of-fortune', "Who Wants to Be a Millionaire": 'millionaire', "Wordle": 'wordle', "Xiangqi": 'xiangqi', "Yahtzee": 'yahtzee' };
 
 /** Lobby sections: [{ id, name, games: [ids or names of games not built yet] }]. */
-export const CATEGORIES = [{"id": "board", "name": "Board games", "games": ["battleship", "stratego", "monopoly", "catan", "risk", "chess", "xiangqi", "go", "checkers", "backgammon", "ludo", "snakes-ladders", "rolit", "game-of-life", "ganzenbord", "connect-four", "labyrinth", "clue", "guess-who", "mastermind"]}, {"id": "cards", "name": "Card games", "games": ["uno", "texas-holdem", "bridge", "rummy", "crazy-eights", "old-maid", "card-draft", "spell-duel", "skip-bo"]}, {"id": "casino", "name": "Casino", "games": ["blackjack", "baccarat", "roulette", "picture-poker"]}, {"id": "dice", "name": "Dice", "games": ["yahtzee", "liars-dice", "horse-race"]}, {"id": "tiles", "name": "Tiles & words", "games": ["triominos", "dominoes", "rummikub", "scrabble", "hangman", "lingo", "wordle"]}, {"id": "party", "name": "Party & quiz", "games": ["trivia", "game-show", "millionaire", "family-feud", "wheel-of-fortune", "codenames", "werewolf", "bingo", "hitster", "punchline", "rps"]}];
+export const CATEGORIES = [{"id": "board", "name": "Board games", "games": ["battleship", "stratego", "monopoly", "catan", "risk", "chess", "xiangqi", "go", "shogi", "checkers", "backgammon", "ludo", "snakes-ladders", "rolit", "game-of-life", "ganzenbord", "connect-four", "labyrinth", "clue", "guess-who", "mastermind"]}, {"id": "cards", "name": "Card games", "games": ["uno", "texas-holdem", "bridge", "rummy", "crazy-eights", "old-maid", "card-draft", "spell-duel", "skip-bo", "solitaire"]}, {"id": "casino", "name": "Casino", "games": ["blackjack", "baccarat", "roulette", "picture-poker"]}, {"id": "dice", "name": "Dice", "games": ["yahtzee", "liars-dice", "horse-race"]}, {"id": "tiles", "name": "Tiles & words", "games": ["triominos", "dominoes", "rummikub", "mahjong", "scrabble", "hangman", "lingo", "wordle"]}, {"id": "party", "name": "Party & quiz", "games": ["trivia", "game-show", "millionaire", "family-feud", "wheel-of-fortune", "codenames", "werewolf", "bingo", "hitster", "punchline", "thirty-seconds", "rps"]}];
 export const categoryOf = (idOrName) => (CATEGORIES.find((c) => c.games.includes(idOrName) || c.games.includes(NAME_TO_ID[idOrName])) || CATEGORIES[0]).id;
