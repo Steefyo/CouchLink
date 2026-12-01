@@ -2,7 +2,7 @@
 
 import { joinRoom, normalizeRoomCode, useLocalTransport, relayConfigured } from './net.js';
 import { gameById } from './games/index.js';
-import { esc, onTap, PLAYER_COLORS, colorById, avatar } from './ui.js';
+import { esc, onTap, PLAYER_COLORS, colorById, avatar, gameShot } from './ui.js';
 import { soundOn, setSound } from './sound.js';
 
 const app = document.getElementById('app');
@@ -45,8 +45,10 @@ let wantOnline = false;
 
 function showJoin(error) {
   wantOnline = false;
-  app.innerHTML = `<form class="ph-join" autocomplete="off">
+  app.innerHTML = `<div class="ph-ambient" aria-hidden="true"><i></i><i></i><i></i></div>
+  <form class="ph-join" autocomplete="off">
     <div class="pj-top">
+      <img class="pj-logo" src="icon.svg" alt="" width="64" height="64">
       <div class="brand big">Couch<b>Link</b></div>
       <p class="muted">The main screen is the table. Your phone is your hand.</p>
     </div>
@@ -60,9 +62,9 @@ function showJoin(error) {
           <input name="name" value="${esc(name)}" maxlength="16" placeholder="Your name" required></span>
       </label>
       ${error ? `<p class="err">${esc(error)}</p>` : ''}
-      <button class="btn primary big">Join the table</button>
+      <button class="btn primary big">Join the table <span aria-hidden="true">→</span></button>
     </div>
-    <p class="muted small center">The code is on the main screen. Scanning its QR code fills it in for you.</p>
+    <p class="muted small center pj-hint"><span aria-hidden="true">📷</span> The code is on the main screen. Scanning its QR code fills it in for you.</p>
   </form>`;
   const form = app.querySelector('form');
   const av = form.querySelector('.pj-av');
@@ -179,7 +181,7 @@ function shell(inner) {
   document.documentElement.style.setProperty('--me-ink', c.ink);
   return `<header class="ph-head">
       <span class="dot"></span><b>${esc(last.me.name)}</b>
-      <span class="muted">${last.screen === 'game' ? esc(last.gameName) : 'Room ' + esc(room)}</span>
+      <span class="muted">${last.screen === 'game' ? esc(last.gameName) : last.screen === 'demo' ? `Demo · ${esc(last.gameName)}` : 'Room ' + esc(room)}</span>
       <button class="menu-btn" data-menu aria-label="Menu">⋯</button>
     </header>
     <main id="screen">${inner}</main>`;
@@ -187,16 +189,25 @@ function shell(inner) {
 
 function render() {
   if (!last) return;
+  if (last.screen !== 'lobby') closeDetail(false);
   if (last.screen === 'game') return renderGame();
+  if (last.screen === 'demo') return renderDemo();
   renderLobby();
 }
 
 let renaming = false;
-const ui = { search: '' };
+// Phone-only picker state: search text, category chip ('all', 'az' or a
+// category id) and the game whose details are open.
+const ui = { search: '', cat: 'all', detail: null };
+
+const fitClass = (g) => (g.ok ? 'ok' : /^Needs/.test(g.why) ? 'need' : 'no');
+const rangeText = (g) => (g.min === g.max ? `${g.min} players` : `${g.min}–${g.max} players`);
+const sortKey = (name) => name.toLowerCase().replace(/^the /, '');
 
 function renderLobby() {
   const L = last;
   const searching = document.activeElement?.classList.contains('pl-search') ? document.activeElement.selectionStart : null;
+  const chipScroll = document.querySelector('.pl-chips')?.scrollLeft || 0;
   const others = L.players.filter((p) => p.pid !== L.me.pid);
   const owner = new Map(L.players.map((p) => [p.color, p]));
   const leader = L.players.find((p) => p.lead);
@@ -207,7 +218,7 @@ function renderLobby() {
         <input name="n" value="${esc(typed ?? L.me.name)}" maxlength="16" required>
         <button class="btn primary">Save</button></form>`
     : `<div class="pl-me">${avatar(L.me.name, L.me.color, 'big')}
-        <div class="pl-me-text"><b>${esc(L.me.name)}</b><span class="muted small">Linked to the main screen · room ${esc(room)}</span></div>
+        <div class="pl-me-text"><b>${esc(L.me.name)}</b><span class="muted small">${L.me.lead ? 'You pick the game' : 'Linked to the main screen'} · room ${esc(room)}</span></div>
         <button class="link" data-rename>Edit</button></div>`;
 
   const swatches = PLAYER_COLORS.map((c) => {
@@ -215,50 +226,77 @@ function renderLobby() {
     const mine = c.id === L.me.color;
     const taken = o && !mine;
     return `<button class="sw ${mine ? 'on' : ''} ${taken ? 'taken' : ''}" style="--c:${c.hex}" data-color="${c.id}"
-      ${taken ? 'disabled' : ''} aria-label="${c.id}${taken ? ` (${esc(o.name)})` : ''}">${taken ? esc(o.name[0]?.toUpperCase() || '') : ''}</button>`;
+      ${taken ? 'disabled' : ''} aria-pressed="${mine}" aria-label="${c.id}${taken ? ` (${esc(o.name)})` : mine ? ' (yours)' : ''}">${taken ? esc(o.name[0]?.toUpperCase() || '') : mine ? '✓' : ''}</button>`;
   }).join('');
 
   const chip = (p) => p.bot
     ? `<span class="pl-chip bot"><span class="av" style="--pc:${colorById(p.color).hex}">🤖</span>${esc(p.name)}${L.me.lead ? `<button class="pl-x" data-rmbot="${p.pid}" aria-label="Remove ${esc(p.name)}">×</button>` : ''}</span>`
-    : `<span class="pl-chip ${p.online ? '' : 'off'}">${avatar(p.name, p.color)}${esc(p.name)}</span>`;
+    : `<span class="pl-chip ${p.online ? '' : 'off'}">${avatar(p.name, p.color)}${esc(p.name)}${p.lead ? ' <i class="pl-crown">★</i>' : ''}</span>`;
   const people = (others.length ? others.map(chip).join('') : '<span class="muted small">Nobody else yet. Scan the main screen, or play against bots.</span>')
     + (L.me.lead && L.canAddBot ? '<button class="pl-chip pl-add" data-addbot>+ Add a bot</button>' : '');
 
-  // Games by category, playable ones first, with a search box on top.
+  // Games by category (or A to Z), playable ones first, with a search box
+  // and category chips on top. A card's Play / Vote button acts at once;
+  // the rest of the card opens its details.
   const q = (ui.search || '').trim().toLowerCase();
   const voting = L.pick === 'vote';
-  const gameBtn = (g) => `<button class="pl-game ${g.ok ? '' : 'wait'} ${voting && L.myVote === g.id ? 'voted' : ''}"
-      ${voting ? `data-vote="${g.id}"` : `data-start="${g.id}"`} ${g.ok ? '' : 'disabled'}>
-      <span class="pl-icon">${g.icon || '🎲'}</span>
-      <span class="pl-game-text"><b>${esc(g.name)}</b><span>${esc(g.blurb)}</span></span>
-      <small>${voting && g.votes ? `<b class="pl-votes">${g.votes} ✓</b> ` : ''}${g.ok ? (g.min === g.max ? `${g.min}p` : `${g.min}–${g.max}p`) : esc(g.why || `Needs ${g.min}`)}${g.bots ? ' · 🤖' : ''}</small>
-    </button>`;
-  const shown = L.games.filter((g) => !q || g.name.toLowerCase().includes(q) || g.blurb.toLowerCase().includes(q));
-  const games = (L.cats || [{ id: null, name: '' }]).map((c) => {
-    const list = shown.filter((g) => !c.id || g.cat === c.id).sort((a, b) => (b.ok - a.ok) || a.name.localeCompare(b.name));
-    return list.length ? `<h4 class="pl-cat">${esc(c.name)}</h4>${list.map(gameBtn).join('')}` : '';
-  }).join('') || '<p class="muted small">No game matches.</p>';
+  const cats = L.cats || [];
+  const card = (g) => `<div class="pl-game cat-${g.cat} ${g.ok ? '' : 'wait'} ${voting && L.myVote === g.id ? 'voted' : ''}">
+      <button class="pl-open" data-open="${g.id}" aria-label="About ${esc(g.name)}">
+        <span class="pl-icon">${g.icon || '🎲'}</span>
+        <span class="pl-game-text"><b>${esc(g.name)}${voting && g.votes ? ` <i class="pl-votes">${g.votes} ✓</i>` : ''}</b>
+          <span>${esc(g.blurb)}</span>
+          <em class="pl-fit ${fitClass(g)}">${g.ok ? '✓ ' : ''}${esc(g.fit || g.why || '')}${g.ok || /^Too many/.test(g.why) ? '' : ` · ${rangeText(g)}`}${g.bots ? ' · 🤖' : ''}</em></span>
+      </button>
+      ${voting
+    ? `<button class="pl-play" data-vote="${g.id}" ${g.ok ? '' : 'disabled'}>${L.myVote === g.id ? '✓ Voted' : 'Vote'}</button>`
+    : !g.ok && g.fill ? `<button class="pl-play fill" data-fillstart="${g.id}" aria-label="Fill with ${g.fill} bot${g.fill === 1 ? '' : 's'} and start">+${g.fill} 🤖</button>`
+      : `<button class="pl-play" data-start="${g.id}" ${g.ok ? '' : 'disabled'}>Play</button>`}
+    </div>`;
+  const shown = L.games.filter((g) => (!q || g.name.toLowerCase().includes(q) || g.blurb.toLowerCase().includes(q))
+    && (ui.cat === 'all' || ui.cat === 'az' || g.cat === ui.cat));
+  const byFit = (a, b) => (b.ok - a.ok) || sortKey(a.name).localeCompare(sortKey(b.name));
+  const games = ui.cat === 'az'
+    ? shown.sort((a, b) => sortKey(a.name).localeCompare(sortKey(b.name))).map(card).join('')
+    : (cats.length ? cats : [{ id: null, name: '' }]).map((c) => {
+      const list = shown.filter((g) => !c.id || g.cat === c.id).sort(byFit);
+      return list.length ? `<h4 class="pl-cat cat-${c.id}"><i></i>${esc(c.name)}<span>${list.length}</span></h4>${list.map(card).join('')}` : '';
+    }).join('');
+  const chips = [{ id: 'all', name: 'All' }, { id: 'az', name: 'A–Z' }, ...cats.map((c) => ({ ...c, cat: true }))]
+    .map((c) => `<button class="pl-catchip ${c.cat ? `cat-${c.id}` : ''} ${ui.cat === c.id ? 'on' : ''}" data-cat="${c.id}">${c.cat ? '<i></i>' : ''}${esc(c.name)}</button>`).join('');
+  const anyBots = L.games.some((g) => g.bots);
+  const pct = L.voters ? Math.round((L.voted / L.voters) * 100) : 0;
 
   app.innerHTML = shell(`<div class="ph-lobby">
     ${meCard}
-    <section><h3 class="pl-h">Your colour</h3><div class="swatches">${swatches}</div></section>
-    <section><h3 class="pl-h">At the table</h3><div class="pl-people">${people}</div></section>
+    <section class="pl-card"><h3 class="pl-h">Your colour</h3><div class="swatches">${swatches}</div></section>
+    <section><h3 class="pl-h">At the table · ${L.players.length}</h3><div class="pl-people">${people}</div></section>
     ${L.me.lead ? `<div class="pl-mode"><button class="${voting ? '' : 'on'}" data-pickmode="lead">I pick</button><button class="${voting ? 'on' : ''}" data-pickmode="vote">Everyone votes</button></div>` : ''}
-    ${voting ? `<div class="pill">${L.myVote ? `You voted · ${L.voted} of ${L.voters} in` : 'Tap the game you want to play'}${L.me.lead && L.voted ? ' <button class="link" data-start="*vote*">Start the winner now</button>' : ''}</div>` : ''}
+    ${voting ? `<div class="pl-voting"><div class="pl-bar"><i style="width:${pct}%"></i></div>
+        <span>${L.myVote ? 'You voted' : 'Tap Vote on the game you want'} · <b>${L.voted} of ${L.voters}</b> in</span>
+        ${L.me.lead && L.voted ? '<button class="link" data-start="*vote*">Start the winner now</button>' : ''}</div>` : ''}
     ${L.me.lead || voting
-      ? `<section><h3 class="pl-h">${voting ? 'Vote for a game' : 'Pick a game'}</h3>
-          <input class="pl-search" type="search" placeholder="Search ${L.games.length} games" value="${esc(ui.search || '')}" autocomplete="off">
-          <div class="ph-games">${games}</div></section>`
-      : `<div class="pl-wait"><span class="pl-dots"><i></i><i></i><i></i></span>
+    ? `<section class="pl-picker"><div class="pl-pick-head"><h3 class="pl-h">${voting ? 'Vote for a game' : 'Pick a game'}</h3>
+          ${L.me.lead && anyBots ? '<button class="pl-shuffle" data-demo-all>▶ Watch a demo</button>' : ''}</div>
+          <label class="pl-searchbox"><span aria-hidden="true">⌕</span><input class="pl-search" type="search" placeholder="Search ${L.games.length} games" value="${esc(ui.search || '')}" autocomplete="off"></label>
+          <div class="pl-chips">${chips}</div>
+          <div class="ph-games">${games || '<p class="muted small center">No game matches.</p>'}</div></section>`
+    : `<div class="pl-wait"><span class="pl-dots"><i></i><i></i><i></i></span>
           <b>${esc(leader?.name || 'The first player')} is picking a game</b>
           <span class="muted small">Keep an eye on the main screen</span></div>`}
   </div>`);
   bindShell();
   const scr = document.getElementById('screen');
+  const chipRow = scr.querySelector('.pl-chips');
+  if (chipRow) chipRow.scrollLeft = chipScroll;
   onTap(scr, '[data-start]', (b) => send({ t: 'start', gameId: b.dataset.start }));
   onTap(scr, '[data-color]', (b) => send({ t: 'color', color: b.dataset.color }));
   onTap(scr, '[data-addbot]', () => send({ t: 'addbot' }));
   onTap(scr, '[data-vote]', (b) => send({ t: 'vote', gameId: b.dataset.vote }));
+  onTap(scr, '[data-fillstart]', (b) => send({ t: 'fillstart', gameId: b.dataset.fillstart }));
+  onTap(scr, '[data-open]', (b) => openDetail(b.dataset.open));
+  onTap(scr, '[data-cat]', (b) => { ui.cat = b.dataset.cat; renderLobby(); });
+  onTap(scr, '[data-demo-all]', () => send({ t: 'demo', mode: 'shuffle' }));
   onTap(scr, '[data-pickmode]', (b) => { if ((b.dataset.pickmode === 'vote') !== voting) send({ t: 'pickmode' }); });
   const search = scr.querySelector('.pl-search');
   if (searching != null && search) { search.focus(); search.setSelectionRange(searching, searching); }
@@ -280,6 +318,90 @@ function renderLobby() {
     if (n) { name = n; idStore.setItem('couchlink-name', name); send({ t: 'rename', name }); }
     renderLobby();
   });
+  renderDetail();
+}
+
+// A game's details: the main screen's look, how it fits the table, and the
+// buttons to play it, vote for it or watch bots play it on the main screen.
+function openDetail(id) {
+  ui.detail = id;
+  if (last?.me.lead) send({ t: 'peek', gameId: id });
+  renderDetail();
+}
+
+function closeDetail(tell = true) {
+  if (!ui.detail) return;
+  ui.detail = null;
+  if (tell && last?.me.lead) send({ t: 'peek', gameId: null });
+  document.querySelector('.pl-sheet')?.remove();
+}
+
+/** A screenshot of the game on the main screen, or its icon when there is none. */
+function shotHtml(id, icon, onReady) {
+  const src = gameShot(id, onReady);
+  return src ? `<img src="${src}" alt="" decoding="async">` : `<span class="pd-ic">${icon || '🎲'}</span>`;
+}
+
+function renderDetail() {
+  const g = ui.detail && last?.screen === 'lobby' && last.games.find((x) => x.id === ui.detail);
+  let sheet = document.querySelector('.pl-sheet');
+  if (!g) { sheet?.remove(); return; }
+  const L = last;
+  const voting = L.pick === 'vote';
+  const cat = L.cats?.find((c) => c.id === g.cat)?.name || '';
+  const html = `<div class="sheet-card pd-card cat-${g.cat}" role="dialog" aria-label="${esc(g.name)}">
+    <div class="pd-shot">${shotHtml(g.id, g.icon, () => renderDetail())}</div>
+    <div class="pd-head"><span class="pl-icon">${g.icon || '🎲'}</span>
+      <div><h2>${esc(g.name)}</h2><span class="muted small">${esc(cat)} · ${rangeText(g)}${g.bots ? ' · 🤖 bots can play' : ''}</span></div></div>
+    <p class="pd-blurb">${esc(g.blurb)}</p>
+    <div class="pl-fit pd-fit ${fitClass(g)}">${g.ok ? '✓ ' : ''}${esc(g.fit || g.why || '')}</div>
+    ${voting
+    ? `<button class="btn primary big" data-vote="${g.id}" ${g.ok ? '' : 'disabled'}>${L.myVote === g.id ? '✓ Voted · tap to take back' : `Vote for ${esc(g.name)}`}</button>`
+    : L.me.lead && g.fill ? `<button class="btn primary big" data-fillstart="${g.id}">🤖 Fill with ${g.fill} bot${g.fill === 1 ? '' : 's'} &amp; start</button>`
+      : L.me.lead ? `<button class="btn primary big" data-start="${g.id}" ${g.ok ? '' : 'disabled'}>Play ${esc(g.name)}</button>` : ''}
+    ${L.me.lead && g.bots ? `<button class="btn big" data-demo-id="${g.id}">▶ Watch a demo</button>
+      <p class="muted small center pd-note">Bots play ${esc(g.name)} on the main screen, game after game.</p>` : ''}
+    <button class="btn ghost" data-close>Close</button>
+  </div>`;
+  if (!sheet) {
+    sheet = document.createElement('div');
+    sheet.className = 'sheet pl-sheet';
+    document.body.append(sheet);
+    sheet.addEventListener('click', (e) => { if (e.target === sheet) closeDetail(); });
+    onTap(sheet, '[data-close]', () => closeDetail());
+    onTap(sheet, '[data-start]', (b) => send({ t: 'start', gameId: b.dataset.start }));
+    onTap(sheet, '[data-fillstart]', (b) => send({ t: 'fillstart', gameId: b.dataset.fillstart }));
+    onTap(sheet, '[data-vote]', (b) => { send({ t: 'vote', gameId: b.dataset.vote }); closeDetail(); });
+    onTap(sheet, '[data-demo-id]', (b) => { send({ t: 'demo', gameId: b.dataset.demoId, mode: 'loop' }); closeDetail(false); });
+  }
+  if (sheet._html !== html) { sheet.innerHTML = html; sheet._html = html; }
+}
+
+// During a demo the phones show what the main screen is playing; the lead
+// phone steers it, or turns it into a real game.
+function renderDemo() {
+  const L = last;
+  const loop = L.mode === 'loop';
+  const leader = L.players.find((p) => p.lead);
+  app.innerHTML = shell(`<div class="pl-demo cat-${L.cat}">
+    <div class="pd-shot">${shotHtml(L.gameId, L.icon, () => last?.screen === 'demo' && renderDemo())}<span class="pd-live"><i></i>Demo on the main screen</span></div>
+    <div class="pd-head"><span class="pl-icon">${L.icon || '🎲'}</span>
+      <div><h2>${esc(L.gameName)}</h2><span class="muted small">${loop ? `Loop this game · game ${L.round}` : 'Shuffle · a new game each time'}</span></div></div>
+    <p class="pd-blurb">${esc(L.blurb || '')}</p>
+    ${L.me.lead ? `
+      <button class="btn primary big" data-start="${L.gameId}" ${L.ok ? '' : 'disabled'}>Play ${esc(L.gameName)} for real</button>
+      ${L.ok ? '' : `<p class="pl-fit pd-fit ${/^Needs/.test(L.why) ? 'need' : 'no'}">${esc(L.why)}</p>`}
+      <div class="pl-mode"><button class="${loop ? '' : 'on'}" data-demomode="shuffle">⤮ Shuffle</button><button class="${loop ? 'on' : ''}" data-demomode="loop">↻ Loop this game</button></div>
+      <div class="pd-row"><button class="btn" data-demo-again>${loop ? '↻ Replay' : 'Next game ›'}</button><button class="btn" data-lobby>■ Stop demo</button></div>`
+    : `<div class="pl-wait"><span class="pl-dots"><i></i><i></i><i></i></span>
+        <b>Bots are playing a demo</b><span class="muted small">${esc(leader?.name || 'The lead player')} can stop it and start a game</span></div>`}
+  </div>`);
+  bindShell();
+  const scr = document.getElementById('screen');
+  onTap(scr, '[data-start]', (b) => send({ t: 'start', gameId: b.dataset.start }));
+  onTap(scr, '[data-demomode]', (b) => send({ t: 'demomode', mode: b.dataset.demomode }));
+  onTap(scr, '[data-demo-again]', () => send(loop ? { t: 'demo', gameId: L.gameId, mode: 'loop' } : { t: 'demo', mode: 'shuffle' }));
+  onTap(scr, '[data-lobby]', () => send({ t: 'lobby' }));
 }
 
 function renderGame() {
@@ -304,6 +426,7 @@ function openMenu() {
     <button class="btn" data-m="sound">${soundOn() ? 'Sound off' : 'Sound on'}</button>
     <button class="btn" data-m="theme">${window.couchlinkTheme?.get() === 'night' ? 'Day mode' : 'Night mode'}</button>
     ${L.me.lead && L.screen === 'game' ? '<button class="btn" data-m="lobby">Back to lobby</button>' : ''}
+    ${L.me.lead && L.screen === 'demo' ? '<button class="btn" data-m="lobby">Stop the demo</button>' : ''}
     <button class="btn" data-m="leave">Leave room</button>
     <button class="btn ghost" data-m="close">Close</button>
     <p class="muted small center" data-route></p></div>`;
@@ -329,6 +452,9 @@ function openMenu() {
   });
   sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.remove(); });
 }
+
+// The game previews follow Day / Night.
+window.couchlinkTheme?.onChange(() => { if (last && last.screen !== 'game') render(); });
 
 // ------------------------------------------------------------------- boot
 

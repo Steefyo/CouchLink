@@ -101,8 +101,12 @@ const seatsOnTV = (s) => s.tv.eval(`[...document.querySelectorAll('.lb-seat:not(
   const s = await startSession({ players: 3 });
   try {
     const [ann] = s.phones;
-    assert.ok(await s.tv.eval(`document.querySelector('[data-start="battleship"]').disabled`));
-    assert.match(await s.tv.eval(`document.querySelector('[data-start="battleship"]').innerText`), /max 2|too many players/i);
+    assert.ok(await s.tv.eval(`document.querySelector('[data-game="battleship"]').classList.contains('wait')`));
+    assert.match(await s.tv.eval(`document.querySelector('[data-game="battleship"]').innerText`), /max 2|too many players/i);
+    // The preview on the main screen can't start it either.
+    await s.tv.click('[data-pick="battleship"]');
+    assert.ok(await s.tv.eval(`document.querySelector('.lb-hero [data-start="battleship"]').disabled`));
+    assert.match(await s.tv.eval(`document.querySelector('.lb-hero').textContent`), /Too many players \(max 2\)/);
     assert.ok(await ann.eval(`document.querySelector('[data-start="battleship"]').disabled`));
     await ann.eval(`document.querySelector('[data-start="battleship"]').disabled = false; document.querySelector('[data-start="battleship"]').click()`);
     await s.sleep(800);
@@ -121,12 +125,41 @@ const seatsOnTV = (s) => s.tv.eval(`[...document.querySelectorAll('.lb-seat:not(
     await ben.until(`document.querySelector('[data-vote="chess"]')`);
     await ann.click('[data-vote="chess"]:not([disabled])');
     await s.tv.until(`document.body.innerText.includes('1 of 2 voted')`);
-    await s.tv.until(`document.querySelectorAll('[data-start="chess"] .lb-vote').length === 1`);
+    await s.tv.until(`document.querySelectorAll('[data-game="chess"] .lb-vote').length === 1`);
+    await s.tv.until(`document.querySelector('[data-hero="chess"]')?.textContent.includes('Leading the vote')`);
     await ben.click('[data-vote="chess"]:not([disabled])');
     await s.tv.until(`!document.querySelector('.lb') && document.querySelector('.brand .muted')?.textContent.includes('Chess')`);
     await ann.click('[data-menu]');
     assert.ok(await ann.eval(`!!document.querySelector('[data-m="sound"]')`), 'sound switch in the menu');
     console.log('voting: ok');
+  } finally {
+    await s.close();
+  }
+}
+// 7. Too few people: "Fill with bots & start" adds just enough bots (Bridge
+//    seats exactly 4) and starts, from the lead phone or the main screen.
+{
+  const s = await startSession({ players: 2 });
+  try {
+    const [ann, ben] = s.phones;
+    assert.ok(!(await ben.eval(`!!document.querySelector('[data-fillstart]')`)), 'only the lead phone can fill');
+    assert.equal(await ann.eval(`!!document.querySelector('[data-fillstart="battleship"]')`), false, 'Battleship fits already');
+    await ann.click('[data-open="bridge"]');
+    assert.match(await ann.eval(`document.querySelector('.pl-sheet [data-fillstart="bridge"]').textContent`), /Fill with 2 bots/);
+    await ann.click('.pl-sheet [data-fillstart="bridge"]');
+    await s.tv.until(`document.querySelector('.brand .muted')?.textContent.includes('Bridge')`);
+    assert.equal(await s.tv.eval(`JSON.parse(sessionStorage.getItem('couchlink-host')).players.filter((p) => p.bot).length`), 2, 'two bots added');
+    console.log('fill with bots from the phone: ok');
+    await ann.click('[data-menu]');
+    await ann.click('[data-m="lobby"]');
+    await s.tv.until(`document.querySelector('.lb')`);
+    // Now with the bots seated, Mahjong (exactly 4) fits; back to 2 people for the main screen.
+    for (const b of await s.tv.eval(`[...document.querySelectorAll('[data-kick]')].map((x) => x.dataset.kick)`)) await s.tv.click(`[data-kick="${b}"]`);
+    await s.tv.until(`document.querySelectorAll('.lb-seat.bot').length === 0`);
+    await s.tv.click('[data-pick="mahjong"]');
+    await s.tv.click('.lb-hero [data-fillstart="mahjong"]');
+    await s.tv.until(`document.querySelector('.brand .muted')?.textContent.includes('Mahjong')`);
+    console.log('fill with bots from the main screen: ok');
   } finally {
     await s.close();
   }

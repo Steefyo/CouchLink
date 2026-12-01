@@ -6,7 +6,7 @@ Open CouchLink on a TV or laptop, scan the QR code with your phones, and play. P
 
 | The main screen | Your phone |
 | --- | --- |
-| <img src="docs/lobby/tv-night.png" alt="The main screen lobby: join code, seats and games" width="560"> | <img src="docs/lobby/phone-join-day.png" alt="Joining from a phone" width="150"> <img src="docs/lobby/phone-lead-day.png" alt="The phone lobby, picking a game" width="150"> |
+| <img src="docs/lobby/tv-night.png" alt="The main screen lobby: join code, seats, a preview of the selected game and every game" width="560"> | <img src="docs/lobby/phone-join-night.png" alt="Joining from a phone" width="150"> <img src="docs/lobby/phone-pick-day.png" alt="The lead phone picking a game" width="150"> |
 
 Every screen has a Day and a Night mode.
 
@@ -14,11 +14,22 @@ Every screen has a Day and a Night mode.
 
 1. On the main screen: open [steefyo.github.io/CouchLink](https://steefyo.github.io/CouchLink/) and pick **Host on this screen**.
 2. On each phone: scan the QR code, or open the site and type the 4-letter room code.
-3. The first phone to join picks the game.
+3. The first phone to join picks the game: tap **Play** on a game, or tap the game itself for its details. Switch to **Everyone votes** to let the table decide; the most-voted game starts once every phone has voted.
+
+The main screen previews the game being looked at, with its blurb and whether it fits the table ("Fits your 4 players", "Needs 1 more"). A game short of players offers **Fill with bots & start**. With a mouse or keyboard you can browse on the main screen too: arrow keys move through the games, Enter previews one, D starts its demo and / searches.
 
 Phones that drop out (screen lock, refresh) rejoin as the same player automatically.
 
-No one around? Add bots from the lobby to play alone, or press **Watch a demo** on the main screen: bots play game after game until a phone joins.
+No one around? Add bots from the lobby to play alone, or watch a demo, where bots play on the main screen until someone new joins:
+
+- **Watch a demo** in the main screen's header (or on the lead phone) shuffles through every game that has bots.
+- **▶ Demo** on a game's card (hover it, or press D on it) and **Watch a demo** in a game's details on the lead phone loop that one game, with new bots each round.
+- The demo bar switches between **Shuffle** and **Loop**, has **Next game** or **Replay**, a menu to jump to another game, and **Stop demo**.
+- `host.html?demo=<game-id>` (e.g. `?demo=chess`) opens straight into a looping demo of that game; `?demo=1` starts the shuffle.
+
+| An empty table | A demo |
+| --- | --- |
+| <img src="docs/lobby/tv-empty-day.png" alt="The main screen waiting for phones, with a big join code" width="420"> | <img src="docs/lobby/tv-demo-night.png" alt="A demo of UNO with the demo bar on top" width="420"> |
 
 ## Games
 
