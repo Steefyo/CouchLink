@@ -140,6 +140,8 @@ h2, h3 { font-family: var(--display); margin: 0; }
 /* --------------------------------------------------------------------- TV */
 
 body.tv { font-size: clamp(14px, 1.1vw, 30px); min-height: 100vh; overflow: hidden; }
+/* In a game the text follows the same scale as rem (14px at 1280×720), not the width alone. */
+html.tv-scale body.tv { font-size: .88rem; }
 .tv .btn { background: transparent; }
 .tv-head { display: flex; align-items: center; gap: 1.5rem; padding: 1.4rem 2.5rem; }
 .tv-head .brand { font-size: 1.6rem; margin-right: auto; }

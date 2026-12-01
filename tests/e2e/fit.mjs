@@ -30,6 +30,8 @@ const MEASURE = `(() => {
     if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity === 0) continue;
     // A box that crops on purpose (a log that drops old lines) carries data-fit-ok.
     if (el.closest('[data-fit-ok]')) continue;
+    // Things in motion (a falling disc, confetti) are meant to cross edges.
+    if (el.getAnimations().some((a) => a.playState === 'running')) continue;
     // Spinning things (a roulette wheel) have a larger box than they look; skip them.
     let p = el, skip = false;
     for (; p && p !== root; p = p.parentElement) {
