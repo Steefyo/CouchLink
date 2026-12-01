@@ -838,6 +838,13 @@ window.couchlinkTheme?.onChange(() => { if (S.screen !== 'game' && shellKind ===
 
 // For tests and links: a demo of one game (mode 'loop' by default, or 'shuffle'),
 // or a shuffle of all games without an id. A game without bots ends the demo.
+// Games that measure the window (card sizes, boards) redraw when it changes size.
+let resizeTimer = 0;
+addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { if (S.screen === 'game') renderTV(); }, 150);
+});
+
 window.couchlinkDemo = (id, mode) => {
   if (!startDemo(id || null, mode || (id ? 'loop' : 'shuffle')) && S.demo) toLobby();
   update();
