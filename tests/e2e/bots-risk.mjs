@@ -57,10 +57,12 @@ async function myTurn() {
     await ann.until(`document.querySelector('.rsk-phone h2')?.textContent.startsWith('Attack')`);
     if (!(await pickRow('.rsk-row[data-t]'))) break;
     if (!(await pickRow('.rsk-row[data-to]', false))) break;
+    const seqBefore = await tv.eval(`document.querySelector('.rsk-battle[data-seq]')?.dataset.seq || ''`);
     await ann.click('[data-a="roll"]');
-    await tv.until(`document.querySelector('.rsk-battle.pending')`);
-    // Nobody taps on a phone: the bot's defence comes from the main screen.
-    await tv.until(`!document.querySelector('.rsk-battle.pending')`, 8000);
+    // Nobody taps on a phone: the bot's defence comes from the main screen. The
+    // "waiting for the defender" state can be too short to see, so wait for the
+    // new battle's result instead.
+    await tv.until(`(document.querySelector('.rsk-battle[data-seq]')?.dataset.seq || '') !== ${JSON.stringify(seqBefore)}`, 10000);
     botDefences++;
     battles++;
     log(`a bot defended (${botDefences})`);
