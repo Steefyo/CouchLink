@@ -74,9 +74,9 @@
 
 /* -------------------------------------------------------------------- TV */
 
-.go-tv { height: 100%; display: flex; align-items: center; justify-content: center; gap: 3.2vw; padding: 2.5vh 3vw; background: var(--go-room); }
-.go-board-wrap { position: relative; width: min(calc(100vh - 7.5rem), 56vw); flex: none; filter: drop-shadow(0 .6rem 1.4rem var(--go-shadow)); }
-.go-side { width: min(30em, 34vw); display: flex; flex-direction: column; gap: 1em; }
+.go-tv { height: 100%; container-type: size; font-size: .88rem; display: flex; align-items: center; justify-content: center; gap: 2.56rem; padding: 1.125rem 2.4rem; background: var(--go-room); }
+.go-board-wrap { position: relative; width: min(calc(100cqh - 2.25rem), 44.8rem); flex: none; filter: drop-shadow(0 .6rem 1.4rem var(--go-shadow)); }
+.go-side { width: min(30em, 27.2rem); display: flex; flex-direction: column; gap: 1em; }
 .go-head h2 { font-size: 2.1em; line-height: 1.15; }
 .go-head p { margin: .35em 0 0; font-size: 1.15em; color: var(--muted); }
 .go-head.fresh h2 { animation: go-in .4s ease-out both; }
@@ -84,32 +84,32 @@
 .go-win b { color: var(--pc); }
 @keyframes go-in { from { opacity: 0; transform: translateY(.4em); } to { opacity: 1; transform: none; } }
 
-.go-card { display: flex; align-items: center; gap: .9em; background: var(--surface); border-radius: 16px; padding: .85em 1.1em; box-shadow: var(--shadow); border: 2px solid transparent; border-left: 6px solid var(--pc); position: relative; }
-.go-card.turn { border-color: var(--pc); border-left-width: 6px; }
+.go-card { display: flex; align-items: center; gap: .9em; background: var(--surface); border-radius: 1rem; padding: .85em 1.1em; box-shadow: var(--shadow); border: .125rem solid transparent; border-left: .375rem solid var(--pc); position: relative; }
+.go-card.turn { border-color: var(--pc); border-left-width: .375rem; }
 .go-card .go-ic.big { width: 2.8em; height: 2.8em; }
 .go-who { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .go-who b { font-size: 1.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .go-who small { color: var(--muted); font-size: .95em; }
 .go-caps { display: flex; flex-direction: column; align-items: center; }
 .go-caps b { font-family: var(--display); font-size: 1.9em; line-height: 1; }
-.go-caps small { color: var(--muted); font-size: .8em; }
-.go-tag { position: absolute; top: -.75em; right: 1em; font-size: .8em; font-weight: 700; padding: .2em .7em; border-radius: 999px; background: var(--surface-2); color: var(--muted); letter-spacing: .02em; }
+.go-caps small { color: var(--muted); font-size: .88em; }
+.go-tag { position: absolute; top: -.75em; right: 1em; font-size: .88em; font-weight: 700; padding: .2em .7em; border-radius: 999px; background: var(--surface-2); color: var(--muted); letter-spacing: .02em; }
 .go-tag.on { background: var(--pc); color: #fff; }
 .go-tag.ok { background: var(--go-ok-soft); color: var(--go-ok); }
-.go-note { color: var(--muted); font-size: 1em; line-height: 1.45; background: var(--surface); border-radius: 14px; padding: .9em 1.1em; }
+.go-note { color: var(--muted); font-size: 1em; line-height: 1.45; background: var(--surface); border-radius: .875rem; padding: .9em 1.1em; }
 .go-foot { color: var(--muted); font-size: .95em; }
 .go-side .go-foot { margin-top: .3em; }
 
-.go-score { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); font-size: 1.05em; }
+.go-score { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: .875rem; overflow: hidden; box-shadow: var(--shadow); font-size: 1.05em; }
 .go-score th, .go-score td { padding: .45em .9em; text-align: right; font-variant-numeric: tabular-nums; }
 .go-score th { text-align: left; color: var(--muted); font-weight: 600; }
 .go-score thead td { font-weight: 700; }
 .go-score thead td span { margin-left: .35em; vertical-align: middle; }
 .go-score tbody tr + tr td, .go-score tbody tr + tr th { border-top: 1px solid var(--line); }
-.go-score tfoot td, .go-score tfoot th { border-top: 2px solid var(--line); font-family: var(--display); font-size: 1.25em; color: var(--text); }
+.go-score tfoot td, .go-score tfoot th { border-top: .125rem solid var(--line); font-family: var(--display); font-size: 1.25em; color: var(--text); }
 
 .go-burst { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: .2em;
-  background: var(--surface); color: var(--text); border-radius: 22px; padding: .7em 1.6em; box-shadow: var(--shadow); border: 3px solid var(--pc);
+  background: var(--surface); color: var(--text); border-radius: 1.375rem; padding: .7em 1.6em; box-shadow: var(--shadow); border: .188rem solid var(--pc);
   animation: go-burst 2.8s ease-out .5s both; pointer-events: none; white-space: nowrap; }
 .go-burst b { font-family: var(--display); font-size: 4.2em; line-height: 1; color: var(--pc); }
 .go-burst span { font-size: 1.2em; font-weight: 600; }

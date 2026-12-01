@@ -306,7 +306,9 @@ function boardSvg(v) {
     if (q.lane && !lanesDone.has(q.lane)) {
       lanesDone.add(q.lane);
       const below = [2, 4, 6].includes(q.lane);
-      labels.push(`<text x="${q.x - 16}" y="${q.y + (below ? 36 : -28)}" class="gl-lanelab l${q.lane}">${esc(v.lanes[q.lane])}</text>`);
+      // Kept inside the board, so a lane at the top or bottom edge keeps its whole label.
+      const ly = Math.min(H - 8, Math.max(20, q.y + (below ? 36 : -28)));
+      labels.push(`<text x="${q.x - 16}" y="${ly}" class="gl-lanelab l${q.lane}">${esc(v.lanes[q.lane])}</text>`);
     }
   }
   return `<svg viewBox="0 0 ${W} ${H}" class="gl-board-svg">

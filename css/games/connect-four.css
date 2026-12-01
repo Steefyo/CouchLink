@@ -113,16 +113,16 @@
 /* --------------------------------------------------------------------- TV */
 
 .c4-tv {
-  height: 100%; display: flex; gap: 3vw; align-items: center; justify-content: center;
-  padding: 2vh 3vw 3.5vh; background: var(--c4-stage); color: var(--text);
+  height: 100%; container-type: size; font-size: .88rem; display: flex; gap: 2.4rem; align-items: center; justify-content: center;
+  padding: .9rem 2.4rem 1.575rem; background: var(--c4-stage); color: var(--text);
 }
 .c4-stage { flex: none; display: flex; flex-direction: column; align-items: center; gap: 1.1rem; }
 .c4-wrap {
-  position: relative; width: min(calc((100vh - 15rem) * 7 / 6), 56vw);
-  font-size: clamp(12px, 1.05vw, 30px);
+  position: relative; width: min(calc((100cqh - 5.8rem) * 7 / 6), 44.8rem);
+  font-size: .84rem;
 }
 .c4-head {
-  display: flex; align-items: center; gap: .55em; font-size: clamp(1.2rem, 1.9vw, 2.6rem); min-height: 2.2em;
+  display: flex; align-items: center; gap: .55em; font-size: 1.52rem; min-height: 2.2em;
   font-family: var(--display); padding: .25em .9em; border-radius: 999px;
 }
 .c4-head .c4-disc { width: 1.4em; height: 1.4em; flex: none; }
@@ -135,7 +135,7 @@
 @keyframes c4-win-in { from { opacity: 0; transform: scale(.5) translateY(.6em); } }
 
 .c4-veil {
-  position: absolute; inset: 8% 10% 12%; border-radius: 1.2em; background: var(--c4-veil); backdrop-filter: blur(2px); z-index: 6;
+  position: absolute; inset: 8% 10% 12%; border-radius: 1.2em; background: var(--c4-veil); backdrop-filter: blur(.125rem); z-index: 6;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .8em; text-align: center; padding: 1.5em;
   box-shadow: 0 1em 2em var(--c4-shade);
 }
@@ -144,7 +144,7 @@
 .c4-optlist { display: flex; gap: 1.6em; font-size: 1.3em; }
 
 .c4-side {
-  width: min(22rem, 27vw); align-self: stretch; max-height: 100%; background: var(--surface); border-radius: 1.2em;
+  width: 21.6rem; align-self: stretch; max-height: 100%; background: var(--surface); border-radius: 1.2em;
   padding: 1.4em 1.5em; display: flex; flex-direction: column; gap: .8em; box-shadow: var(--shadow); color: var(--text);
 }
 .c4-lab { color: var(--muted); font-size: .95em; font-weight: 600; letter-spacing: .02em; }
@@ -153,12 +153,12 @@
 .c4-seats { display: flex; flex-direction: column; gap: .45em; }
 .c4-seat {
   display: flex; align-items: center; gap: .7em; padding: .55em .75em; border-radius: .8em; font-size: 1.15em;
-  border: 2px solid transparent;
+  border: .125rem solid transparent;
 }
 .c4-seat > .c4-disc { width: 1.7em; height: 1.7em; flex: none; }
 .c4-seat .who { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
 .c4-seat .who b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.c4-seat .who small { color: var(--muted); font-size: .72em; }
+.c4-seat .who small { color: var(--muted); font-size: .78em; }
 .c4-seat .n { margin-left: auto; font-family: var(--display); font-size: 1.5em; font-variant-numeric: tabular-nums; }
 .c4-seat.turn { border-color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent); }
 .c4-seat.won { background: color-mix(in srgb, var(--c) 24%, transparent); border-color: var(--c); }
