@@ -37,6 +37,9 @@ jobs:
         with:
           tool: wasm-bindgen-cli@0.2.130
 
+      - name: Check games don't share CSS class prefixes
+        run: node tests/css-prefixes.mjs
+
       - name: Test the rules
         run: cargo test --manifest-path rust/Cargo.toml --workspace
 
