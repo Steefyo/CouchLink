@@ -411,6 +411,66 @@ function demoTick() {
 
 let botTimer = null;
 let botCursor = 0;
+const BOT_SETTLE_MAX_MS = 12000; // the longest a bot waits for the main screen to finish animating
+const BOT_READ_MS = 450; // and the pause after the last animation, so people can read the result
+// For tests: bot moves made, how many waited for animations, and how many gave up waiting.
+window.couchlinkBotStats = { moves: 0, waited: 0, capped: 0 };
+
+// Is the main screen still showing the last move? Running animations with an
+// end (a card flip, a sliding piece, a staggered reveal still in its delay)
+// count; endless decorative loops don't, and neither do clocks (anything
+// inside [data-clock]: bots act while a countdown runs). A game can also mark
+// an element data-busy while it animates.
+// Games also animate from JS (a pawn hopping square by square, a wheel spun
+// with requestAnimationFrame). While a game draws the main screen, the short
+// timers and frames it schedules, and the ones those schedule in turn, are
+// tracked; until they have run, the screen counts as busy.
+const ANIM_TIMER_MAX_MS = 8000; // longer timers are clocks or reminders, not animation
+const animTimers = new Map(); // timer id -> when it fires
+const animFrames = new Set();
+const realTimeout = window.setTimeout.bind(window);
+const realClearTimeout = window.clearTimeout.bind(window);
+const realFrame = window.requestAnimationFrame.bind(window);
+const realCancelFrame = window.cancelAnimationFrame.bind(window);
+let tracking = 0;
+function trackAnimations(fn) {
+  if (tracking++ === 0) {
+    window.setTimeout = (cb, ms = 0, ...rest) => {
+      if (typeof cb !== 'function' || ms > ANIM_TIMER_MAX_MS) return realTimeout(cb, ms, ...rest);
+      const id = realTimeout((...a) => { animTimers.delete(id); trackAnimations(() => cb(...a)); }, ms, ...rest);
+      animTimers.set(id, Date.now() + ms);
+      return id;
+    };
+    window.clearTimeout = (id) => { animTimers.delete(id); realClearTimeout(id); };
+    window.requestAnimationFrame = (cb) => {
+      const id = realFrame((t) => { animFrames.delete(id); trackAnimations(() => cb(t)); });
+      animFrames.add(id);
+      return id;
+    };
+    window.cancelAnimationFrame = (id) => { animFrames.delete(id); realCancelFrame(id); };
+  }
+  try { return fn(); } finally {
+    if (--tracking === 0) {
+      window.setTimeout = realTimeout;
+      window.requestAnimationFrame = realFrame;
+      // clearTimeout / cancelAnimationFrame stay wrapped: a game may cancel a tracked one later.
+    }
+  }
+}
+function jsBusy() {
+  const now = Date.now();
+  for (const [id, at] of animTimers) if (at + 50 < now) animTimers.delete(id); // fired or lost
+  return animTimers.size > 0 || animFrames.size > 0;
+}
+
+function tableBusy() {
+  const t = document.getElementById('table');
+  if (!t || document.hidden) return false;
+  if (t.querySelector('[data-busy]') || jsBusy()) return true;
+  return t.getAnimations({ subtree: true }).some((a) => a.playState === 'running'
+    && Number.isFinite(a.effect?.getComputedTiming?.().endTime ?? Infinity)
+    && !a.effect?.target?.closest?.('[data-clock]'));
+}
 
 function scheduleBots() {
   // Keep a pending tick: restarting it on every update would let a phone
@@ -420,9 +480,18 @@ function scheduleBots() {
   const L = logicFor(S.gameId);
   const bots = S.players.filter((p) => p.bot && inGame(p.pid));
   if (!L?.hasBots || !bots.length) return;
-  botTimer = setTimeout(() => {
+  const delay = gameById(S.gameId)?.botDelay ?? BOT_DELAY_MS;
+  const armed = Date.now();
+  let sawBusy = false;
+  botTimer = setTimeout(function tick() {
     botTimer = null;
     if (S.screen !== 'game' || !logicFor(S.gameId)) return;
+    // Let the last move finish on the main screen before the next one starts.
+    const stats = window.couchlinkBotStats;
+    if (Date.now() - armed < delay + BOT_SETTLE_MAX_MS) {
+      if (tableBusy()) { sawBusy = true; botTimer = setTimeout(tick, 120); return; }
+      if (sawBusy) { sawBusy = false; stats.waited++; botTimer = setTimeout(tick, BOT_READ_MS); return; }
+    } else if (tableBusy()) stats.capped++;
     const L = logicFor(S.gameId);
     const bots = S.players.filter((p) => p.bot && inGame(p.pid));
     if (!bots.length) return;
@@ -434,12 +503,13 @@ function scheduleBots() {
       try { next = L.botStep(S.game, b.pid); } catch (e) { console.warn('[couchlink] bot failed', b.pid, e); }
       if (next) {
         S.game = next;
+        stats.moves++;
         if (S.demo) S.demo.last = Date.now();
         update();
         return;
       }
     }
-  }, gameById(S.gameId)?.botDelay ?? BOT_DELAY_MS);
+  }, delay);
 }
 
 // ----------------------------------------------------------------- update
@@ -798,7 +868,7 @@ function renderGameTV() {
   const table = document.createElement('div');
   table.id = 'table';
   document.getElementById('table').replaceWith(table);
-  g.renderTV(table, logicFor(S.gameId).publicView(S.game), { players: playerMap() });
+  trackAnimations(() => g.renderTV(table, logicFor(S.gameId).publicView(S.game), { players: playerMap() }));
   const away = humans().filter((p) => !links.has(p.pid) && inGame(p.pid));
   let toast = '';
   if (away.length) {

@@ -93,7 +93,7 @@ function clockFor(store, v, players) {
 function ringHTML(c, cls = '') {
   const f = c ? c.left / c.total : 1;
   const secs = c ? Math.ceil(c.left) : '';
-  return `<div class="ts-clock ${cls} ${c && c.left <= 5 ? 'hot' : ''}" style="--f:${f.toFixed(4)}">
+  return `<div data-clock class="ts-clock ${cls} ${c && c.left <= 5 ? 'hot' : ''}" style="--f:${f.toFixed(4)}">
     <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="bg" cx="50" cy="50" r="44"/><circle class="fg" cx="50" cy="50" r="44" pathLength="100"/></svg>
     <b>${secs}</b></div>`;
 }

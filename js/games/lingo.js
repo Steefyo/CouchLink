@@ -157,7 +157,7 @@ function track(v) {
 }
 
 function clockHtml(secs) {
-  return `<span class="lg-clock" style="--f:1"><svg viewBox="0 0 40 40"><circle class="bg" cx="20" cy="20" r="17"/><circle class="fg" cx="20" cy="20" r="17" pathLength="100"/></svg><b>${secs}</b></span>`;
+  return `<span class="lg-clock" data-clock style="--f:1"><svg viewBox="0 0 40 40"><circle class="bg" cx="20" cy="20" r="17"/><circle class="fg" cx="20" cy="20" r="17" pathLength="100"/></svg><b>${secs}</b></span>`;
 }
 
 function tickClock(root, secs, t0, flashFirst = false) {

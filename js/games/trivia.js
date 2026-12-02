@@ -231,7 +231,7 @@ function renderTV(el, v, ctx) {
     const reveal = v.phase === 'reveal' ? v.reveal : null;
     const c = catOf(v, W);
     const n = v.answered.length, total = v.order.length;
-    const clock = reveal ? '' : `<div class="tq-clock" style="--t:${TIME}s">
+    const clock = reveal ? '' : `<div class="tq-clock" data-clock style="--t:${TIME}s">
         <svg viewBox="0 0 44 44"><circle class="bg" cx="22" cy="22" r="19"/><circle class="fg" cx="22" cy="22" r="19" pathLength="100" style="${since(tv.qAt)}"/></svg>
         <b>0:${TIME}</b></div>`;
     let status;

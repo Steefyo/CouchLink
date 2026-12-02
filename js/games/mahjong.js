@@ -346,7 +346,7 @@ function rightPanel(v, players, easy) {
       now = `<div class="mj-box mj-now claim"><div class="mj-cap">${v.claim.rob ? 'Rob the kong?' : 'Claims'}</div>
         ${tile(v.claim.tile, easy, { cls: 'lg' })}
         <p>${v.claim.rob ? `${nameAt(v, players, v.claim.from)} is adding a kong` : `${nameAt(v, players, v.claim.from)} discarded`} · waiting for calls</p>
-        <div class="mj-bar"><i style="animation-duration:${CLAIM_MS}ms;${delay(a)}"></i></div>
+        <div class="mj-bar" data-clock><i style="animation-duration:${CLAIM_MS}ms;${delay(a)}"></i></div>
         <small>${left > 0 ? '' : 'Waiting on a phone…'}</small></div>`;
     } else {
       const bot = pl(v, players, v.turn).bot;
@@ -609,7 +609,7 @@ function playPhone(v, players, easy) {
     const btn = (call, label, extra = '', cls = '') => `<button class="mj-call ${cls}" data-call="${call}" ${extra}>${label}</button>`;
     const chows = (o.chows || []).map((low) => btn('chow', `<span>Chow</span><span class="mj-mini">${[low, low + 1, low + 2].map((t) => tile(t, easy, { cls: `xs ${t === c.tile ? 'claimed' : ''}` })).join('')}</span>`, `data-low="${low}"`, 'chow')).join('');
     status = `<div class="mj-claim"><div class="mj-claim-h">${tile(c.tile, easy, { cls: 'md' })}<div><b>${c.rob ? `${nameAt(v, players, c.from)} adds a kong` : `${nameAt(v, players, c.from)} discarded`}</b><small>${tileName(c.tile)}</small></div></div>
-      <div class="mj-bar"><i style="animation-duration:${CLAIM_MS}ms;${delay(a)}"></i></div>
+      <div class="mj-bar" data-clock><i style="animation-duration:${CLAIM_MS}ms;${delay(a)}"></i></div>
       <div class="mj-calls">${o.win != null ? btn('win', `Mahjong! <small>${o.win} faan</small>`, '', 'win') : ''}${o.kong ? btn('kong', 'Kong') : ''}${o.pung ? btn('pung', 'Pung') : ''}${chows}${btn('pass', 'Pass', '', 'pass')}</div></div>`;
   } else if (v.claim && v.claim.answered) {
     status = `<div class="mj-status">${v.claim.answered === 'pass' ? 'Passed' : `You called ${v.claim.answered}`} · waiting for the others…</div>`;
